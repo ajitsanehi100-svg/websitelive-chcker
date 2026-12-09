@@ -13,6 +13,7 @@ const hash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256",
 const body = async req => { try{return await req.json()}catch{return {}} };
 function cookieValue(req,name){const raw=req.headers.get("Cookie")||"";for(const part of raw.split(";")){const i=part.indexOf("=");if(i>0&&part.slice(0,i).trim()===name)return decodeURIComponent(part.slice(i+1).trim());}return "";}
 function cookieHeader(value,maxAge=SESSION_SECONDS){return `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;}
+function safeEqual(a,b){if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
 async function passwordHash(password,saltHex){
   const salt=saltHex?Uint8Array.from(saltHex.match(/../g).map(x=>parseInt(x,16))):crypto.getRandomValues(new Uint8Array(16));
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
@@ -50,14 +51,14 @@ async function route(req,env){
   if(p==="/api/health"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",version:"0.1.0"});
   if(p==="/api/auth/login"&&req.method==="POST"){
     const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<1) return json({error:"Enter a valid email and password"},400);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<1||password.length>256) return json({error:"Enter a valid email and password (maximum 256 characters)"},400);
     const now=Math.floor(Date.now()/1000),attempts=await env.DB.prepare("SELECT COUNT(*) n FROM auth_login_attempts WHERE email=? AND attempted_at>?").bind(email,now-900).first();
     if((attempts?.n||0)>=10) return json({error:"Too many login attempts. Try again in 15 minutes."},429);
     const user=await env.DB.prepare("SELECT id,organization_id,email,password_hash,password_salt,role,disabled FROM org_users WHERE email=? ORDER BY created_at LIMIT 1").bind(email).first();
     await env.DB.prepare("INSERT INTO auth_login_attempts(email,attempted_at) VALUES(?,?)").bind(email,now).run();
     if(!user||user.disabled) return json({error:"Invalid email or password"},401);
     const computed=await passwordHash(password,user.password_salt);
-    if(computed.hash!==user.password_hash) return json({error:"Invalid email or password"},401);
+    if(!safeEqual(computed.hash,user.password_hash)) return json({error:"Invalid email or password"},401);
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempted_at<?").bind(now-86400).run();
     return createSession(env,user,req);
   }
@@ -74,7 +75,7 @@ async function route(req,env){
   if(p==="/api/auth/provision-owner"&&req.method==="POST"){
     if(!env.BOOTSTRAP_SECRET||req.headers.get("X-Bootstrap-Secret")!==env.BOOTSTRAP_SECRET) return json({error:"Provisioning authorization failed"},401);
     const b=await body(req),orgId=String(b.organization_id||""),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
-    if(!orgId||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12) return json({error:"Organization ID, valid email and password of at least 12 characters are required"},400);
+    if(!orgId||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>256) return json({error:"Organization ID, valid email and password of 12–256 characters are required"},400);
     const org=await env.DB.prepare("SELECT id FROM organizations WHERE id=?").bind(orgId).first();
     if(!org) return json({error:"Organization not found"},404);
     const count=await env.DB.prepare("SELECT COUNT(*) n FROM org_users WHERE organization_id=?").bind(orgId).first();
@@ -91,7 +92,7 @@ async function route(req,env){
     await env.DB.prepare("INSERT INTO organizations(id,name,api_token_hash) VALUES(?,?,?)").bind(orgId,orgName,await hash(apiToken)).run();
     if(b.owner_email&&b.owner_password){
       const email=String(b.owner_email).trim().toLowerCase(),password=String(b.owner_password);
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12) return json({error:"Owner email or password is invalid; password must be at least 12 characters"},400);
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>256) return json({error:"Owner email or password is invalid; password must be 12–256 characters"},400);
       const ph=await passwordHash(password);
       await env.DB.prepare("INSERT INTO org_users(id,organization_id,email,password_hash,password_salt,role) VALUES(?,?,?,?,?,'owner')").bind(id(),orgId,email,ph.hash,ph.salt).run();
     }
