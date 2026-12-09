@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ZTSA Live Website Access Auditor",
-  "version": "2.1.0",
-  "description": "ZTSA website access auditor with browser connection, background testing, CSV/TXT import and result notifications.",
+  "version": "2.3.0",
+  "description": "Cloud-connected ZTSA website access auditor with background testing and D1 result synchronization.",
   "permissions": [
     "tabs",
     "storage",
