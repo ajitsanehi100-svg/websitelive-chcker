@@ -43,10 +43,22 @@ async function loadCloudConfig(){
   cloudApiBase=saved.cloudApiBase||"";cloudAgentToken=saved.cloudAgentToken||"";
   if(cloudApiBase&&cloudAgentToken) await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
 }
+async function flushCloudOutbox(){
+  if(!cloudApiBase||!cloudAgentToken)return;
+  const state=await chrome.storage.local.get(["cloudOutbox"]);
+  let outbox=state.cloudOutbox||[];
+  while(outbox.length){
+    try{
+      await cloudRequest("/api/agent/results",{method:"POST",body:JSON.stringify(outbox[0])});
+      outbox.shift();await chrome.storage.local.set({cloudOutbox:outbox});
+    }catch(e){console.warn("ZTSA cloud outbox retained for retry:",e.message);break;}
+  }
+}
 async function pollCloudAgent(){
   if(cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
   cloudPollBusy=true;
   try{
+    await flushCloudOutbox();
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next");
     if(data.item){queue=[data.item];running=true;await chrome.storage.local.set({queue,running:true});testNext();}
@@ -78,12 +90,12 @@ async function saveResult(status, detail) {
   else items.push(updated); // Include manually entered URLs in the dashboard report.
   await chrome.storage.local.set({items});
   if(cloudApiBase&&cloudAgentToken&&activeItem.job_id){
-    try{
-      await cloudRequest("/api/agent/results",{method:"POST",body:JSON.stringify({
-        item:{id:activeItem.id,url:activeItem.url},status,detail,
-        page_title:activeItem.page_title||"",final_url:activeItem.url
-      })});
-    }catch(e){console.warn("ZTSA cloud result upload failed:",e.message);}
+    const pending={result_id:crypto.randomUUID(),item:{id:activeItem.id,url:activeItem.url},status,detail,
+      page_title:activeItem.page_title||"",final_url:activeItem.url};
+    const outboxState=await chrome.storage.local.get(["cloudOutbox"]);
+    const outbox=outboxState.cloudOutbox||[];outbox.push(pending);
+    await chrome.storage.local.set({cloudOutbox:outbox});
+    await flushCloudOutbox();
   }
   // Notify without delaying tab closure; the result is already persisted.
   void notify(updated, status, detail);
