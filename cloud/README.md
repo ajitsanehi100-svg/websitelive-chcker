@@ -41,6 +41,8 @@ From the repository root, set environment variables and run:
 ZTSA_API_URL=https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev \
 ZTSA_BOOTSTRAP_SECRET=YOUR_BOOTSTRAP_SECRET \
 ZTSA_ORGANIZATION_NAME="Your Organization" \
+ZTSA_OWNER_EMAIL="admin@example.com" \
+ZTSA_OWNER_PASSWORD="Use-a-long-unique-password" \
 node cloud/scripts/bootstrap-and-import.mjs
 ```
 
@@ -56,11 +58,11 @@ The script creates the first organization, provisions its owner login using `ZTS
 For an organization that was already bootstrapped before this authentication migration, first apply migration `0005_auth_sessions.sql`, then provision its first owner once:
 
 ```bash
-ZTSA_API_URL=https://api.aisecureclouds.com \\
-ZTSA_BOOTSTRAP_SECRET=YOUR_BOOTSTRAP_SECRET \\
-ZTSA_ORGANIZATION_ID=YOUR_ORGANIZATION_ID \\
-ZTSA_OWNER_EMAIL=admin@example.com \\
-ZTSA_OWNER_PASSWORD=Use-a-long-unique-password \\
+ZTSA_API_URL=https://api.aisecureclouds.com \
+ZTSA_BOOTSTRAP_SECRET=YOUR_BOOTSTRAP_SECRET \
+ZTSA_ORGANIZATION_ID=YOUR_ORGANIZATION_ID \
+ZTSA_OWNER_EMAIL=admin@example.com \
+ZTSA_OWNER_PASSWORD=Use-a-long-unique-password \
 node cloud/scripts/provision-owner.mjs
 ```
 
