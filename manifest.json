@@ -16,7 +16,10 @@
     "https://websitelive.aisecureclouds.com/*"
   ],
   "action": {
-    "default_title": "Open ZTSA Live Access Auditor"
+    "default_title": "Open ZTSA Live Access Auditor",
+    "default_icon": {
+      "128": "icon.png"
+    }
   },
   "background": {
     "service_worker": "background.js"
@@ -31,5 +34,8 @@
       ],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "icons": {
+    "128": "icon.png"
+  }
 }
