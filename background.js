@@ -43,6 +43,20 @@ async function loadCloudConfig(){
   cloudApiBase=saved.cloudApiBase||"";cloudAgentToken=saved.cloudAgentToken||"";
   if(cloudApiBase&&cloudAgentToken) await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
 }
+async function syncCloudInventory(){
+  if(!cloudApiBase||!cloudAgentToken)return;
+  const [inv,res]=await Promise.all([
+    cloudRequest("/api/agent/inventory"),
+    cloudRequest("/api/agent/results?limit=2000").catch(()=>({results:[]}))
+  ]);
+  const latest=new Map();
+  for(const r of (res.results||[])){if(!latest.has(r.url))latest.set(r.url,r);}
+  const items=(inv.items||[]).map(x=>{
+    const r=latest.get(x.url);
+    return {...x,status:r?.status||"NOT TESTED",detail:r?.detail||"Cloud inventory item",timestamp:r?.tested_at||""};
+  });
+  await chrome.storage.local.set({items});
+}
 async function flushCloudOutbox(){
   if(!cloudApiBase||!cloudAgentToken)return;
   const state=await chrome.storage.local.get(["cloudOutbox"]);
@@ -59,6 +73,7 @@ async function pollCloudAgent(){
   cloudPollBusy=true;
   try{
     await flushCloudOutbox();
+    await syncCloudInventory();
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next");
     if(data.item){queue=[data.item];running=true;await chrome.storage.local.set({queue,running:true});testNext();}
@@ -221,6 +236,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(!response.ok){sendResponse({ok:false,error:data.error||"Pairing failed"});return;}
       cloudApiBase=apiBase;cloudAgentToken=data.agent_token;
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:data.agent_id});
+      await syncCloudInventory();
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
       sendResponse({ok:true,agentId:data.agent_id});return;
     } else if (msg.type === "CLOUD_STATUS") {
