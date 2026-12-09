@@ -127,6 +127,7 @@ async function updateCloudStatus(){
  const s=await send({type:"CLOUD_STATUS"});
  $("cloudStatus").textContent=s.connected?"Connected to Cloudflare API: "+s.apiBase:"Cloud agent not paired.";
  if(s.apiBase)$("cloudApiBase").value=s.apiBase;
+ ["fileImport","importCategory","newName","newUrl","newCategory","addUrl"].forEach(id=>{const e=$(id);if(e)e.disabled=!!s.connected;});
 }
 $("cloudConnect").onclick=async()=>{
  const apiBase=$("cloudApiBase").value.trim(),code=$("cloudPairCode").value.trim();
