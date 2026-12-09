@@ -42,7 +42,7 @@ async function auth(req, env, kind="org") {
   }
   const value=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
   if(!value)return null;
-  return await env.DB.prepare("SELECT id,name FROM organizations WHERE api_token_hash=?").bind(await hash(value)).first();
+  return await env.DB.prepare("SELECT id,name,'bootstrap' AS role FROM organizations WHERE api_token_hash=?").bind(await hash(value)).first();
 }
 function validUrl(s){try{const u=new URL(s);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password&&u.hostname.includes(".")}catch{return false}}
 async function route(req,env){
@@ -115,6 +115,7 @@ async function route(req,env){
   const agentPaths=p.startsWith("/api/agent/");
   const identity=await auth(req,env,agentPaths?"agent":"org");
   if(!identity) return json({error:"Unauthorized"},401);
+  if(identity.role==="bootstrap"&&!(p==="/api/inventory/import"&&req.method==="POST")) return json({error:"Legacy bootstrap token is restricted to inventory import"},403);
   if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
     const role=identity.role||"viewer";
     const analystWrites=["/api/jobs","/api/results/manual"];
