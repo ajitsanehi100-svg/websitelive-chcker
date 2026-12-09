@@ -170,4 +170,16 @@ async function route(req,env){
   }
   return json({error:"Not found"},404);
 }
-export default { async fetch(req,env){try{return await route(req,env)}catch(e){return json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500)}} };
+function applyOriginPolicy(response,req,env){
+  const headers=new Headers(response.headers);
+  headers.delete("Access-Control-Allow-Origin");
+  const origin=req.headers.get("Origin");
+  const allowed=String(env.ALLOWED_ORIGINS||"https://websitelive.aisecureclouds.com").split(",").map(x=>x.trim()).filter(Boolean);
+  if(origin&&allowed.includes(origin)) headers.set("Access-Control-Allow-Origin",origin);
+  headers.set("Vary","Origin");
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+export default { async fetch(req,env){
+  try{return applyOriginPolicy(await route(req,env),req,env)}
+  catch(e){return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
+} };
