@@ -115,9 +115,9 @@ async function route(req,env){
     return json({ok:true});
   }
   if(p==="/api/agent/jobs/next"&&req.method==="GET"){
-    const next=await env.DB.prepare("SELECT id,job_id,name,category,url FROM audit_job_items WHERE organization_id=? AND status='queued' ORDER BY created_at LIMIT 1").bind(orgId).first();
+    const next=await env.DB.prepare("SELECT id,job_id,name,category,url FROM audit_job_items WHERE organization_id=? AND (status='queued' OR (status='running' AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes'))) ORDER BY CASE WHEN status='queued' THEN 0 ELSE 1 END,created_at LIMIT 1").bind(orgId).first();
     if(!next) return json({item:null});
-    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=? WHERE id=? AND status='queued'").bind(identity.id,next.id).run();
+    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=?,claimed_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='running' AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes')))").bind(identity.id,next.id).run();
     if(!changed.meta.changes) return json({item:null});
     await env.DB.prepare("UPDATE audit_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=?").bind(next.job_id).run();
     return json({item:next});
