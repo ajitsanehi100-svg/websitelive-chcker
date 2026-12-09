@@ -41,7 +41,9 @@ async function connect(){
  if(!response.ok)throw new Error(data.error||"Sign-in failed.");
  userSession=data.user;await refresh();$("loginPassword").value="";
  setConnected(true,"Signed in as "+userSession.email+". Cloud inventory and results are loaded.");
- $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;localStorage.setItem("ztsa_api_base",apiBase);$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;localStorage.setItem("ztsa_api_base",apiBase);
+ $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;
+ $("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;
+ localStorage.setItem("ztsa_api_base",apiBase);
 }
 async function addItems(list){
  const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:list})});
@@ -88,7 +90,12 @@ $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render
 $("clearSelection").onclick=()=>{selected.clear();render();};
 $("all").onchange=e=>{filtered().forEach(x=>e.target.checked?selected.add(x.id):selected.delete(x.id));render();};
 $("export").onclick=()=>{const map=latestByUrl(),rows=[["Name","Category","URL","Result","Details","Timestamp"],...items.map(x=>{const r=map.get(x.url)||{};return[x.name,x.category,x.url,r.status||"NOT TESTED",r.detail||"",r.tested_at||""]})],csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="ZTSA_Cloud_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
-$("cloudPanel").hidden=true;
+apiBase=localStorage.getItem("ztsa_api_base")||"";
+$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;
+if(apiBase.startsWith("https://")){
+ $("cloudApiBase").value=apiBase;
+ fetch(apiBase+"/api/auth/me",{credentials:"include"}).then(async r=>{if(!r.ok)throw new Error("No active session");const d=await r.json();userSession=d.user;await refresh();$("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;setConnected(true,"Session restored.");}).catch(()=>{userSession=null;});
+}
 $("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Sign-in failed: "+e.message)}};
 $("loginPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("cloudConnect").click()});
 setInterval(()=>{if(userSession)refresh().catch(()=>{});},7000);
