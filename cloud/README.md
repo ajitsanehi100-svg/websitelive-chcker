@@ -44,7 +44,7 @@ ZTSA_ORGANIZATION_NAME="Your Organization" \
 node cloud/scripts/bootstrap-and-import.mjs
 ```
 
-The script creates the first organization, provisions its owner login, registers the 38 categories and imports all 266 preserved website records in batches. It uses the legacy organization token only for the one-time import; the website login uses the owner email/password and an HttpOnly session cookie.
+The script creates the first organization, provisions its owner login using `ZTSA_OWNER_EMAIL` and `ZTSA_OWNER_PASSWORD`, registers the 38 categories and imports all 266 preserved website records in batches. It uses the legacy organization token only for the one-time import; the website login uses the owner email/password and an HttpOnly session cookie.
 
 ## Connect the website
 1. Open `https://websitelive.aisecureclouds.com/`.
