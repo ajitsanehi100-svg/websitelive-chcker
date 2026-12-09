@@ -132,7 +132,7 @@ async function route(req,env){
     return json({ok:true,result_id:resultId});
   }
   if(p==="/api/compliance/assessments"&&req.method==="GET"&&!agentPaths){
-    const r=await env.DB.prepare("SELECT f.name framework,f.version,c.control_code,c.title,c.description,a.status,a.evidence,a.reviewer,a.updated_at FROM compliance_controls c JOIN compliance_frameworks f ON f.id=c.framework_id LEFT JOIN compliance_assessments a ON a.control_id=c.id AND a.organization_id=? ORDER BY f.name,c.control_code").bind(orgId).all();
+    const r=await env.DB.prepare("SELECT c.id control_id,f.name framework,f.version,c.control_code,c.title,c.description,a.status,a.evidence,a.reviewer,a.updated_at FROM compliance_controls c JOIN compliance_frameworks f ON f.id=c.framework_id LEFT JOIN compliance_assessments a ON a.control_id=c.id AND a.organization_id=? ORDER BY f.name,c.control_code").bind(orgId).all();
     return json({assessments:r.results});
   }
   if(p==="/api/compliance/assessments"&&req.method==="POST"&&!agentPaths){
