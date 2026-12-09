@@ -69,7 +69,7 @@ async function route(req,env){
     return json({ok:true,accepted:items.length});
   }
   if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
-    const code=String(Math.floor(100000+Math.random()*900000)),expires=Math.floor(Date.now()/1000)+300;
+    const rnd=new Uint32Array(1);crypto.getRandomValues(rnd);const code=String(100000+(rnd[0]%900000)),expires=Math.floor(Date.now()/1000)+300;
     await env.DB.prepare("INSERT INTO agent_pair_codes(code_hash,organization_id,expires_at) VALUES(?,?,?)").bind(await hash(code),orgId,expires).run();
     return json({code,expires_in_seconds:300});
   }
@@ -89,6 +89,18 @@ async function route(req,env){
   if(p==="/api/jobs"&&req.method==="GET"&&!agentPaths){
     const r=await env.DB.prepare("SELECT * FROM audit_jobs WHERE organization_id=? ORDER BY created_at DESC LIMIT 100").bind(orgId).all();
     return json({jobs:r.results});
+  }
+  if(p==="/api/agent/inventory"&&req.method==="GET"){
+    const r=await env.DB.prepare("SELECT id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 ORDER BY category,name LIMIT 2000").bind(orgId).all();
+    return json({items:r.results});
+  }
+  if(p==="/api/agent/jobs"&&req.method==="POST"){
+    const b=await body(req),category=String(b.category||"").slice(0,100);
+    const r=await env.DB.prepare("SELECT id inventory_id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 AND (?='' OR category=?) ORDER BY category,name LIMIT 500").bind(orgId,category,category).all();
+    const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"extension",category,r.results.length)];
+    for(const x of r.results) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id,x.name,x.category,x.url));
+    if(stmts.length>1) await env.DB.batch(stmts);
+    return json({job_id:jobId,total:r.results.length,status:"queued"},201);
   }
   if(p==="/api/agent/heartbeat"&&req.method==="POST"){
     const b=await body(req);await env.DB.prepare("UPDATE agents SET status='online',last_seen_at=CURRENT_TIMESTAMP,version=? WHERE id=?").bind(String(b.version||"").slice(0,40),identity.id).run();
