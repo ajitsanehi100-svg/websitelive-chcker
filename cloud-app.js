@@ -25,9 +25,9 @@ function render(){
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
 }
 async function refresh(){
- const [inv,res,cat,j]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs")]);
- items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];
- fillCategories();render();
+ const [inv,res,cat,j,comp]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments")]);
+ items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];
+ fillCategories();render();renderCompliance();
  const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
  $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs.";
 }
