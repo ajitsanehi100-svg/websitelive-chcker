@@ -96,11 +96,13 @@ async function route(req,env){
   }
   if(p==="/api/agent/jobs"&&req.method==="POST"){
     const b=await body(req),category=String(b.category||"").slice(0,100);
-    const r=await env.DB.prepare("SELECT id inventory_id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 AND (?='' OR category=?) ORDER BY category,name LIMIT 500").bind(orgId,category,category).all();
-    const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"extension",category,r.results.length)];
-    for(const x of r.results) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id,x.name,x.category,x.url));
+    let source=[];
+    if(Array.isArray(b.items)) source=b.items.filter(x=>validUrl(x.url)).slice(0,500);
+    else {const r=await env.DB.prepare("SELECT id inventory_id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 AND (?='' OR category=?) ORDER BY category,name LIMIT 500").bind(orgId,category,category).all();source=r.results;}
+    const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"extension",category,source.length)];
+    for(const x of source) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id||null,String(x.name||x.url).slice(0,200),String(x.category||"Custom").slice(0,100),x.url));
     if(stmts.length>1) await env.DB.batch(stmts);
-    return json({job_id:jobId,total:r.results.length,status:"queued"},201);
+    return json({job_id:jobId,total:source.length,status:"queued"},201);
   }
   if(p==="/api/agent/heartbeat"&&req.method==="POST"){
     const b=await body(req);await env.DB.prepare("UPDATE agents SET status='online',last_seen_at=CURRENT_TIMESTAMP,version=? WHERE id=?").bind(String(b.version||"").slice(0,40),identity.id).run();
