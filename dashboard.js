@@ -136,6 +136,7 @@ $("cloudConnect").onclick=async()=>{
  if(r&&r.ok){$("cloudPairCode").value="";await updateCloudStatus();}
 };
 $("cloudDisconnect").onclick=async()=>{await send({type:"CLOUD_DISCONNECT"});await updateCloudStatus();};
+updateCloudStatus();
 populateCats();
 $("tabDuration").addEventListener("change",()=>send({type:"SET_TAB_DURATION",seconds:Math.max(0,Math.min(60,Number($("tabDuration").value)||0))}));
 (async()=>{
