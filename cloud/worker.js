@@ -1,0 +1,125 @@
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret",
+  "Access-Control-Max-Age": "86400"
+};
+const json = (data, status=200) => new Response(JSON.stringify(data), {status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+const id = () => crypto.randomUUID();
+const token = (n=32) => { const b=new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x=>x.toString(16).padStart(2,"0")).join(""); };
+const hash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const body = async req => { try{return await req.json()}catch{return {}} };
+async function auth(req, env, kind="org") {
+  const value=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+  if(!value) return null;
+  const h=await hash(value);
+  if(kind==="agent") return await env.DB.prepare("SELECT id,organization_id,name FROM agents WHERE token_hash=?").bind(h).first();
+  return await env.DB.prepare("SELECT id,name FROM organizations WHERE api_token_hash=?").bind(h).first();
+}
+function validUrl(s){try{const u=new URL(s);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password&&u.hostname.includes(".")}catch{return false}}
+async function route(req,env){
+  const u=new URL(req.url),p=u.pathname;
+  if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
+  if(p==="/api/health"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",version:"0.1.0"});
+  if(p==="/api/bootstrap"&&req.method==="POST"){
+    if(!env.BOOTSTRAP_SECRET || req.headers.get("X-Bootstrap-Secret")!==env.BOOTSTRAP_SECRET) return json({error:"Bootstrap authorization failed"},401);
+    const count=await env.DB.prepare("SELECT COUNT(*) n FROM organizations").first();
+    if(count.n>0) return json({error:"Bootstrap already completed"},409);
+    const b=await body(req),orgId=id(),apiToken=token(32),orgName=String(b.organization_name||"ZTSA Organization").slice(0,120);
+    await env.DB.prepare("INSERT INTO organizations(id,name,api_token_hash) VALUES(?,?,?)").bind(orgId,orgName,await hash(apiToken)).run();
+    const defaults=Array.isArray(b.categories)?b.categories:[];
+    for(const c of defaults) await env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,String(c).slice(0,100)).run();
+    return json({organization_id:orgId,organization_name:orgName,api_token:apiToken,warning:"Store this token securely. It is shown only once."},201);
+  }
+  if(p==="/api/agents/pair"&&req.method==="POST"){
+    const b=await body(req),code=String(b.code||"").trim(),codeHash=await hash(code);
+    const pair=await env.DB.prepare("SELECT organization_id FROM agent_pair_codes WHERE code_hash=? AND used_at IS NULL AND expires_at>?").bind(codeHash,Math.floor(Date.now()/1000)).first();
+    if(!pair) return json({error:"Pairing code invalid or expired"},401);
+    const agentId=id(),agentToken=token(32),name=String(b.agent_name||"Chrome agent").slice(0,100);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE agent_pair_codes SET used_at=CURRENT_TIMESTAMP WHERE code_hash=?").bind(codeHash),
+      env.DB.prepare("INSERT INTO agents(id,organization_id,name,token_hash,status,last_seen_at) VALUES(?,?,?,?, 'online',CURRENT_TIMESTAMP)").bind(agentId,pair.organization_id,name,await hash(agentToken))
+    ]);
+    return json({agent_id:agentId,agent_token:agentToken,organization_id:pair.organization_id},201);
+  }
+  const agentPaths=p.startsWith("/api/agent/");
+  const identity=await auth(req,env,agentPaths?"agent":"org");
+  if(!identity) return json({error:"Unauthorized"},401);
+  const orgId=identity.organization_id||identity.id;
+  if(p==="/api/categories"&&req.method==="GET"){
+    const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
+    return json({categories:r.results.map(x=>x.name)});
+  }
+  if(p==="/api/inventory"&&req.method==="GET"){
+    const q=String(u.searchParams.get("q")||"").slice(0,100),cat=u.searchParams.get("category");
+    const r=await env.DB.prepare("SELECT id,name,category,url,enabled FROM website_inventory WHERE organization_id=? AND (?='' OR category=?) AND (?='' OR name LIKE '%'||?||'%' OR url LIKE '%'||?||'%') ORDER BY category,name LIMIT 2000").bind(orgId,cat||"",cat||"",q,q,q).all();
+    return json({items:r.results});
+  }
+  if(p==="/api/inventory/import"&&req.method==="POST"){
+    if(agentPaths) return json({error:"Forbidden"},403);
+    const b=await body(req),items=Array.isArray(b.items)?b.items.slice(0,500):[];
+    const stmts=[];
+    for(const x of items){
+      if(!validUrl(x.url)) continue;
+      const cat=String(x.category||"Custom").slice(0,100),name=String(x.name||x.url).slice(0,200);
+      stmts.push(env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,cat));
+      stmts.push(env.DB.prepare("INSERT INTO website_inventory(id,organization_id,name,category,url) VALUES(?,?,?,?,?) ON CONFLICT(organization_id,url) DO UPDATE SET name=excluded.name,category=excluded.category,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,name,cat,x.url));
+    }
+    if(stmts.length) await env.DB.batch(stmts);
+    return json({ok:true,accepted:items.length});
+  }
+  if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
+    const code=String(Math.floor(100000+Math.random()*900000)),expires=Math.floor(Date.now()/1000)+300;
+    await env.DB.prepare("INSERT INTO agent_pair_codes(code_hash,organization_id,expires_at) VALUES(?,?,?)").bind(await hash(code),orgId,expires).run();
+    return json({code,expires_in_seconds:300});
+  }
+  if(p==="/api/jobs"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),category=String(b.category||"").slice(0,100),items=Array.isArray(b.items)?b.items:null;
+    let source=[];
+    if(items) source=items.filter(x=>validUrl(x.url)).slice(0,500);
+    else {
+      const r=await env.DB.prepare("SELECT id inventory_id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 AND (?='' OR category=?) ORDER BY category,name LIMIT 500").bind(orgId,category,category).all();
+      source=r.results;
+    }
+    const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"website",category,source.length)];
+    for(const x of source) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id||null,String(x.name||x.url).slice(0,200),String(x.category||"Custom").slice(0,100),x.url));
+    if(stmts.length>1) await env.DB.batch(stmts);
+    return json({job_id:jobId,total:source.length,status:"queued"},201);
+  }
+  if(p==="/api/jobs"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT * FROM audit_jobs WHERE organization_id=? ORDER BY created_at DESC LIMIT 100").bind(orgId).all();
+    return json({jobs:r.results});
+  }
+  if(p==="/api/agent/heartbeat"&&req.method==="POST"){
+    const b=await body(req);await env.DB.prepare("UPDATE agents SET status='online',last_seen_at=CURRENT_TIMESTAMP,version=? WHERE id=?").bind(String(b.version||"").slice(0,40),identity.id).run();
+    return json({ok:true});
+  }
+  if(p==="/api/agent/jobs/next"&&req.method==="GET"){
+    const next=await env.DB.prepare("SELECT id,job_id,name,category,url FROM audit_job_items WHERE organization_id=? AND status='queued' ORDER BY created_at LIMIT 1").bind(orgId).first();
+    if(!next) return json({item:null});
+    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=? WHERE id=? AND status='queued'").bind(identity.id,next.id).run();
+    if(!changed.meta.changes) return json({item:null});
+    await env.DB.prepare("UPDATE audit_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=?").bind(next.job_id).run();
+    return json({item:next});
+  }
+  if(p==="/api/agent/results"&&req.method==="POST"){
+    const b=await body(req),item=b.item||{},status=String(b.status||"UNCONFIRMED");
+    if(!["ACCESS ALLOWED","BLOCKED","UNCONFIRMED"].includes(status)||!validUrl(item.url)) return json({error:"Invalid result payload"},400);
+    const jobItem=await env.DB.prepare("SELECT * FROM audit_job_items WHERE id=? AND organization_id=? AND claimed_by=?").bind(item.id,orgId,identity.id).first();
+    if(!jobItem) return json({error:"Job item not assigned to this agent"},404);
+    const resultId=id(),testedAt=new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO audit_results(id,organization_id,job_id,job_item_id,agent_id,inventory_id,name,category,url,status,detail,page_title,final_url,tested_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,jobItem.job_id,jobItem.id,identity.id,jobItem.inventory_id,jobItem.name,jobItem.category,jobItem.url,status,String(b.detail||"").slice(0,2000),String(b.page_title||"").slice(0,300),String(b.final_url||jobItem.url).slice(0,2000),testedAt),
+      env.DB.prepare("UPDATE audit_job_items SET status=? WHERE id=?").bind(status,jobItem.id),
+      env.DB.prepare("UPDATE audit_jobs SET completed_count=completed_count+1,status=CASE WHEN completed_count+1>=total_count THEN 'completed' ELSE 'running' END,completed_at=CASE WHEN completed_count+1>=total_count THEN CURRENT_TIMESTAMP ELSE completed_at END WHERE id=?").bind(jobItem.job_id)
+    ]);
+    return json({ok:true,result_id:resultId});
+  }
+  if(p==="/api/reports/summary"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT status,COUNT(*) count FROM audit_results WHERE organization_id=? GROUP BY status").bind(orgId).all();
+    const jobs=await env.DB.prepare("SELECT COUNT(*) count FROM audit_jobs WHERE organization_id=?").bind(orgId).first();
+    return json({results:r.results,jobs:jobs.count});
+  }
+  return json({error:"Not found"},404);
+}
+export default { async fetch(req,env){try{return await route(req,env)}catch(e){return json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500)}} };
