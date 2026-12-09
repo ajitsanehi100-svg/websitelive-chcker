@@ -70,7 +70,8 @@ The script creates the first organization, registers the 38 categories and impor
 - The website currently uses a temporary organization API-token input held in sessionStorage. This is a staging/admin connection method, not end-user SaaS authentication. Before public launch, replace it with a proper login/session system, role-based authorization and tenant-scoped sessions.
 - The Worker currently supports one-time organization bootstrap. Keep the bootstrap secret private and do not expose it in browser code.
 - Pairing codes expire after five minutes and are single-use. Agent tokens are stored as hashes in D1 and are scoped to agent endpoints.
-- Configure rate limiting and restrict CORS to the production website before public launch.
+- Worker CORS is restricted by `ALLOWED_ORIGINS` in `cloud/wrangler.toml` (comma-separated exact origins). The default allows only `https://websitelive.aisecureclouds.com`. For a published Chrome extension, add its exact `chrome-extension://<extension-id>` origin; do not use `*`. After changing the list, redeploy the Worker.
+- Add rate limiting at the Cloudflare edge before public launch. CORS is a browser control, not authentication; all API routes must continue to enforce bearer-token authorization.
 - Add agent lease expiry/reclaim, stronger retry monitoring, pagination, tenant quotas, account recovery, email verification, audit-log retention and security testing before production.
 - The Chrome agent can inspect rendered page title/body text only. It cannot inspect Chrome internal error pages or directly query Trend Micro / Forcepoint gateway decisions. Record UNCONFIRMED when inspection is not possible.
 - Jobs are capped at 500 URLs per request and inventory imports at 500 records per request; the client import script uses 100-record batches. Use Cloudflare Queues for larger workloads and more reliable high-volume dispatch.
