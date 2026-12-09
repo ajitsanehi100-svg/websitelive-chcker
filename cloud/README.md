@@ -10,7 +10,7 @@ This branch migrates the existing local-only website and Chrome extension toward
 
 ## What this branch contains
 - Preserved seed of all 266 original website records and the 38-category master list: `cloud/seed/inventory-v2.2.0.json`.
-- D1 schema and compliance migrations: `cloud/migrations/`.
+- D1 schema, compliance, job-lease and organization-auth migrations: `cloud/migrations/`.
 - Worker API: `cloud/worker.js`.
 - Website cloud client: `cloud-app.js`; website UI includes cloud connection, pairing code, inventory import, audit start, result history and compliance assessments.
 - Extension cloud pairing controls and background agent polling/result upload with a retry outbox.
@@ -32,7 +32,7 @@ npx wrangler secret put BOOTSTRAP_SECRET
 npx wrangler deploy
 ```
 
-The first deploy needs a high-entropy `BOOTSTRAP_SECRET`. Do not commit it.
+The first deploy needs a high-entropy `BOOTSTRAP_SECRET`. Do not commit it. Configure a Worker custom domain such as `api.aisecureclouds.com` so the website and API are same-site; the session cookie is Secure, HttpOnly and SameSite=None for cross-origin API requests. Keep the exact Pages origin in `ALLOWED_ORIGINS`.
 
 ## Bootstrap organization and import the existing inventory
 From the repository root, set environment variables and run:
@@ -44,14 +44,27 @@ ZTSA_ORGANIZATION_NAME="Your Organization" \
 node cloud/scripts/bootstrap-and-import.mjs
 ```
 
-The script creates the first organization, registers the 38 categories and imports all 266 preserved website records in batches. It prints the organization API token once. Store that token securely.
+The script creates the first organization, provisions its owner login, registers the 38 categories and imports all 266 preserved website records in batches. It uses the legacy organization token only for the one-time import; the website login uses the owner email/password and an HttpOnly session cookie.
 
 ## Connect the website
 1. Open `https://websitelive.aisecureclouds.com/`.
-2. Enter the Worker API URL and the organization API token in Cloud database connection.
-3. Click Connect to Cloud.
+2. Enter the Worker API URL, owner email and password.
+3. Click Sign in. The Worker returns a Secure, HttpOnly session cookie; the website does not store the password or organization token.
 4. Confirm that the website inventory count matches 266.
 5. Generate a five-minute extension pairing code.
+
+For an organization that was already bootstrapped before this authentication migration, first apply migration `0005_auth_sessions.sql`, then provision its first owner once:
+
+```bash
+ZTSA_API_URL=https://api.aisecureclouds.com \\
+ZTSA_BOOTSTRAP_SECRET=YOUR_BOOTSTRAP_SECRET \\
+ZTSA_ORGANIZATION_ID=YOUR_ORGANIZATION_ID \\
+ZTSA_OWNER_EMAIL=admin@example.com \\
+ZTSA_OWNER_PASSWORD=Use-a-long-unique-password \\
+node cloud/scripts/provision-owner.mjs
+```
+
+The provision endpoint refuses to create a second initial owner. Store the bootstrap secret outside the repository and rotate it after provisioning.
 
 ## Pair the Chrome extension
 1. Load the updated extension from the repository root in `chrome://extensions` (Developer mode → Load unpacked).
@@ -67,11 +80,11 @@ The script creates the first organization, registers the 38 categories and impor
 - Extension stores only its pairing credential, tab duration, short-lived execution state and retry outbox locally. D1 is the authoritative inventory and audit history.
 
 ## Important staging / production limitations
-- The website currently uses a temporary organization API-token input held in sessionStorage. This is a staging/admin connection method, not end-user SaaS authentication. Before public launch, replace it with a proper login/session system, role-based authorization and tenant-scoped sessions.
+- The website now signs in with organization email/password credentials. Passwords are PBKDF2-SHA-256 hashes (100,000 iterations, unique random salt); sessions use random opaque tokens stored only as hashes in D1 and delivered in Secure, HttpOnly cookies with a 12-hour expiry. Login attempts are rate-limited per email. Viewer and analyst write permissions are enforced by the Worker. This is an initial owner-login foundation; email verification, password reset, invitations, MFA, user administration and a full multi-tenant account lifecycle remain before public production launch.
 - The Worker currently supports one-time organization bootstrap. Keep the bootstrap secret private and do not expose it in browser code.
 - Pairing codes expire after five minutes and are single-use. Agent tokens are stored as hashes in D1 and are scoped to agent endpoints.
 - Worker CORS is restricted by `ALLOWED_ORIGINS` in `cloud/wrangler.toml` (comma-separated exact origins). The default allows only `https://websitelive.aisecureclouds.com`. For a published Chrome extension, add its exact `chrome-extension://<extension-id>` origin; do not use `*`. After changing the list, redeploy the Worker.
-- Add rate limiting at the Cloudflare edge before public launch. CORS is a browser control, not authentication; all API routes must continue to enforce bearer-token authorization.
+- Add Cloudflare edge rate limiting by IP and account before public launch. CORS is a browser control, not authentication; all API routes must continue to enforce session or agent-token authorization. Configure the Pages origin in `ALLOWED_ORIGINS` and use a Worker custom domain under `aisecureclouds.com` to avoid third-party-cookie restrictions.
 - Five-minute agent job-claim leases and stale-claim recovery are implemented in migration `0004_job_claim_leases.sql`; still add stronger retry monitoring, pagination, tenant quotas, account recovery, email verification, audit-log retention and security testing before production.
 - The Chrome agent can inspect rendered page title/body text only. It cannot inspect Chrome internal error pages or directly query Trend Micro / Forcepoint gateway decisions. Record UNCONFIRMED when inspection is not possible.
 - Jobs are capped at 500 URLs per request and inventory imports at 500 records per request; the client import script uses 100-record batches. Use Cloudflare Queues for larger workloads and more reliable high-volume dispatch.
