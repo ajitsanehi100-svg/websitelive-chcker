@@ -42,7 +42,7 @@ async function connect(){
  if(!response.ok)throw new Error(data.error||"Sign-in failed.");
  userSession=data.user;await refresh();$("loginPassword").value="";
  setConnected(true,"Signed in as "+userSession.email+". Cloud inventory and results are loaded.");
- $("authPanel").hidden=true;$("cloudPanel").hidden=false;
+ $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;localStorage.setItem("ztsa_api_base",apiBase);
 }
 async function addItems(list){
  const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:list})});
@@ -65,7 +65,7 @@ function renderCompliance(){
  const body=$("complianceRows");if(!body)return;
  const opts=["Not assessed","Compliant","Partially compliant","Non-compliant","Not applicable"];
  body.innerHTML=assessments.map(a=>'<tr><td>'+esc(a.framework)+' '+esc(a.version)+'</td><td>'+esc(a.control_code)+'</td><td>'+esc(a.title)+' — '+esc(a.description)+'</td><td><select data-comp-status="'+esc(a.control_id)+'">'+opts.map(s=>'<option '+((a.status||"Not assessed")===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><textarea data-comp-evidence="'+esc(a.control_id)+'" rows="2">'+esc(a.evidence||"")+'</textarea></td></tr>').join("");
- $("saveCompliance").disabled=!apiToken;
+ $("saveCompliance").disabled=!userSession;
 }
 $("saveCompliance").onclick=async()=>{
  try{
@@ -76,7 +76,7 @@ $("saveCompliance").onclick=async()=>{
 };
 function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
 $("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
-$("cloudDisconnect").onclick=async()=>{try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include"});}catch{}userSession=null;apiBase="";setConnected(false,"Signed out. Cloud records remain stored in D1.");$("authPanel").hidden=false;$("cloudPanel").hidden=true;};
+$("cloudDisconnect").onclick=async()=>{try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include"});}catch{}userSession=null;apiBase="";localStorage.removeItem("ztsa_api_base");setConnected(false,"Signed out. Cloud records remain stored in D1.");$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;};
 $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("cloudStatus").textContent=e.message;}};
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=f.text? (await f.text()).split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("newCategory").value||"Custom"})):[];else{const parsed=parseCsv(await f.text()),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category");rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:""]||"",category:r[c>=0?c:""]||$("newCategory").value||"Custom"}));}const clean=rows.map(x=>({name:x.name||x.url,category:categories.includes(x.category)?x.category:($("newCategory").value||"Custom"),url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
