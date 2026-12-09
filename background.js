@@ -194,6 +194,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const merged=[...map.values()];
       await chrome.storage.local.set({items:merged});
       sendResponse({ok:true,count:merged.length});
+    } else if (msg.type === "OPEN_DASHBOARD") {
+      await chrome.tabs.create({url:chrome.runtime.getURL("dashboard.html")});
+      sendResponse({ok:true});
     } else if (msg.type === "CLEAR_RESULTS") {
       const s=await chrome.storage.local.get(["items"]);
       const items=(s.items||[]).map(x=>({...x,status:"NOT TESTED",detail:"Not tested yet",timestamp:""}));
