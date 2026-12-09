@@ -1,8 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",apiToken="",items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[];
-const sessionKey="ztsa_cloud_session_v1";
+let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -42,7 +41,7 @@ async function connect(){
  if(!response.ok)throw new Error(data.error||"Sign-in failed.");
  userSession=data.user;await refresh();$("loginPassword").value="";
  setConnected(true,"Signed in as "+userSession.email+". Cloud inventory and results are loaded.");
- $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;localStorage.setItem("ztsa_api_base",apiBase);
+ $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;localStorage.setItem("ztsa_api_base",apiBase);$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;localStorage.setItem("ztsa_api_base",apiBase);
 }
 async function addItems(list){
  const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:list})});
