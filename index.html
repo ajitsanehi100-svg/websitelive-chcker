@@ -1,20 +1,26 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZTSA Live Website Access Auditor</title><link rel="stylesheet" href="style.css"></head><body>
 <header><div><h1>ZTSA Live Website Access Auditor</h1><p>Website access review · Inventory, manual verification and CSV reporting</p><p id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</p></div><a class="download" id="installExtension" href="https://github.com/ajitsanehi100-svg/websitelive-chcker/archive/refs/heads/main.zip">Get Chrome Extension</a></header>
-<section class="panel" style="margin:18px auto;max-width:1200px">
-  <h2>Cloud database connection</h2>
-  <p>Connect to your Cloudflare Worker API. The website reads and writes inventory, audit jobs and results directly in D1. The organization token is kept in this browser tab's session storage.</p>
+<section class="panel" id="authPanel" style="margin:18px auto;max-width:1200px">
+  <h2>Sign in to ZTSA Auditor</h2>
+  <p>Use your organization account. Your password is verified by the Cloudflare Worker; the browser receives a short-lived HttpOnly session cookie.</p>
   <div class="toolbar">
-    <input id="cloudApiBase" placeholder="https://your-api.workers.dev" style="min-width:280px">
-    <input id="orgApiToken" type="password" placeholder="Organization API token" style="min-width:260px">
-    <button id="cloudConnect">Connect to Cloud</button>
-    <button id="cloudDisconnect" class="secondary">Disconnect</button>
+    <input id="cloudApiBase" placeholder="https://your-api.workers.dev" aria-label="Worker API URL" style="min-width:280px">
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="Work email" aria-label="Work email" style="min-width:220px">
+    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" style="min-width:220px">
+    <button id="cloudConnect">Sign in</button>
   </div>
-  <p id="cloudStatus" class="muted" role="status">Not connected to cloud database.</p>
+  <p id="cloudStatus" class="muted" role="status">Not signed in.</p>
+</section>
+<section class="panel" id="cloudPanel" hidden style="margin:18px auto;max-width:1200px">
+  <h2>Cloud database connection</h2>
+  <p id="signedInAs">Authenticated organization session.</p>
   <div class="toolbar">
+    <button id="cloudDisconnect" class="secondary">Sign out</button>
     <button id="createPairCode" class="secondary" disabled>Generate extension pairing code</button>
     <strong id="pairCodeDisplay"></strong>
   </div>
 </section>
+<div id="appWorkspace" hidden>
 <section class="panel" style="margin:18px auto;max-width:1200px">
   <h2>Connect your Chrome browser</h2>
   <p>Install the ZTSA extension in Chrome to enable automatic background-tab testing, page inspection and tab cleanup.</p>
@@ -36,4 +42,4 @@
 <div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div>
 <div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div>
 </section>
-</main><script src="extension-bridge.js"></script><script src="cloud-app.js"></script></body></html>
+</main></div><script src="extension-bridge.js"></script><script src="cloud-app.js"></script></body></html>
