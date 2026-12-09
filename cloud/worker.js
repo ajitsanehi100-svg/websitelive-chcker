@@ -131,6 +131,20 @@ async function route(req,env){
     ]);
     return json({ok:true,result_id:resultId});
   }
+  if(p==="/api/compliance/assessments"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT f.name framework,f.version,c.control_code,c.title,c.description,a.status,a.evidence,a.reviewer,a.updated_at FROM compliance_controls c JOIN compliance_frameworks f ON f.id=c.framework_id LEFT JOIN compliance_assessments a ON a.control_id=c.id AND a.organization_id=? ORDER BY f.name,c.control_code").bind(orgId).all();
+    return json({assessments:r.results});
+  }
+  if(p==="/api/compliance/assessments"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),entries=Array.isArray(b.assessments)?b.assessments.slice(0,300):[],stmts=[];
+    for(const a of entries){
+      const controlId=String(a.control_id||"").slice(0,100),status=String(a.status||"Not assessed");
+      if(!["Not assessed","Compliant","Partially compliant","Non-compliant","Not applicable"].includes(status)) continue;
+      stmts.push(env.DB.prepare("INSERT INTO compliance_assessments(id,organization_id,control_id,status,evidence,reviewer,updated_at) SELECT ?,?,?,?,?,?,CURRENT_TIMESTAMP WHERE EXISTS(SELECT 1 FROM compliance_controls WHERE id=?) ON CONFLICT(organization_id,control_id) DO UPDATE SET status=excluded.status,evidence=excluded.evidence,reviewer=excluded.reviewer,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,controlId,status,String(a.evidence||"").slice(0,4000),String(a.reviewer||"").slice(0,120),controlId));
+    }
+    for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
+    return json({ok:true,saved:stmts.length});
+  }
   if(p==="/api/results"&&req.method==="GET"&&!agentPaths){
     const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
     const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
