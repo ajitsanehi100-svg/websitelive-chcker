@@ -129,6 +129,18 @@ async function route(req,env){
     ]);
     return json({ok:true,result_id:resultId});
   }
+  if(p==="/api/results"&&req.method==="GET"&&!agentPaths){
+    const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
+    const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
+    return json({results:r.results});
+  }
+  if(p==="/api/results/manual"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),status=String(b.status||"UNCONFIRMED"),item=b.item||{};
+    if(!["ACCESS ALLOWED","BLOCKED","UNCONFIRMED"].includes(status)||!validUrl(item.url)) return json({error:"Invalid manual result"},400);
+    const resultId=id();
+    await env.DB.prepare("INSERT INTO audit_results(id,organization_id,name,category,url,status,detail,tested_at) VALUES(?,?,?,?,?,?,?,?)").bind(resultId,orgId,String(item.name||item.url).slice(0,200),String(item.category||"Custom").slice(0,100),item.url,status,String(b.detail||"Manually recorded by reviewer").slice(0,2000),new Date().toISOString()).run();
+    return json({ok:true,result_id:resultId},201);
+  }
   if(p==="/api/reports/summary"&&req.method==="GET"&&!agentPaths){
     const r=await env.DB.prepare("SELECT status,COUNT(*) count FROM audit_results WHERE organization_id=? GROUP BY status").bind(orgId).all();
     const jobs=await env.DB.prepare("SELECT COUNT(*) count FROM audit_jobs WHERE organization_id=?").bind(orgId).first();
