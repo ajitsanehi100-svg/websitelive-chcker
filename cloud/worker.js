@@ -105,6 +105,11 @@ async function route(req,env){
     if(stmts.length>1) await env.DB.batch(stmts);
     return json({job_id:jobId,total:source.length,status:"queued"},201);
   }
+  if(p==="/api/agent/results"&&req.method==="GET"){
+    const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
+    const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
+    return json({results:r.results});
+  }
   if(p==="/api/agent/heartbeat"&&req.method==="POST"){
     const b=await body(req);await env.DB.prepare("UPDATE agents SET status='online',last_seen_at=CURRENT_TIMESTAMP,version=? WHERE id=?").bind(String(b.version||"").slice(0,40),identity.id).run();
     return json({ok:true});
