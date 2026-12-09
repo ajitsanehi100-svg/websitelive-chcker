@@ -28,7 +28,8 @@ async function route(req,env){
     const b=await body(req),orgId=id(),apiToken=token(32),orgName=String(b.organization_name||"ZTSA Organization").slice(0,120);
     await env.DB.prepare("INSERT INTO organizations(id,name,api_token_hash) VALUES(?,?,?)").bind(orgId,orgName,await hash(apiToken)).run();
     const defaults=Array.isArray(b.categories)?b.categories:[];
-    for(const c of defaults) await env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,String(c).slice(0,100)).run();
+    const categoryStatements=defaults.slice(0,100).map(c=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,String(c).slice(0,100)));
+    if(categoryStatements.length) await env.DB.batch(categoryStatements);
     return json({organization_id:orgId,organization_name:orgName,api_token:apiToken,warning:"Store this token securely. It is shown only once."},201);
   }
   if(p==="/api/agents/pair"&&req.method==="POST"){
@@ -65,7 +66,7 @@ async function route(req,env){
       stmts.push(env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,cat));
       stmts.push(env.DB.prepare("INSERT INTO website_inventory(id,organization_id,name,category,url) VALUES(?,?,?,?,?) ON CONFLICT(organization_id,url) DO UPDATE SET name=excluded.name,category=excluded.category,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,name,cat,x.url));
     }
-    if(stmts.length) await env.DB.batch(stmts);
+    for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
     return json({ok:true,accepted:items.length});
   }
   if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
@@ -83,7 +84,7 @@ async function route(req,env){
     }
     const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"website",category,source.length)];
     for(const x of source) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id||null,String(x.name||x.url).slice(0,200),String(x.category||"Custom").slice(0,100),x.url));
-    if(stmts.length>1) await env.DB.batch(stmts);
+    for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
     return json({job_id:jobId,total:source.length,status:"queued"},201);
   }
   if(p==="/api/jobs"&&req.method==="GET"&&!agentPaths){
