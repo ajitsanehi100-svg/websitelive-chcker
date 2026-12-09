@@ -1,20 +1,44 @@
 const cors = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret",
+  "Access-Control-Allow-Credentials": "true",
   "Access-Control-Max-Age": "86400"
 };
-const json = (data, status=200) => new Response(JSON.stringify(data), {status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+const COOKIE="__Host-ztsa_session";
+const SESSION_SECONDS=43200;
+const json = (data, status=200, extra={}) => new Response(JSON.stringify(data), {status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...extra}});
 const id = () => crypto.randomUUID();
 const token = (n=32) => { const b=new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x=>x.toString(16).padStart(2,"0")).join(""); };
 const hash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,"0")).join("");
 const body = async req => { try{return await req.json()}catch{return {}} };
+function cookieValue(req,name){const raw=req.headers.get("Cookie")||"";for(const part of raw.split(";")){const i=part.indexOf("=");if(i>0&&part.slice(0,i).trim()===name)return decodeURIComponent(part.slice(i+1).trim());}return "";}
+function cookieHeader(value,maxAge=SESSION_SECONDS){return `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;}
+async function passwordHash(password,saltHex){
+  const salt=saltHex?Uint8Array.from(saltHex.match(/../g).map(x=>parseInt(x,16))):crypto.getRandomValues(new Uint8Array(16));
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);
+  const derived=[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  return {salt:[...salt].map(x=>x.toString(16).padStart(2,"0")).join(""),hash:derived};
+}
+async function createSession(env,user,req){
+  const raw=token(32),expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
+  await env.DB.prepare("INSERT INTO user_sessions(id,user_id,organization_id,token_hash,expires_at) VALUES(?,?,?,?,?)").bind(id(),user.id,user.organization_id,await hash(raw),expires).run();
+  return json({ok:true,user:{id:user.id,email:user.email,role:user.role,organization_id:user.organization_id}},200,{"Set-Cookie":cookieHeader(raw)});
+}
 async function auth(req, env, kind="org") {
-  const value=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
-  if(!value) return null;
-  const h=await hash(value);
-  if(kind==="agent") return await env.DB.prepare("SELECT id,organization_id,name FROM agents WHERE token_hash=?").bind(h).first();
-  return await env.DB.prepare("SELECT id,name FROM organizations WHERE api_token_hash=?").bind(h).first();
+  if(kind==="agent"){
+    const value=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+    if(!value)return null;
+    return await env.DB.prepare("SELECT id,organization_id,name FROM agents WHERE token_hash=?").bind(await hash(value)).first();
+  }
+  const session=cookieValue(req,COOKIE);
+  if(session){
+    const found=await env.DB.prepare("SELECT u.id,u.email,u.role,s.organization_id FROM user_sessions s JOIN org_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0").bind(await hash(session),Math.floor(Date.now()/1000)).first();
+    if(found)return found;
+  }
+  const value=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+  if(!value)return null;
+  return await env.DB.prepare("SELECT id,name FROM organizations WHERE api_token_hash=?").bind(await hash(value)).first();
 }
 function validUrl(s){try{const u=new URL(s);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password&&u.hostname.includes(".")}catch{return false}}
 async function route(req,env){
