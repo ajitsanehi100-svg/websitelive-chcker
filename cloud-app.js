@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",apiToken="",items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[];
+let apiBase="",apiToken="",items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[];
 const sessionKey="ztsa_cloud_session_v1";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
@@ -56,6 +56,19 @@ async function recordManual(id,status){
  await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,detail:"Manually recorded by reviewer in website dashboard."})});
  await refresh();
 }
+function renderCompliance(){
+ const body=$("complianceRows");if(!body)return;
+ const opts=["Not assessed","Compliant","Partially compliant","Non-compliant","Not applicable"];
+ body.innerHTML=assessments.map(a=>'<tr><td>'+esc(a.framework)+' '+esc(a.version)+'</td><td>'+esc(a.control_code)+'</td><td>'+esc(a.title)+' — '+esc(a.description)+'</td><td><select data-comp-status="'+esc(a.control_id)+'">'+opts.map(s=>'<option '+((a.status||"Not assessed")===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><textarea data-comp-evidence="'+esc(a.control_id)+'" rows="2">'+esc(a.evidence||"")+'</textarea></td></tr>').join("");
+ $("saveCompliance").disabled=!apiToken;
+}
+$("saveCompliance").onclick=async()=>{
+ try{
+  const values=assessments.map(a=>({control_id:a.control_id,status:$("complianceRows").querySelector('[data-comp-status="'+CSS.escape(a.control_id)+'"]').value,evidence:$("complianceRows").querySelector('[data-comp-evidence="'+CSS.escape(a.control_id)+'"]').value,reviewer:"Website reviewer"}));
+  const r=await api("/api/compliance/assessments",{method:"POST",body:JSON.stringify({assessments:values})});
+  $("complianceStatus").textContent="Saved "+r.saved+" cloud compliance assessments.";await refresh();
+ }catch(e){$("complianceStatus").textContent="Save failed: "+e.message;}
+};
 function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
 $("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
 $("cloudDisconnect").onclick=()=>{apiBase="";apiToken="";sessionStorage.removeItem(sessionKey);setConnected(false,"Disconnected. Cloud records remain stored in D1.");};
