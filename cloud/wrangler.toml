@@ -10,3 +10,4 @@ migrations_dir = "migrations"
 
 [vars]
 ENVIRONMENT = "production"
+ALLOWED_ORIGINS = "https://websitelive.aisecureclouds.com"
