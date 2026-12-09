@@ -114,6 +114,11 @@ async function route(req,env){
   const agentPaths=p.startsWith("/api/agent/");
   const identity=await auth(req,env,agentPaths?"agent":"org");
   if(!identity) return json({error:"Unauthorized"},401);
+  if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
+    const role=identity.role||"viewer";
+    const analystWrites=["/api/jobs","/api/results/manual"];
+    if(role==="viewer"||(role==="analyst"&&!analystWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
+  }
   const orgId=identity.organization_id||identity.id;
   if(p==="/api/categories"&&req.method==="GET"){
     const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
