@@ -121,7 +121,9 @@ async function route(req,env){
     if(!["ACCESS ALLOWED","BLOCKED","UNCONFIRMED"].includes(status)||!validUrl(item.url)) return json({error:"Invalid result payload"},400);
     const jobItem=await env.DB.prepare("SELECT * FROM audit_job_items WHERE id=? AND organization_id=? AND claimed_by=?").bind(item.id,orgId,identity.id).first();
     if(!jobItem) return json({error:"Job item not assigned to this agent"},404);
-    const resultId=id(),testedAt=new Date().toISOString();
+    const resultId=String(b.result_id||id()).slice(0,80),testedAt=new Date().toISOString();
+    const duplicate=await env.DB.prepare("SELECT id FROM audit_results WHERE id=? AND organization_id=?").bind(resultId,orgId).first();
+    if(duplicate) return json({ok:true,duplicate:true,result_id:resultId});
     await env.DB.batch([
       env.DB.prepare("INSERT INTO audit_results(id,organization_id,job_id,job_item_id,agent_id,inventory_id,name,category,url,status,detail,page_title,final_url,tested_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,jobItem.job_id,jobItem.id,identity.id,jobItem.inventory_id,jobItem.name,jobItem.category,jobItem.url,status,String(b.detail||"").slice(0,2000),String(b.page_title||"").slice(0,300),String(b.final_url||jobItem.url).slice(0,2000),testedAt),
       env.DB.prepare("UPDATE audit_job_items SET status=? WHERE id=?").bind(status,jobItem.id),
