@@ -52,6 +52,11 @@
   </section>
 
   <section class="panel">
+    <div class="section-heading"><div><h2>Category URL inventory</h2><p class="muted">Select a category to view every website and URL assigned to it in the original extension inventory.</p></div><span id="categoryUrlCount" class="count-pill">0 URLs</span></div>
+    <div class="toolbar wrap"><select id="categoryUrlFilter" aria-label="Choose category to view its URLs"></select><input id="categoryUrlSearch" type="search" placeholder="Search within selected category"></div>
+    <div class="tablewrap"><table><thead><tr><th>#</th><th>Website</th><th>URL</th><th>Latest result</th></tr></thead><tbody id="categoryUrlRows"></tbody></table></div>
+  </section>
+  <section class="panel">
     <h2>URL-wise audit</h2>
     <p class="muted">Enter exact URLs/domains to queue a targeted browser audit, or select matching inventory entries below.</p>
     <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
