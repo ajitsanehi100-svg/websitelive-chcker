@@ -95,3 +95,14 @@ The provision endpoint refuses to create a second initial owner. Store the boots
 - Compare D1 inventory count, unique URL count, category distribution and sample rows with the seed JSON.
 - Test all three result statuses, both audit-start paths, extension reconnect, outbox retry, manual reviewer results, CSV export and compliance assessment save/load.
 - Keep the old production deployment and local browser data until staging reconciliation passes. Do not switch production traffic or delete local data until the rollback plan is approved.
+
+
+## Website-first delivery (Phase 1)
+
+The website dashboard is built from the uploaded ZTSA Live Website Access Auditor v2.0 dashboard inventory and preserves its 266 URL records, 23 populated categories plus Custom, bulk CSV/TSV/TXT import, single-URL entry, all/selected/category/specific URL audit job creation, search/filter/selection, the four result states, manual result review, CSV export, desktop notification opt-in, and 0–60 second tab-duration preference.
+
+The website uses the existing organization login and Cloudflare D1 API. On the first successful login, if the organization's inventory is empty, the site imports `site/inventory-seed.json` (266 records) into D1. Existing inventory is not overwritten by this first-login seed operation. If the organization has not yet been provisioned, use the bootstrap and owner-provisioning steps above before signing in.
+
+**Phase 1 intentionally does not modify Chrome extension files.** Website-created audit jobs remain queued until the browser-agent integration is completed in the next phase. The website can open a URL for manual review and save an explicitly reviewed result. It does not claim that a browser-only website can inspect another tab's page content or close tabs automatically. The duration preference is saved for the later extension integration.
+
+The website also exposes organization-scoped API actions to cancel a queued audit job and reset saved audit results. Reset is restricted to organization owners/admins and does not delete the website inventory.
