@@ -3,7 +3,7 @@ main = "worker.js"
 compatibility_date = "2026-12-09"
 
 [[routes]]
-pattern = "api.aisecureclouds.com"
+pattern = "api.aisecure.com"
 custom_domain = true
 
 [[d1_databases]]
