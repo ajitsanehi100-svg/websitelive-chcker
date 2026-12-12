@@ -8,38 +8,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section id="authPanel" class="auth-shell">
-  <div class="auth-card">
-    <img src="icon.svg" alt="" width="68" height="68">
-    <p class="eyebrow">SECURITY OPERATIONS TOOL</p>
-    <h1>ZTSA Live Website Access Auditor</h1>
-    <p class="muted">Sign in with your organization account to access the shared website inventory and audit records.</p>
-    <form id="loginForm">
-      <label for="cloudApiBase">Cloud API URL</label>
-      <input id="cloudApiBase" type="url" value="https://api.aisecureclouds.com" required>
-      <label for="loginEmail">Work email</label>
-      <input id="loginEmail" type="email" autocomplete="username" placeholder="name@organization.com" required>
-      <label for="loginPassword">Password</label>
-      <input id="loginPassword" type="password" autocomplete="current-password" required>
-      <button id="cloudConnect" class="primary wide" type="submit">Sign in securely</button>
-    </form>
-    <p id="cloudStatus" class="statusline" role="status">Cloud database not connected.</p>
-    <small>Developed by Ajit Pal</small>
-  </div>
-</section>
-
-<div id="workspace" hidden>
+<div id="workspace">
 <header class="topbar">
   <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><div><h1>ZTSA Live Website Access Auditor</h1><p>Central website inventory · Access review · Audit reporting</p></div></div>
-  <div class="top-actions"><span id="signedInAs" class="user-pill"></span><button id="cloudDisconnect" class="outline">Sign out</button></div>
+  <div class="top-actions"><span class="user-pill">Public workspace · Authentication temporarily disabled</span></div>
 </header>
 <main>
   <section class="notice">
-    <strong>Website-first deployment:</strong> Your inventory and audit history are stored in Cloudflare D1. Website-only testing can open a URL for manual review and record the result. Automated background-tab inspection, automatic tab closure and native Chrome notifications require the existing Chrome extension to be connected in the next integration phase. Audit jobs created here will remain queued until an authorized browser agent is connected.
+    <strong>Website-first deployment:</strong> Your inventory and audit history are stored in the shared Cloudflare D1 workspace. Website-only testing can open a URL for manual review and record the result. Automated background-tab inspection, automatic tab closure and native Chrome notifications require the existing Chrome extension to be connected in the next integration phase. Audit jobs created here will remain queued until an authorized browser agent is connected.
   </section>
 
   <section class="panel">
-    <div class="section-heading"><div><h2>Audit overview</h2><p class="muted">Latest saved result for each website in your organization inventory.</p></div><span id="dbStatus" class="connection"><i></i> Cloud database connected</span></div>
+    <div class="section-heading"><div><h2>Audit overview</h2><p class="muted">Latest saved result for each website in the shared inventory.</p></div><span id="dbStatus" class="connection"><i></i> Cloud database connected</span></div>
     <div id="metrics" class="metrics"></div>
     <div class="toolbar wrap">
       <label class="inline-label">Tab open duration (next extension integration)
