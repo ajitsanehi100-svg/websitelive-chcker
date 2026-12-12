@@ -118,7 +118,7 @@ async function route(req,env){
   if(identity.role==="bootstrap"&&!(p==="/api/inventory/import"&&req.method==="POST")) return json({error:"Legacy bootstrap token is restricted to inventory import"},403);
   if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
     const role=identity.role||"viewer";
-    const analystWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
+    const analystWrites=["/api/inventory/import","/api/jobs","/api/jobs/stop","/api/results/manual"];
     if(role==="viewer"||(role==="analyst"&&!analystWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
