@@ -28,14 +28,15 @@ function renderRows(){
  $("rows").innerHTML=visible.map((x,i)=>{const r=latest.get(x.url),s=r?.status||"NOT TESTED";return '<tr><td><input type="checkbox" data-select="'+esc(x.id)+'" '+(selected.has(String(x.id))?"checked":"")+'></td><td>'+(i+1)+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.url)+'</a><br><small>'+esc(r?.detail||"")+'</small></td><td>'+esc(x.category)+'</td><td><span class="badge '+statusClass(s)+'">'+esc(s)+'</span></td><td>'+esc(r?.tested_at?new Date(r.tested_at).toLocaleString():"—")+'</td><td><div class="row-actions"><button class="open-btn" data-open="'+esc(x.id)+'">Open</button><button class="allowed-btn" data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button class="blocked-btn" data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button class="unknown-btn" data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></div></td></tr>';}).join("")||'<tr><td colspan="7" class="empty">No websites match the current filters.</td></tr>';
  $("rows").querySelectorAll("[data-select]").forEach(e=>e.onchange=()=>{e.checked?selected.add(e.dataset.select):selected.delete(e.dataset.select);$("tableStatus").textContent=selected.size+" selected.";});
  $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openForReview(e.dataset.open));
- $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordResult(e.dataset.id,e.dataset.result));
+ $("rows").querySelectorAll("[data-result]").forEach(e=>{e.disabled=user?.role==="viewer";e.onclick=()=>recordResult(e.dataset.id,e.dataset.result);});
  $("checkAll").checked=visible.length>0&&visible.every(x=>selected.has(String(x.id)));
  $("tableStatus").textContent=visible.length+" visible · "+selected.size+" selected · "+items.length+" total.";
 }
 function renderJobs(){
  $("jobsRows").innerHTML=jobs.map(j=>'<tr><td>'+esc(new Date(j.created_at+"Z").toLocaleString())+'</td><td><code>'+esc(j.id)+'</code></td><td>'+esc(j.created_by||"website")+'</td><td><span class="badge pending">'+esc(j.status)+'</span></td><td>'+esc((j.completed_count||0)+" / "+(j.total_count||0))+'</td></tr>').join("")||'<tr><td colspan="5" class="empty">No audit jobs created yet.</td></tr>';
 }
-function render(){latestResults();renderMetrics();renderRows();renderJobs();}
+function render(){latestResults();renderMetrics();renderRows();renderJobs();setPermissions();}
+function setPermissions(){const readOnly=user?.role==="viewer",canReset=["owner","admin"].includes(user?.role);["addUrl","fileImport","testAll","testSelected","testCategory","testSpecific","stopTest"].forEach(id=>{const e=$(id);if(e)e.disabled=readOnly;});$("reset").disabled=!canReset;}
 function fillCategories(){
  const all=[...new Set([...DEFAULT_CATEGORIES,...categories])].sort((a,b)=>DEFAULT_CATEGORIES.indexOf(a)-DEFAULT_CATEGORIES.indexOf(b));
  fillSelect("importCategory",all);fillSelect("newCategory",all);fillSelect("categoryFilter",all,"All categories");
