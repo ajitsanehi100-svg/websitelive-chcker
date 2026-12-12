@@ -106,3 +106,10 @@ The website uses the existing organization login and Cloudflare D1 API. On the f
 **Phase 1 intentionally does not modify Chrome extension files.** Website-created audit jobs remain queued until the browser-agent integration is completed in the next phase. The website can open a URL for manual review and save an explicitly reviewed result. It does not claim that a browser-only website can inspect another tab's page content or close tabs automatically. The duration preference is saved for the later extension integration.
 
 The website also exposes organization-scoped API actions to cancel a queued audit job and reset saved audit results. Reset is restricted to organization owners/admins and does not delete the website inventory.
+
+
+## Temporary public website mode (authentication disabled)
+
+The website login screen has been removed for the current development phase. The website connects directly to the Worker API and loads the shared D1 workspace on page open. To enable this, `PUBLIC_ACCESS_ENABLED = "true"` is set in `cloud/wrangler.toml`. The Worker resolves the first organization in D1 as the single shared public workspace. The existing organization must be bootstrapped once before the website can load inventory. If the D1 database has no organization, the API returns a setup error; run the documented bootstrap script first.
+
+**Security warning:** while public mode is enabled, anyone who can reach the API can read and change the shared inventory, create audit jobs, add manual results, and (via the owner-level public workspace) reset results. This mode is only for a controlled development/demo environment with non-sensitive data. Do not use it for confidential URLs, internal inventories, customer data, or production. To restore authentication later, set `PUBLIC_ACCESS_ENABLED = "false"` and redeploy the Worker, then restore the login UI in a later release. The Chrome agent endpoints still require their individual agent token.
