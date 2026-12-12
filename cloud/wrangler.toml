@@ -8,8 +8,8 @@ custom_domain = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "ztsawebsitelive"
-database_id = "4c8b9d5e-0b5d-4358-a3ae-f13ca848baec"
+database_name = "ztsa-auditor-db"
+database_id = "6ebca77d-8e6a-4d9c-90c0-49148b851c45"
 migrations_dir = "migrations"
 
 [vars]
