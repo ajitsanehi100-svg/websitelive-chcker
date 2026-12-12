@@ -118,7 +118,7 @@ async function route(req,env){
   if(identity.role==="bootstrap"&&!(p==="/api/inventory/import"&&req.method==="POST")) return json({error:"Legacy bootstrap token is restricted to inventory import"},403);
   if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
     const role=identity.role||"viewer";
-    const analystWrites=["/api/jobs","/api/results/manual"];
+    const analystWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
     if(role==="viewer"||(role==="analyst"&&!analystWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
@@ -230,6 +230,23 @@ async function route(req,env){
     const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
     const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
     return json({results:r.results});
+  }
+  if(p==="/api/jobs/stop"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),jobId=String(b.job_id||"").slice(0,80);
+    if(!jobId) return json({error:"job_id is required"},400);
+    const job=await env.DB.prepare("SELECT id,status FROM audit_jobs WHERE id=? AND organization_id=?").bind(jobId,orgId).first();
+    if(!job) return json({error:"Audit job not found"},404);
+    if(job.status==="completed"||job.status==="cancelled") return json({ok:true,status:job.status});
+    await env.DB.batch([
+      env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE job_id=? AND organization_id=? AND status='queued'").bind(jobId,orgId),
+      env.DB.prepare("UPDATE audit_jobs SET status='cancelled',completed_at=CURRENT_TIMESTAMP WHERE id=? AND organization_id=?").bind(jobId,orgId)
+    ]);
+    return json({ok:true,status:"cancelled"});
+  }
+  if(p==="/api/results/reset"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin"].includes(identity.role||"")) return json({error:"Only organization owners/admins can reset audit results"},403);
+    const r=await env.DB.prepare("DELETE FROM audit_results WHERE organization_id=?").bind(orgId).run();
+    return json({ok:true,deleted:r.meta.changes||0});
   }
   if(p==="/api/results/manual"&&req.method==="POST"&&!agentPaths){
     const b=await body(req),status=String(b.status||"UNCONFIRMED"),item=b.item||{};
