@@ -136,6 +136,10 @@ function bind(){
 }
 bind();
 async function init(){
+ // Populate the category selectors from the built-in auditor taxonomy immediately.
+ // This keeps category selection available even while the Cloudflare API is offline.
+ fillCategories();
+ buildDuration();
  try{
   $("runStatus").textContent="Connecting to the shared Cloudflare database…";
   const health=await fetch(apiBase+"/api/health");
