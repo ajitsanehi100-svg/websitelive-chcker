@@ -110,7 +110,7 @@ async function recordResult(id,status){
  const x=items.find(i=>String(i.id)===String(id));if(!x)return;
  const detail=status==="ACCESS ALLOWED"?"Manually reviewed by an authorized user; page content appeared accessible.":status==="BLOCKED"?"Manually reviewed and the organization's access-block page was observed.":"Manual review could not confirm access.";
  await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,detail})});
- await refresh();const r=results[0];if(r)notifyResult(r);
+ await refresh();
 }
 function openForReview(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener,noreferrer");$("runStatus").textContent="Opened "+x.url+" in a new tab. Review the page, then record the result in the inventory table.";}
 async function stopQueued(){
