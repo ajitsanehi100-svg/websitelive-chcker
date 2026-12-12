@@ -2,11 +2,11 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const DEFAULT_CATEGORIES=["AI tools","Email","Online file sharing","Ads and tracking","Developer and code hosting","Social and communication","Storage and cloud platforms","Suspicious / threat-intel URLs","URL shorteners and redirectors","VPN, proxy and anonymizer services","Remote access and remote administration","Paste sites and code sharing","Peer-to-peer and torrent","DNS over HTTPS and public DNS","Cybersecurity and threat intelligence","File transfer and upload portals","Business SaaS and collaboration","Streaming, media and entertainment","Online shopping and marketplaces","Financial, crypto and payment platforms","Gaming and game distribution","Identity, authentication and SSO","Web hosting, CDN and dynamic DNS","Custom"];
-let apiBase="",user=null,items=[],categories=[],results=[],jobs=[],selected=new Set(),seenResults=new Set(),seedAttempted=false;
+let apiBase="https://api.aisecureclouds.com",user={role:"owner",email:"Public workspace"},items=[],categories=[],results=[],jobs=[],selected=new Set(),seenResults=new Set(),seedAttempted=false;
 let latest=new Map(),lastJobId="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
- const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
@@ -72,17 +72,6 @@ async function refresh(){
 function notifyResult(r){
  if("Notification"in window&&Notification.permission==="granted")new Notification(r.status,{body:(r.name||r.url)+" — "+r.detail,icon:"icon.svg"});
 }
-async function login(e){
- e.preventDefault();apiBase=$("cloudApiBase").value.trim().replace(/\/$/,"");
- if(!apiBase.startsWith("https://"))throw new Error("Use an HTTPS Cloud API URL.");
- $("cloudStatus").textContent="Checking API and signing in…";
- const health=await fetch(apiBase+"/api/health");if(!health.ok)throw new Error("Cloud API health check failed.");
- const r=await fetch(apiBase+"/api/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("loginEmail").value.trim(),password:$("loginPassword").value})});
- const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Sign-in failed.");
- user=d.user;localStorage.setItem("ztsa_api_base",apiBase);$("loginPassword").value="";
- $("authPanel").hidden=true;$("workspace").hidden=false;$("signedInAs").textContent=user.email+" · "+user.role;
- buildDuration();await refresh();$("cloudStatus").textContent="Signed in.";
-}
 async function importItems(list){
  if(!list.length)throw new Error("No valid URLs were found.");
  let accepted=0;
@@ -128,8 +117,6 @@ function exportCsv(){
  const a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="ZTSA_Live_Access_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
 function bind(){
- $("loginForm").addEventListener("submit",async e=>{try{await login(e);}catch(err){$("cloudStatus").textContent=err.message;}});
- $("cloudDisconnect").onclick=async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}user=null;$("workspace").hidden=true;$("authPanel").hidden=false;$("cloudStatus").textContent="Signed out."};
  $("addUrl").onclick=async()=>{try{await addUrl();}catch(e){$("importStatus").textContent=e.message;}};
  $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const parsed=readFileRows(f,await f.text()),clean=parsed.map(x=>({name:x.name||hostOf(normalize(x.url)),category:categories.includes(x.category)?x.category:(x.category||$("importCategory").value||"Custom"),url:normalize(x.url)})).filter(x=>x.url);await importItems(clean);e.target.value="";}catch(err){$("importStatus").textContent=err.message;}};
  $("testAll").onclick=async()=>{try{await queueAudit();}catch(e){$("runStatus").textContent=e.message;}};
@@ -142,12 +129,24 @@ function bind(){
  $("checkAll").onchange=e=>{visibleItems().forEach(x=>e.target.checked?selected.add(String(x.id)):selected.delete(String(x.id)));renderRows();};
  ["search","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderRows));
  $("stopTest").onclick=async()=>{try{await stopQueued();}catch(e){$("runStatus").textContent=e.message;}};
- $("reset").onclick=async()=>{if(!["owner","admin"].includes(user?.role)){$("runStatus").textContent="Only organization owners/admins can reset shared results.";return;}try{await resetResults();}catch(e){$("runStatus").textContent=e.message;}};
+ $("reset").onclick=async()=>{try{await resetResults();}catch(e){$("runStatus").textContent=e.message;}};
  $("export").onclick=exportCsv;
  $("refresh").onclick=async()=>{try{await refresh();}catch(e){$("runStatus").textContent=e.message;}};
  $("notifyEnable").onclick=async()=>{if(!("Notification"in window)){$("runStatus").textContent="This browser does not support desktop notifications.";return;}const p=await Notification.requestPermission();$("runStatus").textContent="Desktop notification permission: "+p;};
 }
 bind();
-const remembered=localStorage.getItem("ztsa_api_base");if(remembered&&remembered.startsWith("https://"))$("cloudApiBase").value=remembered;
-setInterval(()=>{if(user)refresh().catch(e=>{$("runStatus").textContent="Cloud refresh failed: "+e.message;});},12000);
+async function init(){
+ try{
+  $("runStatus").textContent="Connecting to the shared Cloudflare database…";
+  const health=await fetch(apiBase+"/api/health");
+  if(!health.ok)throw new Error("Cloud API health check failed (HTTP "+health.status+").");
+  buildDuration();
+  await refresh();
+ }catch(e){
+  $("dbStatus").textContent="Cloud database unavailable";
+  $("runStatus").textContent="Unable to connect: "+e.message+". Check the Worker deployment and public workspace configuration.";
+ }
+}
+init();
+setInterval(()=>refresh().catch(e=>{$("runStatus").textContent="Cloud refresh failed: "+e.message;}),12000);
 })();
