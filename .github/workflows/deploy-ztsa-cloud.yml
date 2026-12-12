@@ -1,0 +1,85 @@
+name: Deploy and initialize ZTSA Cloud
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-and-bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout cloud SaaS branch
+        uses: actions/checkout@v4
+        with:
+          ref: cloud-saas-foundation
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --no-save wrangler
+
+      - name: Apply remote D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply ztsa-auditor --remote --config cloud/wrangler.toml
+
+      - name: Set Worker bootstrap secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BOOTSTRAP_SECRET: ${{ secrets.ZTSA_BOOTSTRAP_SECRET }}
+        run: |
+          test -n "$BOOTSTRAP_SECRET" || (echo "Missing ZTSA_BOOTSTRAP_SECRET repository secret" && exit 1)
+          printf '%s' "$BOOTSTRAP_SECRET" | npx wrangler secret put BOOTSTRAP_SECRET --config cloud/wrangler.toml
+
+      - name: Deploy API Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --config cloud/wrangler.toml
+
+      - name: Check workspace initialization
+        env:
+          ZTSA_API_URL: https://api.aisecureclouds.com
+        run: |
+          node --input-type=module <<'NODE'
+          const r = await fetch(process.env.ZTSA_API_URL + "/api/health");
+          const d = await r.json();
+          console.log(JSON.stringify(d, null, 2));
+          if (!r.ok || d.database !== "connected") throw new Error("D1 is not ready; see health response above.");
+          if (d.workspace_initialized) {
+            console.log("Workspace already exists; skipping one-time bootstrap to protect existing data.");
+            process.exit(0);
+          }
+          console.log("Workspace not initialized; first-time bootstrap will run next.");
+          NODE
+
+      - name: Bootstrap organization and import 266 URLs (first run only)
+        env:
+          ZTSA_API_URL: https://api.aisecureclouds.com
+          ZTSA_BOOTSTRAP_SECRET: ${{ secrets.ZTSA_BOOTSTRAP_SECRET }}
+          ZTSA_ORGANIZATION_NAME: AISecure
+          ZTSA_OWNER_EMAIL: ${{ secrets.ZTSA_OWNER_EMAIL }}
+          ZTSA_OWNER_PASSWORD: ${{ secrets.ZTSA_OWNER_PASSWORD }}
+        run: |
+          node --input-type=module <<'NODE'
+          const r = await fetch(process.env.ZTSA_API_URL + "/api/health");
+          const d = await r.json();
+          if (!r.ok || d.database !== "connected") throw new Error("D1 health check failed.");
+          if (d.workspace_initialized) {
+            console.log("Workspace already initialized; bootstrap/import skipped.");
+            process.exit(0);
+          }
+          if (!process.env.ZTSA_OWNER_EMAIL || !process.env.ZTSA_OWNER_PASSWORD) {
+            throw new Error("Add ZTSA_OWNER_EMAIL and ZTSA_OWNER_PASSWORD repository secrets.");
+          }
+          const { spawnSync } = await import("node:child_process");
+          const result = spawnSync("node", ["cloud/scripts/bootstrap-and-import.mjs"], { stdio: "inherit", env: process.env });
+          if (result.status !== 0) process.exit(result.status || 1);
+          NODE
