@@ -49,7 +49,15 @@ async function route(req,env){
   const u=new URL(req.url),p=u.pathname;
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
   if(p==="/"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",message:"API endpoint only. Use /api/health for health checks.",health:"/api/health"});
-  if(p==="/api/health"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",version:"0.1.0"});
+  if(p==="/api/health"&&req.method==="GET"){
+    try{
+      const probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
+      return json({ok:true,service:"ztsa-auditor-api",version:"0.1.0",database:"connected",workspace_initialized:(probe?.count||0)>0});
+    }catch(e){
+      console.error("ZTSA D1 health probe failed",e?.stack||e);
+      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.0",database:"unavailable",error:"D1 database is not ready. Apply the cloud/migrations files and verify the DB binding."},503);
+    }
+  }
   if(p==="/api/auth/login"&&req.method==="POST"){
     const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<1||password.length>256) return json({error:"Enter a valid email and password (maximum 256 characters)"},400);
@@ -283,5 +291,5 @@ function applyOriginPolicy(response,req,env){
 }
 export default { async fetch(req,env){
   try{return applyOriginPolicy(await route(req,env),req,env)}
-  catch(e){return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
+  catch(e){console.error("ZTSA Worker request failed",e?.stack||e);return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
 } };
