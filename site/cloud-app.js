@@ -32,10 +32,21 @@ function renderRows(){
  $("checkAll").checked=visible.length>0&&visible.every(x=>selected.has(String(x.id)));
  $("tableStatus").textContent=visible.length+" visible · "+selected.size+" selected · "+items.length+" total.";
 }
+function renderCategoryUrls(){
+ const filter=$("categoryUrlFilter"),search=$("categoryUrlSearch");
+ if(!filter.options.length){
+  const all=[...new Set([...DEFAULT_CATEGORIES,...categories,...items.map(x=>x.category)])].sort((a,b)=>DEFAULT_CATEGORIES.indexOf(a)-DEFAULT_CATEGORIES.indexOf(b));
+  fillSelect("categoryUrlFilter",all,"All categories");
+ }
+ const category=filter.value,q=(search.value||"").trim().toLowerCase();
+ const list=items.filter(x=>(!category||x.category===category)&&(!q||(x.name+" "+x.url).toLowerCase().includes(q)));
+ $("categoryUrlCount").textContent=list.length+" URLs";
+ $("categoryUrlRows").innerHTML=list.map((x,i)=>{const r=latest.get(x.url),s=r?.status||"NOT TESTED";return '<tr><td>'+(i+1)+'</td><td>'+esc(x.name)+'</td><td><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.url)+'</a></td><td><span class="badge '+statusClass(s)+'">'+esc(s)+'</span></td></tr>';}).join("")||'<tr><td colspan="4" class="empty">No URLs found in this category.</td></tr>';
+}
 function renderJobs(){
  $("jobsRows").innerHTML=jobs.map(j=>'<tr><td>'+esc(new Date(j.created_at+"Z").toLocaleString())+'</td><td><code>'+esc(j.id)+'</code></td><td>'+esc(j.created_by||"website")+'</td><td><span class="badge pending">'+esc(j.status)+'</span></td><td>'+esc((j.completed_count||0)+" / "+(j.total_count||0))+'</td></tr>').join("")||'<tr><td colspan="5" class="empty">No audit jobs created yet.</td></tr>';
 }
-function render(){latestResults();renderMetrics();renderRows();renderJobs();setPermissions();}
+function render(){latestResults();renderMetrics();renderRows();renderJobs();renderCategoryUrls();setPermissions();}
 function setPermissions(){const readOnly=user?.role==="viewer",canReset=["owner","admin"].includes(user?.role);["addUrl","fileImport","testAll","testSelected","testCategory","testSpecific","stopTest"].forEach(id=>{const e=$(id);if(e)e.disabled=readOnly;});$("reset").disabled=!canReset;}
 function fillCategories(){
  const all=[...new Set([...DEFAULT_CATEGORIES,...categories])].sort((a,b)=>DEFAULT_CATEGORIES.indexOf(a)-DEFAULT_CATEGORIES.indexOf(b));
@@ -132,23 +143,39 @@ function bind(){
  $("reset").onclick=async()=>{try{await resetResults();}catch(e){$("runStatus").textContent=e.message;}};
  $("export").onclick=exportCsv;
  $("refresh").onclick=async()=>{try{await refresh();}catch(e){$("runStatus").textContent=e.message;}};
+ $("categoryUrlFilter").addEventListener("change",renderCategoryUrls);
+ $("categoryUrlSearch").addEventListener("input",renderCategoryUrls);
  $("notifyEnable").onclick=async()=>{if(!("Notification"in window)){$("runStatus").textContent="This browser does not support desktop notifications.";return;}const p=await Notification.requestPermission();$("runStatus").textContent="Desktop notification permission: "+p;};
 }
 bind();
 async function init(){
- // Populate the category selectors from the built-in auditor taxonomy immediately.
- // This keeps category selection available even while the Cloudflare API is offline.
+ // Load the uploaded extension's website inventory locally first. This keeps category-to-URL
+ // visibility available even if the Cloudflare API/DNS is currently unreachable.
  fillCategories();
  buildDuration();
  try{
-  $("runStatus").textContent="Connecting to the shared Cloudflare database…";
+  const seedResponse=await fetch("inventory-seed.json",{cache:"no-store"});
+  if(!seedResponse.ok)throw new Error("Could not load local inventory seed (HTTP "+seedResponse.status+").");
+  const seedData=await seedResponse.json();
+  if(Array.isArray(seedData.items)&&seedData.items.length){
+   items=seedData.items;
+   categories=[...new Set(items.map(x=>x.category))];
+   fillCategories();render();
+   $("runStatus").textContent="Loaded "+items.length+" websites from the original extension inventory. Connecting to Cloudflare D1…";
+  }
+ }catch(seedError){
+  $("runStatus").textContent="Local inventory could not load: "+seedError.message;
+ }
+ try{
+  $("runStatus").textContent+=" Cloud API connection in progress…";
   const health=await fetch(apiBase+"/api/health");
   if(!health.ok)throw new Error("Cloud API health check failed (HTTP "+health.status+").");
   buildDuration();
   await refresh();
  }catch(e){
   $("dbStatus").textContent="Cloud database unavailable";
-  $("runStatus").textContent="Unable to connect: "+e.message+". Check the Worker deployment and public workspace configuration.";
+  $("runStatus").textContent=(items.length?"Local inventory loaded: "+items.length+" websites · ":"")+"Cloud API unavailable: "+e.message+". URLs and category mapping are shown from the original extension seed; cloud saving and shared audit history require API connectivity.";
+  render();
  }
 }
 init();
