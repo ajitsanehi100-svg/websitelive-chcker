@@ -113,7 +113,16 @@ async function route(req,env){
     return json({agent_id:agentId,agent_token:agentToken,organization_id:pair.organization_id},201);
   }
   const agentPaths=p.startsWith("/api/agent/");
-  const identity=await auth(req,env,agentPaths?"agent":"org");
+  let identity;
+  if(agentPaths){
+    identity=await auth(req,env,"agent");
+  }else if(env.PUBLIC_ACCESS_ENABLED==="true"){
+    const publicOrg=await env.DB.prepare("SELECT id,name FROM organizations ORDER BY created_at LIMIT 1").first();
+    if(!publicOrg) return json({error:"Public workspace is not initialized. Run the one-time organization bootstrap first."},503);
+    identity={id:publicOrg.id,organization_id:publicOrg.id,name:publicOrg.name,role:"owner",public:true};
+  }else{
+    identity=await auth(req,env,"org");
+  }
   if(!identity) return json({error:"Unauthorized"},401);
   if(identity.role==="bootstrap"&&!(p==="/api/inventory/import"&&req.method==="POST")) return json({error:"Legacy bootstrap token is restricted to inventory import"},403);
   if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
