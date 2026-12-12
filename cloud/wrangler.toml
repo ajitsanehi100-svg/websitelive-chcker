@@ -2,6 +2,10 @@ name = "ztsa-auditor-api"
 main = "worker.js"
 compatibility_date = "2026-12-09"
 
+[[routes]]
+pattern = "api.aisecureclouds.com"
+custom_domain = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ztsa-auditor"
