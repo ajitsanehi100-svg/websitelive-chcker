@@ -1,48 +1,103 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZTSA Live Website Access Auditor</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div><h1>ZTSA Live Website Access Auditor</h1><p>Website access review · Inventory, manual verification and CSV reporting</p><p id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</p></div><a class="download" id="installExtension" href="https://github.com/ajitsanehi100-svg/websitelive-chcker/archive/refs/heads/cloud-saas-foundation.zip">Get Chrome Extension</a></header>
-<section class="panel" id="authPanel" style="margin:18px auto;max-width:1200px">
-  <h2>Sign in to ZTSA Auditor</h2>
-  <p>Use your organization account. Your password is verified by the Cloudflare Worker; the browser receives a short-lived HttpOnly session cookie.</p>
-  <div class="toolbar">
-    <input id="cloudApiBase" value="https://api.aisecureclouds.com" placeholder="https://api.aisecureclouds.com" aria-label="Worker API URL" style="min-width:280px">
-    <input id="loginEmail" type="email" autocomplete="username" placeholder="Work email" aria-label="Work email" style="min-width:220px">
-    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" style="min-width:220px">
-    <button id="cloudConnect">Sign in</button>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17365d">
+<title>ZTSA Live Website Access Auditor</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="authPanel" class="auth-shell">
+  <div class="auth-card">
+    <img src="icon.svg" alt="" width="68" height="68">
+    <p class="eyebrow">SECURITY OPERATIONS TOOL</p>
+    <h1>ZTSA Live Website Access Auditor</h1>
+    <p class="muted">Sign in with your organization account to access the shared website inventory and audit records.</p>
+    <form id="loginForm">
+      <label for="cloudApiBase">Cloud API URL</label>
+      <input id="cloudApiBase" type="url" value="https://api.aisecureclouds.com" required>
+      <label for="loginEmail">Work email</label>
+      <input id="loginEmail" type="email" autocomplete="username" placeholder="name@organization.com" required>
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" required>
+      <button id="cloudConnect" class="primary wide" type="submit">Sign in securely</button>
+    </form>
+    <p id="cloudStatus" class="statusline" role="status">Cloud database not connected.</p>
+    <small>Developed by Ajit Pal</small>
   </div>
-  <p id="cloudStatus" class="muted" role="status">Not signed in.</p>
 </section>
-<section class="panel" id="cloudPanel" hidden style="margin:18px auto;max-width:1200px">
-  <h2>Cloud database connection</h2>
-  <p id="signedInAs">Authenticated organization session.</p>
-  <div class="toolbar">
-    <button id="cloudDisconnect" class="secondary">Sign out</button>
-    <button id="createPairCode" class="secondary" disabled>Generate extension pairing code</button>
-    <strong id="pairCodeDisplay"></strong>
-  </div>
-</section>
-<div id="appWorkspace" hidden>
-<section class="panel" style="margin:18px auto;max-width:1200px">
-  <h2>Connect your Chrome browser</h2>
-  <p>Install the ZTSA extension in Chrome to enable automatic background-tab testing, page inspection and tab cleanup.</p>
-  <div class="toolbar"><button id="openAuditor" type="button" disabled>Open Auditor in Chrome</button><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></div>
-  <p class="muted" id="installHelp">If the extension is not installed, download the project ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted repository folder.</p>
-</section><main>
-<div class="notice"><b>Extension-powered testing:</b> The website queues audits in Cloudflare. Your paired Chrome extension performs tests from your local browser/network, inspects rendered page text for configured block-page indicators, raises Chrome notifications and closes each test tab using the selected 0–60 second duration. Keep Chrome running and the extension paired while an audit is in progress. Results are best-effort browser observations, not direct gateway policy logs.</div>
-<section class="panel"><div class="metrics" id="metrics"></div>
-<button id="openNext" disabled>Open next untested URL</button>
-<button id="startAll" disabled>Start audit — all URLs</button>
-<button id="startSelected" disabled>Start audit — selected</button>
-<button id="startCategory" disabled>Live test — selected category</button>
-<button class="secondary" id="export" disabled>Export CSV</button>
-<label class="duration-control">Tab close duration <select id="tabDuration"><option value="0">0 seconds</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label>
-<p class="muted" id="extensionCommandStatus">Connect the Chrome extension to apply tab duration and execute queued audits.</p>
-<div class="specific-test"><label for="specificUrls"><b>Test specific URLs</b></label><textarea id="specificUrls" rows="3" placeholder="Enter one URL or domain per line"></textarea><button id="testSpecific" disabled>Live test entered URLs</button><span id="specificStatus" class="muted"></span></div>
-<p id="progress" class="muted">Connect to Cloudflare to load the organization inventory.</p></section>
-<section class="panel"><h2>Import or add websites</h2><div class="toolbar"><label>Import CSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label><input id="newName" placeholder="Website name"><input id="newUrl" placeholder="https://example.com"><select id="newCategory"></select><button id="add">Add URL</button></div><p class="muted">CSV columns: URL/Domain, optional Name and Category. TXT: one URL per line. Inventory is stored in the Cloudflare D1 database.</p><div id="importStatus" class="muted"></div></section>
-<section class="panel"><h2>Cloud inventory and audit results</h2><p class="muted">Open a URL, inspect its page or ZTSA block message, then record the result. Do not label a browser/network error as BLOCKED without confirming the policy page.</p><div class="toolbar"><input id="search" placeholder="Search name, URL or category"><select id="categoryFilter"><option value="">All categories</option></select><select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select><button class="secondary" id="selectVisible">Select visible</button><button class="secondary" id="clearSelection">Clear selection</button></div><div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="all"></th><th>#</th><th>Name / URL</th><th>Category</th><th>Result</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section><footer>ZTSA Live Website Access Auditor · Cloud-backed inventory, audit history and compliance records.</footer><section class="panel">
-<h2>Compliance assessment register</h2>
-<p class="muted">Cloud-stored reviewer assessments for NIST CSF 2.0, ISO/IEC 27001:2022, CIS Controls v8, PCI DSS 4.0.1 and RBI reference prompts. These are review prompts, not automated certification.</p>
-<div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div>
-<div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div>
-</section>
-</main></div><script src="extension-bridge.js"></script><script src="cloud-app.js"></script></body></html>
+
+<div id="workspace" hidden>
+<header class="topbar">
+  <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><div><h1>ZTSA Live Website Access Auditor</h1><p>Central website inventory · Access review · Audit reporting</p></div></div>
+  <div class="top-actions"><span id="signedInAs" class="user-pill"></span><button id="cloudDisconnect" class="outline">Sign out</button></div>
+</header>
+<main>
+  <section class="notice">
+    <strong>Website-first deployment:</strong> Your inventory and audit history are stored in Cloudflare D1. Website-only testing can open a URL for manual review and record the result. Automated background-tab inspection, automatic tab closure and native Chrome notifications require the existing Chrome extension to be connected in the next integration phase. Audit jobs created here will remain queued until an authorized browser agent is connected.
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Audit overview</h2><p class="muted">Latest saved result for each website in your organization inventory.</p></div><span id="dbStatus" class="connection"><i></i> Cloud database connected</span></div>
+    <div id="metrics" class="metrics"></div>
+    <div class="toolbar wrap">
+      <label class="inline-label">Tab open duration (next extension integration)
+        <select id="tabDuration"></select>
+      </label>
+      <button id="testAll" class="primary">Queue audit — all URLs</button>
+      <button id="testSelected" class="primary">Queue audit — selected</button>
+      <button id="testCategory" class="primary">Queue audit — category</button>
+      <button id="stopTest" class="outline">Cancel queued audit</button>
+      <button id="notifyEnable" class="outline">Enable desktop notifications</button>
+      <button id="export" class="outline">Export CSV</button>
+      <button id="reset" class="danger-outline">Reset results</button>
+    </div>
+    <p id="runStatus" class="statusline" role="status">Loading cloud inventory…</p>
+    <p id="durationNote" class="muted">Duration preference is saved in this browser. It will control extension test-tab closure after the browser agent is connected.</p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Website inventory</h2><p class="muted">Preloaded inventory from the uploaded extension source, stored centrally in D1.</p></div><span id="inventoryCount" class="count-pill">0 URLs</span></div>
+    <div class="toolbar wrap">
+      <label class="file-button">Import CSV / TSV / TXT<input id="fileImport" type="file" accept=".csv,.tsv,.txt"></label>
+      <select id="importCategory" aria-label="Default import category"></select>
+      <input id="newName" type="text" placeholder="Website name">
+      <input id="newUrl" type="url" placeholder="https://example.com">
+      <select id="newCategory" aria-label="Website category"></select>
+      <button id="addUrl" class="primary">Add URL</button>
+    </div>
+    <p class="muted">CSV/TSV: URL or Domain column, optional Name and Category columns. TXT: one URL/domain per line. Duplicate URLs are updated rather than duplicated.</p>
+    <p id="importStatus" class="statusline" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>URL-wise audit</h2>
+    <p class="muted">Enter exact URLs/domains to queue a targeted browser audit, or select matching inventory entries below.</p>
+    <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
+    <div class="toolbar wrap"><button id="testSpecific" class="primary">Queue entered URLs</button><button id="selectByUrl" class="outline">Select matching inventory URLs</button></div>
+    <p id="specificStatus" class="statusline"></p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Search, filter and review</h2><p class="muted">Open websites for manual review and save a verified result.</p></div></div>
+    <div class="toolbar wrap">
+      <input id="search" type="search" placeholder="Search name, URL or category">
+      <select id="categoryFilter"><option value="">All categories</option></select>
+      <select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
+      <button id="selectVisible" class="outline">Select visible</button>
+      <button id="clearSelection" class="outline">Clear selection</button>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="checkAll" aria-label="Select all visible"></th><th>#</th><th>Website / URL</th><th>Category</th><th>Latest result</th><th>Tested at</th><th>Review actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="tableStatus" class="muted"></p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Audit job history</h2><p class="muted">Jobs are stored in D1 and await a connected browser agent for automatic testing.</p></div><button id="refresh" class="outline">Refresh data</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Created</th><th>Job ID</th><th>Source</th><th>Status</th><th>Progress</th></tr></thead><tbody id="jobsRows"></tbody></table></div>
+  </section>
+  <footer>ZTSA Live Website Access Auditor · Cloudflare D1 inventory and audit history · Developed by Ajit Pal</footer>
+</main>
+</div>
+<script src="cloud-app.js"></script>
+</body></html>
