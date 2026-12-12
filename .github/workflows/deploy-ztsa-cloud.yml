@@ -1,6 +1,8 @@
 name: Deploy and initialize ZTSA Cloud
 
 on:
+  push:
+    branches: [cloud-saas-foundation]
   workflow_dispatch:
 
 permissions:
