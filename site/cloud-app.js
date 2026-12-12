@@ -1,7 +1,9 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[];
+const DEFAULT_CATEGORIES=["AI tools","Email","Online file sharing","Ads and tracking","Developer and code hosting","Social and communication","Storage and cloud platforms","Suspicious / threat-intel URLs","URL shorteners and redirectors","VPN, proxy and anonymizer services","Remote access and remote administration","Paste sites and code sharing","Peer-to-peer and torrent","DNS over HTTPS and public DNS","Cybersecurity and threat intelligence","File transfer and upload portals","Business SaaS and collaboration","Streaming, media and entertainment","Online shopping and marketplaces","Financial, crypto and payment platforms","Gaming and game distribution","Identity, authentication and SSO","Web hosting, CDN and dynamic DNS","Custom"];
+let apiBase="",user=null,items=[],categories=[],results=[],jobs=[],selected=new Set(),seenResults=new Set(),seedAttempted=false;
+let latest=new Map(),lastJobId="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -9,94 +11,142 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
-function fillCategories(){
- for(const id of ["newCategory","categoryFilter"]){const e=$(id),v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
+function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password&&u.hostname.includes(".")?u.href:"";}catch{return "";}}
+function hostOf(s){try{return new URL(s).hostname.toLowerCase()}catch{return String(s||"").toLowerCase()}}
+function fillSelect(id,values,allLabel=""){const e=$(id),old=e.value;e.replaceChildren();if(allLabel)e.add(new Option(allLabel,""));values.forEach(v=>e.add(new Option(v,v)));if([...e.options].some(o=>o.value===old))e.value=old;}
+function statusClass(s){return s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";}
+function latestResults(){latest=new Map();for(const r of results){if(!latest.has(r.url))latest.set(r.url,r);}return latest;}
+function visibleItems(){const q=$("search").value.trim().toLowerCase(),cat=$("categoryFilter").value,status=$("statusFilter").value;return items.filter(x=>{const r=latest.get(x.url),s=r?.status||"NOT TESTED";return(!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!cat||x.category===cat)&&(!status||s===status);});}
+function renderMetrics(){
+ const counts={"Total URLs":items.length,"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
+ items.forEach(x=>{const s=latest.get(x.url)?.status||"NOT TESTED";counts[s]=(counts[s]||0)+1;});
+ $("metrics").innerHTML=Object.entries(counts).map(([k,v])=>'<div class="metric"><strong>'+v+'</strong><span>'+esc(k)+'</span></div>').join("");
+ $("inventoryCount").textContent=items.length+" URLs";
 }
-function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
-function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
-function render(){
- const map=latestByUrl(),counts={"Total":items.length,"Not tested":0,"Allowed":0,"Blocked":0,"Unconfirmed":0};
- items.forEach(x=>{const s=map.get(x.url)?.status||"NOT TESTED";if(s==="NOT TESTED")counts["Not tested"]++;else if(s==="ACCESS ALLOWED")counts.Allowed++;else if(s==="BLOCKED")counts.Blocked++;else counts.Unconfirmed++;});
- $("metrics").innerHTML=Object.entries(counts).map(([k,v])=>'<div class="metric"><strong>'+v+'</strong><span>'+k+'</span></div>').join("");
- $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a><br><small>'+esc(r?.detail||"")+'</small></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span><br><small>'+esc(r?.tested_at||"")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
- $("rows").querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>e.checked?selected.add(e.dataset.id):selected.delete(e.dataset.id));
- $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openManual(e.dataset.open));
- $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
+function renderRows(){
+ const visible=visibleItems();
+ $("rows").innerHTML=visible.map((x,i)=>{const r=latest.get(x.url),s=r?.status||"NOT TESTED";return '<tr><td><input type="checkbox" data-select="'+esc(x.id)+'" '+(selected.has(String(x.id))?"checked":"")+'></td><td>'+(i+1)+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.url)+'</a><br><small>'+esc(r?.detail||"")+'</small></td><td>'+esc(x.category)+'</td><td><span class="badge '+statusClass(s)+'">'+esc(s)+'</span></td><td>'+esc(r?.tested_at?new Date(r.tested_at).toLocaleString():"—")+'</td><td><div class="row-actions"><button class="open-btn" data-open="'+esc(x.id)+'">Open</button><button class="allowed-btn" data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button class="blocked-btn" data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button class="unknown-btn" data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></div></td></tr>';}).join("")||'<tr><td colspan="7" class="empty">No websites match the current filters.</td></tr>';
+ $("rows").querySelectorAll("[data-select]").forEach(e=>e.onchange=()=>{e.checked?selected.add(e.dataset.select):selected.delete(e.dataset.select);$("tableStatus").textContent=selected.size+" selected.";});
+ $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openForReview(e.dataset.open));
+ $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordResult(e.dataset.id,e.dataset.result));
+ $("checkAll").checked=visible.length>0&&visible.every(x=>selected.has(String(x.id)));
+ $("tableStatus").textContent=visible.length+" visible · "+selected.size+" selected · "+items.length+" total.";
+}
+function renderJobs(){
+ $("jobsRows").innerHTML=jobs.map(j=>'<tr><td>'+esc(new Date(j.created_at+"Z").toLocaleString())+'</td><td><code>'+esc(j.id)+'</code></td><td>'+esc(j.created_by||"website")+'</td><td><span class="badge pending">'+esc(j.status)+'</span></td><td>'+esc((j.completed_count||0)+" / "+(j.total_count||0))+'</td></tr>').join("")||'<tr><td colspan="5" class="empty">No audit jobs created yet.</td></tr>';
+}
+function render(){latestResults();renderMetrics();renderRows();renderJobs();}
+function fillCategories(){
+ const all=[...new Set([...DEFAULT_CATEGORIES,...categories])].sort((a,b)=>DEFAULT_CATEGORIES.indexOf(a)-DEFAULT_CATEGORIES.indexOf(b));
+ fillSelect("importCategory",all);fillSelect("newCategory",all);fillSelect("categoryFilter",all,"All categories");
+}
+function buildDuration(){
+ const s=$("tabDuration"),saved=localStorage.getItem("ztsa_tab_duration")??"0";s.replaceChildren();
+ for(let n=0;n<=60;n++){const o=new Option(n===0?"0 seconds — close after result capture":n+" second"+(n===1?"":"s"),String(n));s.add(o);}
+ s.value=saved;
+ s.onchange=()=>{localStorage.setItem("ztsa_tab_duration",s.value);$("durationNote").textContent="Saved "+s.value+" second(s). This preference will be applied when the browser extension is connected.";};
+}
+function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
+async function seedIfEmpty(){
+ if(seedAttempted||items.length)return;seedAttempted=true;
+ $("runStatus").textContent="D1 inventory is empty. Loading the 266 default websites from the uploaded extension inventory…";
+ const r=await fetch("inventory-seed.json",{cache:"no-store"});if(!r.ok)throw new Error("Default inventory seed file could not be loaded.");
+ const data=await r.json();const list=data.items||[];
+ for(let i=0;i<list.length;i+=500)await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:list.slice(i,i+500)})});
+ $("importStatus").textContent="Initial inventory imported: "+list.length+" website records.";
 }
 async function refresh(){
- const [inv,res,cat,j,comp]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments")]);
- items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];
- fillCategories();render();renderCompliance();
- const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
- $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs.";
+ const [inv,res,cat,j]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs")]);
+ items=inv.items||[];results=res.results||[];categories=cat.categories||[];
+ if(!items.length)await seedIfEmpty();
+ if(!items.length&&seedAttempted){const inv2=await api("/api/inventory");items=inv2.items||[];}
+ jobs=j.jobs||[];
+ const currentIds=new Set(results.map(r=>r.id));
+ if(seenResults.size){for(const r of results){if(!seenResults.has(r.id))notifyResult(r);}}
+ seenResults=currentIds;
+ fillCategories();render();
+ $("runStatus").textContent=items.length+" URLs in Cloudflare D1 · "+results.length+" saved results · "+jobs.filter(x=>["queued","running"].includes(x.status)).length+" queued/running jobs.";
+ $("dbStatus").innerHTML="<i></i> D1 connected";
 }
-async function connect(){
- apiBase=$("cloudApiBase").value.trim().replace(/\/$/,"");
- const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
- if(!apiBase.startsWith("https://"))throw new Error("Enter the HTTPS Worker API URL.");
- const h=await fetch(apiBase+"/api/health");if(!h.ok)throw new Error("Cloud API health check failed.");
- const response=await fetch(apiBase+"/api/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(data.error||"Sign-in failed.");
- userSession=data.user;await refresh();$("loginPassword").value="";
- setConnected(true,"Signed in as "+userSession.email+". Cloud inventory and results are loaded.");
- $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;
- $("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;
- localStorage.setItem("ztsa_api_base",apiBase);
+function notifyResult(r){
+ if("Notification"in window&&Notification.permission==="granted")new Notification(r.status,{body:(r.name||r.url)+" — "+r.detail,icon:"icon.svg"});
 }
-async function addItems(list){
- const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:list})});
- await refresh();$("importStatus").textContent="Saved "+r.accepted+" website record(s) to cloud inventory.";
+async function login(e){
+ e.preventDefault();apiBase=$("cloudApiBase").value.trim().replace(/\/$/,"");
+ if(!apiBase.startsWith("https://"))throw new Error("Use an HTTPS Cloud API URL.");
+ $("cloudStatus").textContent="Checking API and signing in…";
+ const health=await fetch(apiBase+"/api/health");if(!health.ok)throw new Error("Cloud API health check failed.");
+ const r=await fetch(apiBase+"/api/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("loginEmail").value.trim(),password:$("loginPassword").value})});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Sign-in failed.");
+ user=d.user;localStorage.setItem("ztsa_api_base",apiBase);$("loginPassword").value="";
+ $("authPanel").hidden=true;$("workspace").hidden=false;$("signedInAs").textContent=user.email+" · "+user.role;
+ buildDuration();await refresh();$("cloudStatus").textContent="Signed in.";
 }
-function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
-function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
-async function startAudit(list=null,category=""){
+async function importItems(list){
+ if(!list.length)throw new Error("No valid URLs were found.");
+ let accepted=0;
+ for(let i=0;i<list.length;i+=500){const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:list.slice(i,i+500)})});accepted+=r.accepted||0;}
+ await refresh();$("importStatus").textContent="Saved/imported "+accepted+" website records to Cloudflare D1.";
+}
+function readFileRows(file,text){
+ if(file.name.toLowerCase().endsWith(".txt"))return text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#")).map(url=>({url,name:url,category:$("importCategory").value||"Custom"}));
+ const rows=parseCsv(file.name.toLowerCase().endsWith(".tsv")?text.replace(/\t/g,","):text),head=(rows.shift()||[]).map(x=>x.trim().toLowerCase());
+ const find=tests=>head.findIndex(h=>tests.some(re=>re.test(h))),u=find([/^url$/,/website.?url/,/^domain$/,/hostname/,/destination.?url/]),n=find([/^name$/,/website/,/service/]),c=find([/^category$/,/type$/,/group/]);
+ return rows.map(r=>({url:r[u>=0?u:0]||"",name:n>=0?r[n]||"": "",category:c>=0&&r[c]?r[c]:$("importCategory").value||"Custom"}));
+}
+async function addUrl(){
+ const url=normalize($("newUrl").value);if(!url)throw new Error("Enter a valid HTTP/HTTPS URL or domain.");
+ await importItems([{name:$("newName").value.trim()||hostOf(url),category:$("newCategory").value||"Custom",url}]);
+ $("newName").value="";$("newUrl").value="";
+}
+async function queueAudit(list=null,category=""){
  const payload=list?{items:list.map(x=>({name:x.name,category:x.category,url:x.url}))}:{category};
  const r=await api("/api/jobs",{method:"POST",body:JSON.stringify(payload)});
- $("progress").textContent="Cloud audit job "+r.job_id+" queued for "+r.total+" URL(s). Keep a paired Chrome agent online.";
+ lastJobId=r.job_id;$("runStatus").textContent="Audit job "+r.job_id+" queued for "+r.total+" URL(s). It will wait for the browser-agent integration.";
  await refresh();
 }
-async function recordManual(id,status){
+function selectedItems(){return items.filter(x=>selected.has(String(x.id)));}
+async function recordResult(id,status){
  const x=items.find(i=>String(i.id)===String(id));if(!x)return;
- await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,detail:"Manually recorded by reviewer in website dashboard."})});
- await refresh();
+ const detail=status==="ACCESS ALLOWED"?"Manually reviewed by an authorized user; page content appeared accessible.":status==="BLOCKED"?"Manually reviewed and the organization's access-block page was observed.":"Manual review could not confirm access.";
+ await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,detail})});
+ await refresh();const r=results[0];if(r)notifyResult(r);
 }
-function renderCompliance(){
- const body=$("complianceRows");if(!body)return;
- const opts=["Not assessed","Compliant","Partially compliant","Non-compliant","Not applicable"];
- body.innerHTML=assessments.map(a=>'<tr><td>'+esc(a.framework)+' '+esc(a.version)+'</td><td>'+esc(a.control_code)+'</td><td>'+esc(a.title)+' — '+esc(a.description)+'</td><td><select data-comp-status="'+esc(a.control_id)+'">'+opts.map(s=>'<option '+((a.status||"Not assessed")===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><textarea data-comp-evidence="'+esc(a.control_id)+'" rows="2">'+esc(a.evidence||"")+'</textarea></td></tr>').join("");
- $("saveCompliance").disabled=!userSession;
+function openForReview(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener,noreferrer");$("runStatus").textContent="Opened "+x.url+" in a new tab. Review the page, then record the result in the inventory table.";}
+async function stopQueued(){
+ const active=jobs.find(j=>j.status==="queued"||j.status==="running");if(!active){$("runStatus").textContent="No active queued job to cancel.";return;}
+ await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:active.id})});await refresh();$("runStatus").textContent="Cancellation requested for job "+active.id+".";
 }
-$("saveCompliance").onclick=async()=>{
- try{
-  const values=assessments.map(a=>({control_id:a.control_id,status:$("complianceRows").querySelector('[data-comp-status="'+CSS.escape(a.control_id)+'"]').value,evidence:$("complianceRows").querySelector('[data-comp-evidence="'+CSS.escape(a.control_id)+'"]').value,reviewer:"Website reviewer"}));
-  const r=await api("/api/compliance/assessments",{method:"POST",body:JSON.stringify({assessments:values})});
-  $("complianceStatus").textContent="Saved "+r.saved+" cloud compliance assessments.";await refresh();
- }catch(e){$("complianceStatus").textContent="Save failed: "+e.message;}
-};
-function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
-$("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
-$("cloudDisconnect").onclick=async()=>{try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include"});}catch{}userSession=null;apiBase="";localStorage.removeItem("ztsa_api_base");setConnected(false,"Signed out. Cloud records remain stored in D1.");$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;};
-$("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
-$("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
-$("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=f.text? (await f.text()).split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("newCategory").value||"Custom"})):[];else{const parsed=parseCsv(await f.text()),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category");rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:""]||"",category:r[c>=0?c:""]||$("newCategory").value||"Custom"}));}const clean=rows.map(x=>({name:x.name||x.url,category:categories.includes(x.category)?x.category:($("newCategory").value||"Custom"),url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
-$("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.url)?.status||"NOT TESTED")==="NOT TESTED");if(x)openManual(x.id);else $("progress").textContent="No untested URLs remain.";};
-$("startAll").onclick=()=>startAudit();
-$("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list);else $("progress").textContent="Select at least one URL.";};
-$("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat);};
-$("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
-$("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
-$("clearSelection").onclick=()=>{selected.clear();render();};
-$("all").onchange=e=>{filtered().forEach(x=>e.target.checked?selected.add(x.id):selected.delete(x.id));render();};
-$("export").onclick=()=>{const map=latestByUrl(),rows=[["Name","Category","URL","Result","Details","Timestamp"],...items.map(x=>{const r=map.get(x.url)||{};return[x.name,x.category,x.url,r.status||"NOT TESTED",r.detail||"",r.tested_at||""]})],csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="ZTSA_Cloud_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
-apiBase=localStorage.getItem("ztsa_api_base")||"";
-$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;
-if(apiBase.startsWith("https://")){
- $("cloudApiBase").value=apiBase;
- fetch(apiBase+"/api/auth/me",{credentials:"include"}).then(async r=>{if(!r.ok)throw new Error("No active session");const d=await r.json();userSession=d.user;await refresh();$("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;setConnected(true,"Session restored.");}).catch(()=>{userSession=null;});
+async function resetResults(){
+ if(!confirm("Delete all saved audit results for this organization? Website inventory will remain unchanged."))return;
+ const r=await api("/api/results/reset",{method:"POST",body:"{}"});await refresh();$("runStatus").textContent="Reset "+r.deleted+" saved audit results. Inventory was not changed.";
 }
-$("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Sign-in failed: "+e.message)}};
-$("loginPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("cloudConnect").click()});
-setInterval(()=>{if(userSession)refresh().catch(e=>{if(/401|Unauthorized/i.test(e.message)){userSession=null;$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;$("cloudStatus").textContent="Your session expired. Please sign in again.";}});},7000);
+function exportCsv(){
+ const rows=[["Name","Category","URL","Result","Details","Timestamp"],...items.map(x=>{const r=latest.get(x.url)||{};return[x.name,x.category,x.url,r.status||"NOT TESTED",r.detail||"Not tested yet",r.tested_at||""];})];
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="ZTSA_Live_Access_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+function bind(){
+ $("loginForm").addEventListener("submit",async e=>{try{await login(e);}catch(err){$("cloudStatus").textContent=err.message;}});
+ $("cloudDisconnect").onclick=async()=>{try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}user=null;$("workspace").hidden=true;$("authPanel").hidden=false;$("cloudStatus").textContent="Signed out."};
+ $("addUrl").onclick=async()=>{try{await addUrl();}catch(e){$("importStatus").textContent=e.message;}};
+ $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const parsed=readFileRows(f,await f.text()),clean=parsed.map(x=>({name:x.name||hostOf(normalize(x.url)),category:categories.includes(x.category)?x.category:(x.category||$("importCategory").value||"Custom"),url:normalize(x.url)})).filter(x=>x.url);await importItems(clean);e.target.value="";}catch(err){$("importStatus").textContent=err.message;}};
+ $("testAll").onclick=async()=>{try{await queueAudit();}catch(e){$("runStatus").textContent=e.message;}};
+ $("testSelected").onclick=async()=>{const list=selectedItems();if(!list.length){$("runStatus").textContent="Select at least one website first.";return;}try{await queueAudit(list);}catch(e){$("runStatus").textContent=e.message;}};
+ $("testCategory").onclick=async()=>{const c=$("categoryFilter").value;if(!c){$("runStatus").textContent="Choose a category filter first.";return;}try{await queueAudit(items.filter(x=>x.category===c));}catch(e){$("runStatus").textContent=e.message;}};
+ $("testSpecific").onclick=async()=>{const list=$("specificUrls").value.split(/\r?\n/).map((raw,i)=>{const url=normalize(raw);return url?{name:hostOf(url),category:"Custom",url}:null;}).filter(Boolean);if(!list.length){$("specificStatus").textContent="Enter at least one valid URL/domain.";return;}try{await queueAudit(list);$("specificStatus").textContent="Queued "+list.length+" URL(s) for browser-agent execution.";}catch(e){$("specificStatus").textContent=e.message;}};
+ $("selectByUrl").onclick=()=>{const hosts=new Set($("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean).map(hostOf));const found=items.filter(x=>hosts.has(hostOf(x.url)));found.forEach(x=>selected.add(String(x.id)));renderRows();$("specificStatus").textContent="Selected "+found.length+" matching inventory URLs.";};
+ $("selectVisible").onclick=()=>visibleItems().forEach(x=>selected.add(String(x.id)))||renderRows();
+ $("clearSelection").onclick=()=>{selected.clear();renderRows();};
+ $("checkAll").onchange=e=>{visibleItems().forEach(x=>e.target.checked?selected.add(String(x.id)):selected.delete(String(x.id)));renderRows();};
+ ["search","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderRows));
+ $("stopTest").onclick=async()=>{try{await stopQueued();}catch(e){$("runStatus").textContent=e.message;}};
+ $("reset").onclick=async()=>{if(!["owner","admin"].includes(user?.role)){$("runStatus").textContent="Only organization owners/admins can reset shared results.";return;}try{await resetResults();}catch(e){$("runStatus").textContent=e.message;}};
+ $("export").onclick=exportCsv;
+ $("refresh").onclick=async()=>{try{await refresh();}catch(e){$("runStatus").textContent=e.message;}};
+ $("notifyEnable").onclick=async()=>{if(!("Notification"in window)){$("runStatus").textContent="This browser does not support desktop notifications.";return;}const p=await Notification.requestPermission();$("runStatus").textContent="Desktop notification permission: "+p;};
+}
+bind();
+const remembered=localStorage.getItem("ztsa_api_base");if(remembered&&remembered.startsWith("https://"))$("cloudApiBase").value=remembered;
+setInterval(()=>{if(user)refresh().catch(e=>{$("runStatus").textContent="Cloud refresh failed: "+e.message;});},12000);
 })();
