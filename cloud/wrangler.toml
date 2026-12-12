@@ -11,3 +11,6 @@ migrations_dir = "migrations"
 [vars]
 ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://websitelive.aisecureclouds.com"
+
+# Temporary unauthenticated single-workspace mode. Anyone who can reach the API can read and modify this workspace.
+PUBLIC_ACCESS_ENABLED = "true"
