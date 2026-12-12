@@ -123,6 +123,21 @@ $("export").onclick=()=>{
  const a=document.createElement("a");const u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="ZTSA_Live_Access_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 };
 chrome.runtime.onMessage.addListener(msg=>{if(msg.type==="QUEUE_FINISHED"){running=false;refresh()}});
+async function updateCloudStatus(){
+ const s=await send({type:"CLOUD_STATUS"});
+ $("cloudStatus").textContent=s.connected?"Connected to Cloudflare API: "+s.apiBase:"Cloud agent not paired.";
+ if(s.apiBase)$("cloudApiBase").value=s.apiBase;
+ ["fileImport","importCategory","newName","newUrl","newCategory","addUrl"].forEach(id=>{const e=$(id);if(e)e.disabled=!!s.connected;});
+}
+$("cloudConnect").onclick=async()=>{
+ const apiBase=$("cloudApiBase").value.trim(),code=$("cloudPairCode").value.trim();
+ $("cloudStatus").textContent="Connecting agent…";
+ const r=await send({type:"CLOUD_PAIR",apiBase,code});
+ $("cloudStatus").textContent=r&&r.ok?"Cloud agent connected. It will poll for audit jobs automatically.":(r?.error||"Cloud pairing failed.");
+ if(r&&r.ok){$("cloudPairCode").value="";await updateCloudStatus();}
+};
+$("cloudDisconnect").onclick=async()=>{await send({type:"CLOUD_DISCONNECT"});await updateCloudStatus();};
+updateCloudStatus();
 populateCats();
 $("tabDuration").addEventListener("change",()=>send({type:"SET_TAB_DURATION",seconds:Math.max(0,Math.min(60,Number($("tabDuration").value)||0))}));
 (async()=>{

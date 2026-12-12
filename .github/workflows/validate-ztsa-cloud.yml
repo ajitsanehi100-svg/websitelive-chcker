@@ -1,0 +1,31 @@
+name: Validate ZTSA cloud migration
+on:
+  push:
+    branches: [cloud-saas-foundation]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: |
+          node --check app.js
+          node --check cloud-app.js
+          node --check background.js
+          node --check dashboard.js
+          node --check auth.js
+          node --check content.js
+          node --check cloud/scripts/bootstrap-and-import.mjs
+          node --check cloud/scripts/provision-owner.mjs
+          node --check --input-type=module < cloud/worker.js
+      - name: Validate extension manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+      - name: Validate authentication migration files
+        run: test -s cloud/migrations/0005_auth_sessions.sql && grep -q "CREATE TABLE IF NOT EXISTS org_users" cloud/migrations/0005_auth_sessions.sql
+      - name: Validate preserved inventory
+        run: node -e "const x=require('./cloud/seed/inventory-v2.2.0.json'); if(x.record_count!==266 || x.items.length!==266 || x.categories.length!==38) process.exit(1); console.log('266 inventory records and 38 categories validated')"

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17365d">
+<title>ZTSA Live Website Access Auditor</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="workspace">
+<header class="topbar">
+  <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><div><h1>ZTSA Live Website Access Auditor</h1><p>Central website inventory · Access review · Audit reporting</p></div></div>
+  <div class="top-actions"><span class="user-pill">Public workspace · Authentication temporarily disabled</span></div>
+</header>
+<main>
+  <section class="notice">
+    <strong>Website-first deployment:</strong> Your inventory and audit history are stored in the shared Cloudflare D1 workspace. Website-only testing can open a URL for manual review and record the result. Automated background-tab inspection, automatic tab closure and native Chrome notifications require the existing Chrome extension to be connected in the next integration phase. Audit jobs created here will remain queued until an authorized browser agent is connected.
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Audit overview</h2><p class="muted">Latest saved result for each website in the shared inventory.</p></div><span id="dbStatus" class="connection"><i></i> Cloud database connected</span></div>
+    <div id="metrics" class="metrics"></div>
+    <div class="toolbar wrap">
+      <label class="inline-label">Tab open duration (next extension integration)
+        <select id="tabDuration"></select>
+      </label>
+      <button id="testAll" class="primary">Queue audit — all URLs</button>
+      <button id="testSelected" class="primary">Queue audit — selected</button>
+      <button id="testCategory" class="primary">Queue audit — category</button>
+      <button id="stopTest" class="outline">Cancel queued audit</button>
+      <button id="notifyEnable" class="outline">Enable desktop notifications</button>
+      <button id="export" class="outline">Export CSV</button>
+      <button id="reset" class="danger-outline">Reset results</button>
+    </div>
+    <p id="runStatus" class="statusline" role="status">Loading cloud inventory…</p>
+    <p id="durationNote" class="muted">Duration preference is saved in this browser. It will control extension test-tab closure after the browser agent is connected.</p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Website inventory</h2><p class="muted">Preloaded inventory from the uploaded extension source, stored centrally in D1.</p></div><span id="inventoryCount" class="count-pill">0 URLs</span></div>
+    <div class="toolbar wrap">
+      <label class="file-button">Import CSV / TSV / TXT<input id="fileImport" type="file" accept=".csv,.tsv,.txt"></label>
+      <select id="importCategory" aria-label="Default import category"></select>
+      <input id="newName" type="text" placeholder="Website name">
+      <input id="newUrl" type="url" placeholder="https://example.com">
+      <select id="newCategory" aria-label="Website category"></select>
+      <button id="addUrl" class="primary">Add URL</button>
+    </div>
+    <p class="muted">CSV/TSV: URL or Domain column, optional Name and Category columns. TXT: one URL/domain per line. Duplicate URLs are updated rather than duplicated.</p>
+    <p id="importStatus" class="statusline" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Category URL inventory</h2><p class="muted">Select a category to view every website and URL assigned to it in the original extension inventory.</p></div><span id="categoryUrlCount" class="count-pill">0 URLs</span></div>
+    <div class="toolbar wrap"><select id="categoryUrlFilter" aria-label="Choose category to view its URLs"></select><input id="categoryUrlSearch" type="search" placeholder="Search within selected category"></div>
+    <div class="tablewrap"><table><thead><tr><th>#</th><th>Website</th><th>URL</th><th>Latest result</th></tr></thead><tbody id="categoryUrlRows"></tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>URL-wise audit</h2>
+    <p class="muted">Enter exact URLs/domains to queue a targeted browser audit, or select matching inventory entries below.</p>
+    <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
+    <div class="toolbar wrap"><button id="testSpecific" class="primary">Queue entered URLs</button><button id="selectByUrl" class="outline">Select matching inventory URLs</button></div>
+    <p id="specificStatus" class="statusline"></p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Search, filter and review</h2><p class="muted">Open websites for manual review and save a verified result.</p></div></div>
+    <div class="toolbar wrap">
+      <input id="search" type="search" placeholder="Search name, URL or category">
+      <select id="categoryFilter"><option value="">All categories</option></select>
+      <select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
+      <button id="selectVisible" class="outline">Select visible</button>
+      <button id="clearSelection" class="outline">Clear selection</button>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="checkAll" aria-label="Select all visible"></th><th>#</th><th>Website / URL</th><th>Category</th><th>Latest result</th><th>Tested at</th><th>Review actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="tableStatus" class="muted"></p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Audit job history</h2><p class="muted">Jobs are stored in D1 and await a connected browser agent for automatic testing.</p></div><button id="refresh" class="outline">Refresh data</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Created</th><th>Job ID</th><th>Source</th><th>Status</th><th>Progress</th></tr></thead><tbody id="jobsRows"></tbody></table></div>
+  </section>
+  <footer>ZTSA Live Website Access Auditor · Cloudflare D1 inventory and audit history · Developed by Ajit Pal</footer>
+</main>
+</div>
+<script src="cloud-app.js?v=20261212-2"></script>
+</body></html>

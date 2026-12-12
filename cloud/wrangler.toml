@@ -1,0 +1,20 @@
+name = "ztsa-auditor-api"
+main = "worker.js"
+compatibility_date = "2026-12-09"
+
+[[routes]]
+pattern = "api.aisecureclouds.com"
+custom_domain = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ztsa-auditor-db"
+database_id = "6ebca77d-8e6a-4d9c-90c0-49148b851c45"
+migrations_dir = "migrations"
+
+[vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGINS = "https://websitelive.aisecureclouds.com"
+
+# Temporary unauthenticated single-workspace mode. Anyone who can reach the API can read and modify this workspace.
+PUBLIC_ACCESS_ENABLED = "true"

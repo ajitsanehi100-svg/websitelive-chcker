@@ -6,6 +6,10 @@ let activeItem = null;
 let inspectTimer = null;
 let resultSavedForActive = false;
 let closeTimer = null;
+let cloudApiBase = "";
+let cloudAgentToken = "";
+let cloudPollBusy = false;
+const CLOUD_POLL_ALARM = "zt-cloud-agent-poll";
 chrome.storage.local.get(["tabLifetimeMs"]).then(v => { if (Number.isFinite(v.tabLifetimeMs)) tabLifetimeMs = Math.max(0, Math.min(60000, v.tabLifetimeMs)); });
 const MAX_WAIT_MS = 18000;
 let tabLifetimeMs = 10000;
@@ -22,6 +26,60 @@ const BLOCK_PATTERNS = [
   /web\s+reputation.{0,80}(blocked|denied)/i, /ztsa.{0,80}(blocked|denied)/i,
   /internet\s+access\s+is\s+restricted/i, /you\s+are\s+not\s+authorized\s+to\s+access/i
 ];
+
+
+async function cloudRequest(path, options={}) {
+  if (!cloudApiBase || !cloudAgentToken) throw new Error("Cloud agent is not paired.");
+  const response=await fetch(cloudApiBase.replace(/\/$/,"")+path,{
+    ...options,
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+cloudAgentToken,...(options.headers||{})}
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error||("Cloud API error "+response.status));
+  return data;
+}
+async function loadCloudConfig(){
+  const saved=await chrome.storage.local.get(["cloudApiBase","cloudAgentToken"]);
+  cloudApiBase=saved.cloudApiBase||"";cloudAgentToken=saved.cloudAgentToken||"";
+  if(cloudApiBase&&cloudAgentToken) await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
+}
+async function syncCloudInventory(){
+  if(!cloudApiBase||!cloudAgentToken)return;
+  const [inv,res]=await Promise.all([
+    cloudRequest("/api/agent/inventory"),
+    cloudRequest("/api/agent/results?limit=2000").catch(()=>({results:[]}))
+  ]);
+  const latest=new Map();
+  for(const r of (res.results||[])){if(!latest.has(r.url))latest.set(r.url,r);}
+  const items=(inv.items||[]).map(x=>{
+    const r=latest.get(x.url);
+    return {...x,status:r?.status||"NOT TESTED",detail:r?.detail||"Cloud inventory item",timestamp:r?.tested_at||""};
+  });
+  await chrome.storage.local.set({items});
+}
+async function flushCloudOutbox(){
+  if(!cloudApiBase||!cloudAgentToken)return;
+  const state=await chrome.storage.local.get(["cloudOutbox"]);
+  let outbox=state.cloudOutbox||[];
+  while(outbox.length){
+    try{
+      await cloudRequest("/api/agent/results",{method:"POST",body:JSON.stringify(outbox[0])});
+      outbox.shift();await chrome.storage.local.set({cloudOutbox:outbox});
+    }catch(e){console.warn("ZTSA cloud outbox retained for retry:",e.message);break;}
+  }
+}
+async function pollCloudAgent(){
+  if(cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
+  cloudPollBusy=true;
+  try{
+    await flushCloudOutbox();
+    await syncCloudInventory();
+    await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
+    const data=await cloudRequest("/api/agent/jobs/next");
+    if(data.item){queue=[data.item];running=true;await chrome.storage.local.set({queue,running:true});testNext();}
+  }catch(e){console.warn("ZTSA cloud poll:",e.message);}
+  finally{cloudPollBusy=false;}
+}
 
 async function notify(item, status, detail) {
   const title = status === "ACCESS ALLOWED" ? "ACCESS ALLOWED" :
@@ -46,6 +104,14 @@ async function saveResult(status, detail) {
   if (idx >= 0) items[idx] = {...items[idx], ...updated};
   else items.push(updated); // Include manually entered URLs in the dashboard report.
   await chrome.storage.local.set({items});
+  if(cloudApiBase&&cloudAgentToken&&activeItem.job_id){
+    const pending={result_id:crypto.randomUUID(),item:{id:activeItem.id,url:activeItem.url},status,detail,
+      page_title:activeItem.page_title||"",final_url:activeItem.url};
+    const outboxState=await chrome.storage.local.get(["cloudOutbox"]);
+    const outbox=outboxState.cloudOutbox||[];outbox.push(pending);
+    await chrome.storage.local.set({cloudOutbox:outbox});
+    await flushCloudOutbox();
+  }
   // Notify without delaying tab closure; the result is already persisted.
   void notify(updated, status, detail);
   // At 0 seconds, close as soon as the result has been saved.
@@ -130,6 +196,7 @@ async function testNext() {
 
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === CLOSE_ALARM && activeTabId !== null) closeActiveTabAndContinue();
+  if (alarm.name === CLOUD_POLL_ALARM) pollCloudAgent();
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
@@ -161,7 +228,29 @@ chrome.tabs.onRemoved.addListener(tabId => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async()=>{
-    if (msg.type === "SET_TAB_DURATION") {
+    if (msg.type === "CLOUD_PAIR") {
+      const apiBase=String(msg.apiBase||"").trim().replace(/\/$/,""),code=String(msg.code||"").trim();
+      if(!apiBase.startsWith("https://")||!code){sendResponse({ok:false,error:"Enter the HTTPS API URL and pairing code."});return;}
+      const response=await fetch(apiBase+"/api/agents/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,agent_name:"ZTSA Chrome Agent"})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok){sendResponse({ok:false,error:data.error||"Pairing failed"});return;}
+      cloudApiBase=apiBase;cloudAgentToken=data.agent_token;
+      await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:data.agent_id});
+      await syncCloudInventory();
+      await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
+      sendResponse({ok:true,agentId:data.agent_id});return;
+    } else if (msg.type === "CLOUD_STATUS") {
+      sendResponse({connected:!!(cloudApiBase&&cloudAgentToken),apiBase:cloudApiBase});return;
+    } else if (msg.type === "CLOUD_DISCONNECT") {
+      cloudApiBase="";cloudAgentToken="";
+      await chrome.storage.local.remove(["cloudApiBase","cloudAgentToken","cloudAgentId"]);
+      await chrome.alarms.clear(CLOUD_POLL_ALARM);sendResponse({ok:true});return;
+    } else if (msg.type === "START_TEST" && cloudApiBase && cloudAgentToken) {
+      if(running||activeTabId!==null){sendResponse({ok:false,error:"A live test is already running."});return;}
+      const response=await cloudRequest("/api/agent/jobs",{method:"POST",body:JSON.stringify({items:msg.items||[]})});
+      sendResponse({ok:true,total:response.total,jobId:response.job_id,cloud:true});
+      pollCloudAgent();return;
+    } else if (msg.type === "SET_TAB_DURATION") {
       tabLifetimeMs = Math.max(0, Math.min(60000, Number(msg.seconds) * 1000 || 0));
       await chrome.storage.local.set({tabLifetimeMs});
       sendResponse({ok:true,seconds:tabLifetimeMs/1000});
@@ -210,3 +299,5 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 chrome.action.onClicked.addListener(() => {
   chrome.tabs.create({url:chrome.runtime.getURL("dashboard.html")});
 });
+
+loadCloudConfig().then(()=>pollCloudAgent());

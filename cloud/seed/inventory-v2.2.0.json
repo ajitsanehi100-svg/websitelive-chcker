@@ -1,0 +1,1908 @@
+{
+  "source": "repository inventory.js",
+  "record_count": 266,
+  "categories": [
+    "AI tools",
+    "Email",
+    "Online file sharing",
+    "Ads and tracking",
+    "Developer and code hosting",
+    "Social and communication",
+    "Storage and cloud platforms",
+    "Suspicious / threat-intel URLs",
+    "URL shorteners and redirectors",
+    "VPN, proxy and anonymizer services",
+    "Remote access and remote administration",
+    "Paste sites and code sharing",
+    "Peer-to-peer and torrent",
+    "DNS over HTTPS and public DNS",
+    "Cybersecurity and threat intelligence",
+    "File transfer and upload portals",
+    "Business SaaS and collaboration",
+    "Streaming, media and entertainment",
+    "Online shopping and marketplaces",
+    "Financial, crypto and payment platforms",
+    "Gaming and game distribution",
+    "Identity, authentication and SSO",
+    "Web hosting, CDN and dynamic DNS",
+    "Endpoint security and EDR",
+    "Data loss prevention (DLP)",
+    "Network security and firewalls",
+    "Vulnerability and patch management",
+    "Backup and disaster recovery",
+    "Cloud security posture",
+    "Privileged access management",
+    "Data privacy and PII",
+    "Logging, monitoring and SIEM",
+    "Incident response and threat detection",
+    "Encryption and key management",
+    "Third-party and vendor risk",
+    "Remote work and device management",
+    "Compliance and governance",
+    "Custom"
+  ],
+  "items": [
+    {
+      "id": "1",
+      "name": "ChatGPT",
+      "category": "AI tools",
+      "url": "https://chat.openai.com",
+      "enabled": true
+    },
+    {
+      "id": "2",
+      "name": "OpenAI",
+      "category": "AI tools",
+      "url": "https://openai.com",
+      "enabled": true
+    },
+    {
+      "id": "3",
+      "name": "Claude",
+      "category": "AI tools",
+      "url": "https://claude.ai",
+      "enabled": true
+    },
+    {
+      "id": "4",
+      "name": "Anthropic",
+      "category": "AI tools",
+      "url": "https://anthropic.com",
+      "enabled": true
+    },
+    {
+      "id": "5",
+      "name": "Google Gemini",
+      "category": "AI tools",
+      "url": "https://gemini.google.com",
+      "enabled": true
+    },
+    {
+      "id": "6",
+      "name": "Google AI Studio",
+      "category": "AI tools",
+      "url": "https://aistudio.google.com",
+      "enabled": true
+    },
+    {
+      "id": "7",
+      "name": "Microsoft Copilot",
+      "category": "AI tools",
+      "url": "https://copilot.microsoft.com",
+      "enabled": true
+    },
+    {
+      "id": "8",
+      "name": "Perplexity",
+      "category": "AI tools",
+      "url": "https://perplexity.ai",
+      "enabled": true
+    },
+    {
+      "id": "9",
+      "name": "Poe",
+      "category": "AI tools",
+      "url": "https://poe.com",
+      "enabled": true
+    },
+    {
+      "id": "10",
+      "name": "You.com",
+      "category": "AI tools",
+      "url": "https://you.com",
+      "enabled": true
+    },
+    {
+      "id": "11",
+      "name": "DeepSeek",
+      "category": "AI tools",
+      "url": "https://chat.deepseek.com",
+      "enabled": true
+    },
+    {
+      "id": "12",
+      "name": "Mistral AI",
+      "category": "AI tools",
+      "url": "https://chat.mistral.ai",
+      "enabled": true
+    },
+    {
+      "id": "13",
+      "name": "Hugging Face",
+      "category": "AI tools",
+      "url": "https://huggingface.co",
+      "enabled": true
+    },
+    {
+      "id": "14",
+      "name": "Character AI",
+      "category": "AI tools",
+      "url": "https://character.ai",
+      "enabled": true
+    },
+    {
+      "id": "15",
+      "name": "Midjourney",
+      "category": "AI tools",
+      "url": "https://midjourney.com",
+      "enabled": true
+    },
+    {
+      "id": "16",
+      "name": "Leonardo AI",
+      "category": "AI tools",
+      "url": "https://leonardo.ai",
+      "enabled": true
+    },
+    {
+      "id": "17",
+      "name": "Runway",
+      "category": "AI tools",
+      "url": "https://runwayml.com",
+      "enabled": true
+    },
+    {
+      "id": "18",
+      "name": "Canva AI",
+      "category": "AI tools",
+      "url": "https://canva.com",
+      "enabled": true
+    },
+    {
+      "id": "19",
+      "name": "Grammarly",
+      "category": "AI tools",
+      "url": "https://grammarly.com",
+      "enabled": true
+    },
+    {
+      "id": "20",
+      "name": "QuillBot",
+      "category": "AI tools",
+      "url": "https://quillbot.com",
+      "enabled": true
+    },
+    {
+      "id": "21",
+      "name": "Writesonic",
+      "category": "AI tools",
+      "url": "https://writesonic.com",
+      "enabled": true
+    },
+    {
+      "id": "22",
+      "name": "Jasper AI",
+      "category": "AI tools",
+      "url": "https://jasper.ai",
+      "enabled": true
+    },
+    {
+      "id": "23",
+      "name": "Copy.ai",
+      "category": "AI tools",
+      "url": "https://copy.ai",
+      "enabled": true
+    },
+    {
+      "id": "24",
+      "name": "ElevenLabs",
+      "category": "AI tools",
+      "url": "https://elevenlabs.io",
+      "enabled": true
+    },
+    {
+      "id": "25",
+      "name": "Suno",
+      "category": "AI tools",
+      "url": "https://suno.com",
+      "enabled": true
+    },
+    {
+      "id": "26",
+      "name": "Gamma",
+      "category": "AI tools",
+      "url": "https://gamma.app",
+      "enabled": true
+    },
+    {
+      "id": "27",
+      "name": "Notion AI",
+      "category": "AI tools",
+      "url": "https://notion.so",
+      "enabled": true
+    },
+    {
+      "id": "28",
+      "name": "Otter AI",
+      "category": "AI tools",
+      "url": "https://otter.ai",
+      "enabled": true
+    },
+    {
+      "id": "29",
+      "name": "Fireflies AI",
+      "category": "AI tools",
+      "url": "https://fireflies.ai",
+      "enabled": true
+    },
+    {
+      "id": "30",
+      "name": "Grok",
+      "category": "AI tools",
+      "url": "https://grok.com",
+      "enabled": true
+    },
+    {
+      "id": "31",
+      "name": "Gmail",
+      "category": "Email",
+      "url": "https://mail.google.com",
+      "enabled": true
+    },
+    {
+      "id": "32",
+      "name": "Google Account",
+      "category": "Email",
+      "url": "https://accounts.google.com",
+      "enabled": true
+    },
+    {
+      "id": "33",
+      "name": "Google Workspace",
+      "category": "Email",
+      "url": "https://workspace.google.com",
+      "enabled": true
+    },
+    {
+      "id": "34",
+      "name": "Outlook.com",
+      "category": "Email",
+      "url": "https://outlook.live.com",
+      "enabled": true
+    },
+    {
+      "id": "35",
+      "name": "Outlook Web",
+      "category": "Email",
+      "url": "https://outlook.office.com",
+      "enabled": true
+    },
+    {
+      "id": "36",
+      "name": "Microsoft 365",
+      "category": "Email",
+      "url": "https://microsoft365.com",
+      "enabled": true
+    },
+    {
+      "id": "37",
+      "name": "Microsoft Sign-in",
+      "category": "Email",
+      "url": "https://login.microsoftonline.com",
+      "enabled": true
+    },
+    {
+      "id": "38",
+      "name": "Exchange Online",
+      "category": "Email",
+      "url": "https://outlook.office365.com",
+      "enabled": true
+    },
+    {
+      "id": "39",
+      "name": "Yahoo Mail",
+      "category": "Email",
+      "url": "https://mail.yahoo.com",
+      "enabled": true
+    },
+    {
+      "id": "40",
+      "name": "AOL Mail",
+      "category": "Email",
+      "url": "https://mail.aol.com",
+      "enabled": true
+    },
+    {
+      "id": "41",
+      "name": "Proton Mail",
+      "category": "Email",
+      "url": "https://mail.proton.me",
+      "enabled": true
+    },
+    {
+      "id": "42",
+      "name": "Tuta Mail",
+      "category": "Email",
+      "url": "https://mail.tuta.com",
+      "enabled": true
+    },
+    {
+      "id": "43",
+      "name": "Zoho Mail",
+      "category": "Email",
+      "url": "https://mail.zoho.com",
+      "enabled": true
+    },
+    {
+      "id": "44",
+      "name": "Fastmail",
+      "category": "Email",
+      "url": "https://fastmail.com",
+      "enabled": true
+    },
+    {
+      "id": "45",
+      "name": "iCloud Mail",
+      "category": "Email",
+      "url": "https://icloud.com",
+      "enabled": true
+    },
+    {
+      "id": "46",
+      "name": "GMX Mail",
+      "category": "Email",
+      "url": "https://gmx.com",
+      "enabled": true
+    },
+    {
+      "id": "47",
+      "name": "Yandex Mail",
+      "category": "Email",
+      "url": "https://mail.yandex.com",
+      "enabled": true
+    },
+    {
+      "id": "48",
+      "name": "Mail.ru",
+      "category": "Email",
+      "url": "https://mail.ru",
+      "enabled": true
+    },
+    {
+      "id": "49",
+      "name": "Rediffmail",
+      "category": "Email",
+      "url": "https://mail.rediff.com",
+      "enabled": true
+    },
+    {
+      "id": "50",
+      "name": "HEY",
+      "category": "Email",
+      "url": "https://hey.com",
+      "enabled": true
+    },
+    {
+      "id": "51",
+      "name": "Mailchimp",
+      "category": "Email",
+      "url": "https://mailchimp.com",
+      "enabled": true
+    },
+    {
+      "id": "52",
+      "name": "SendGrid",
+      "category": "Email",
+      "url": "https://sendgrid.com",
+      "enabled": true
+    },
+    {
+      "id": "53",
+      "name": "Mailgun",
+      "category": "Email",
+      "url": "https://mailgun.com",
+      "enabled": true
+    },
+    {
+      "id": "54",
+      "name": "Brevo",
+      "category": "Email",
+      "url": "https://brevo.com",
+      "enabled": true
+    },
+    {
+      "id": "55",
+      "name": "HubSpot",
+      "category": "Email",
+      "url": "https://hubspot.com",
+      "enabled": true
+    },
+    {
+      "id": "56",
+      "name": "ActiveCampaign",
+      "category": "Email",
+      "url": "https://activecampaign.com",
+      "enabled": true
+    },
+    {
+      "id": "57",
+      "name": "Klaviyo",
+      "category": "Email",
+      "url": "https://klaviyo.com",
+      "enabled": true
+    },
+    {
+      "id": "58",
+      "name": "Google Drive",
+      "category": "Online file sharing",
+      "url": "https://drive.google.com",
+      "enabled": true
+    },
+    {
+      "id": "59",
+      "name": "Google Docs",
+      "category": "Online file sharing",
+      "url": "https://docs.google.com",
+      "enabled": true
+    },
+    {
+      "id": "60",
+      "name": "OneDrive",
+      "category": "Online file sharing",
+      "url": "https://onedrive.live.com",
+      "enabled": true
+    },
+    {
+      "id": "61",
+      "name": "SharePoint",
+      "category": "Online file sharing",
+      "url": "https://sharepoint.com",
+      "enabled": true
+    },
+    {
+      "id": "62",
+      "name": "Dropbox",
+      "category": "Online file sharing",
+      "url": "https://dropbox.com",
+      "enabled": true
+    },
+    {
+      "id": "63",
+      "name": "Box",
+      "category": "Online file sharing",
+      "url": "https://box.com",
+      "enabled": true
+    },
+    {
+      "id": "64",
+      "name": "WeTransfer",
+      "category": "Online file sharing",
+      "url": "https://wetransfer.com",
+      "enabled": true
+    },
+    {
+      "id": "65",
+      "name": "Mega",
+      "category": "Online file sharing",
+      "url": "https://mega.nz",
+      "enabled": true
+    },
+    {
+      "id": "66",
+      "name": "MediaFire",
+      "category": "Online file sharing",
+      "url": "https://mediafire.com",
+      "enabled": true
+    },
+    {
+      "id": "67",
+      "name": "pCloud",
+      "category": "Online file sharing",
+      "url": "https://pcloud.com",
+      "enabled": true
+    },
+    {
+      "id": "68",
+      "name": "Sync.com",
+      "category": "Online file sharing",
+      "url": "https://sync.com",
+      "enabled": true
+    },
+    {
+      "id": "69",
+      "name": "Tresorit",
+      "category": "Online file sharing",
+      "url": "https://tresorit.com",
+      "enabled": true
+    },
+    {
+      "id": "70",
+      "name": "Filemail",
+      "category": "Online file sharing",
+      "url": "https://filemail.com",
+      "enabled": true
+    },
+    {
+      "id": "71",
+      "name": "Send Anywhere",
+      "category": "Online file sharing",
+      "url": "https://send-anywhere.com",
+      "enabled": true
+    },
+    {
+      "id": "72",
+      "name": "TransferNow",
+      "category": "Online file sharing",
+      "url": "https://transfernow.net",
+      "enabled": true
+    },
+    {
+      "id": "73",
+      "name": "Smash",
+      "category": "Online file sharing",
+      "url": "https://fromsmash.com",
+      "enabled": true
+    },
+    {
+      "id": "74",
+      "name": "Hightail",
+      "category": "Online file sharing",
+      "url": "https://hightail.com",
+      "enabled": true
+    },
+    {
+      "id": "75",
+      "name": "Egnyte",
+      "category": "Online file sharing",
+      "url": "https://egnyte.com",
+      "enabled": true
+    },
+    {
+      "id": "76",
+      "name": "Citrix ShareFile",
+      "category": "Online file sharing",
+      "url": "https://sharefile.com",
+      "enabled": true
+    },
+    {
+      "id": "77",
+      "name": "4shared",
+      "category": "Online file sharing",
+      "url": "https://4shared.com",
+      "enabled": true
+    },
+    {
+      "id": "78",
+      "name": "AnonFiles alternatives index",
+      "category": "Online file sharing",
+      "url": "https://file.io",
+      "enabled": true
+    },
+    {
+      "id": "79",
+      "name": "Google Ads",
+      "category": "Ads and tracking",
+      "url": "https://ads.google.com",
+      "enabled": true
+    },
+    {
+      "id": "80",
+      "name": "Google Ad Services",
+      "category": "Ads and tracking",
+      "url": "https://googleadservices.com",
+      "enabled": true
+    },
+    {
+      "id": "81",
+      "name": "DoubleClick",
+      "category": "Ads and tracking",
+      "url": "https://doubleclick.net",
+      "enabled": true
+    },
+    {
+      "id": "82",
+      "name": "Google Syndication",
+      "category": "Ads and tracking",
+      "url": "https://googlesyndication.com",
+      "enabled": true
+    },
+    {
+      "id": "83",
+      "name": "Google Tag Manager",
+      "category": "Ads and tracking",
+      "url": "https://googletagmanager.com",
+      "enabled": true
+    },
+    {
+      "id": "84",
+      "name": "Google Analytics",
+      "category": "Ads and tracking",
+      "url": "https://google-analytics.com",
+      "enabled": true
+    },
+    {
+      "id": "85",
+      "name": "Facebook Ads",
+      "category": "Ads and tracking",
+      "url": "https://facebook.com",
+      "enabled": true
+    },
+    {
+      "id": "86",
+      "name": "Meta Audience Network",
+      "category": "Ads and tracking",
+      "url": "https://facebook.net",
+      "enabled": true
+    },
+    {
+      "id": "87",
+      "name": "Amazon Ads",
+      "category": "Ads and tracking",
+      "url": "https://advertising.amazon.com",
+      "enabled": true
+    },
+    {
+      "id": "88",
+      "name": "Microsoft Advertising",
+      "category": "Ads and tracking",
+      "url": "https://ads.microsoft.com",
+      "enabled": true
+    },
+    {
+      "id": "89",
+      "name": "Taboola",
+      "category": "Ads and tracking",
+      "url": "https://taboola.com",
+      "enabled": true
+    },
+    {
+      "id": "90",
+      "name": "Outbrain",
+      "category": "Ads and tracking",
+      "url": "https://outbrain.com",
+      "enabled": true
+    },
+    {
+      "id": "91",
+      "name": "Criteo",
+      "category": "Ads and tracking",
+      "url": "https://criteo.com",
+      "enabled": true
+    },
+    {
+      "id": "92",
+      "name": "AdRoll",
+      "category": "Ads and tracking",
+      "url": "https://adroll.com",
+      "enabled": true
+    },
+    {
+      "id": "93",
+      "name": "PubMatic",
+      "category": "Ads and tracking",
+      "url": "https://pubmatic.com",
+      "enabled": true
+    },
+    {
+      "id": "94",
+      "name": "OpenX",
+      "category": "Ads and tracking",
+      "url": "https://openx.com",
+      "enabled": true
+    },
+    {
+      "id": "95",
+      "name": "Magnite",
+      "category": "Ads and tracking",
+      "url": "https://magnite.com",
+      "enabled": true
+    },
+    {
+      "id": "96",
+      "name": "Media.net",
+      "category": "Ads and tracking",
+      "url": "https://media.net",
+      "enabled": true
+    },
+    {
+      "id": "97",
+      "name": "The Trade Desk",
+      "category": "Ads and tracking",
+      "url": "https://thetradedesk.com",
+      "enabled": true
+    },
+    {
+      "id": "98",
+      "name": "AppsFlyer",
+      "category": "Ads and tracking",
+      "url": "https://appsflyer.com",
+      "enabled": true
+    },
+    {
+      "id": "99",
+      "name": "Adjust",
+      "category": "Ads and tracking",
+      "url": "https://adjust.com",
+      "enabled": true
+    },
+    {
+      "id": "100",
+      "name": "Branch",
+      "category": "Ads and tracking",
+      "url": "https://branch.io",
+      "enabled": true
+    },
+    {
+      "id": "101",
+      "name": "Moat",
+      "category": "Ads and tracking",
+      "url": "https://moat.com",
+      "enabled": true
+    },
+    {
+      "id": "102",
+      "name": "Hotjar",
+      "category": "Ads and tracking",
+      "url": "https://hotjar.com",
+      "enabled": true
+    },
+    {
+      "id": "103",
+      "name": "Segment",
+      "category": "Ads and tracking",
+      "url": "https://segment.com",
+      "enabled": true
+    },
+    {
+      "id": "104",
+      "name": "GitHub",
+      "category": "Developer and code hosting",
+      "url": "https://github.com",
+      "enabled": true
+    },
+    {
+      "id": "105",
+      "name": "GitLab",
+      "category": "Developer and code hosting",
+      "url": "https://gitlab.com",
+      "enabled": true
+    },
+    {
+      "id": "106",
+      "name": "Bitbucket",
+      "category": "Developer and code hosting",
+      "url": "https://bitbucket.org",
+      "enabled": true
+    },
+    {
+      "id": "107",
+      "name": "SourceForge",
+      "category": "Developer and code hosting",
+      "url": "https://sourceforge.net",
+      "enabled": true
+    },
+    {
+      "id": "108",
+      "name": "Replit",
+      "category": "Developer and code hosting",
+      "url": "https://replit.com",
+      "enabled": true
+    },
+    {
+      "id": "109",
+      "name": "CodePen",
+      "category": "Developer and code hosting",
+      "url": "https://codepen.io",
+      "enabled": true
+    },
+    {
+      "id": "110",
+      "name": "JSFiddle",
+      "category": "Developer and code hosting",
+      "url": "https://jsfiddle.net",
+      "enabled": true
+    },
+    {
+      "id": "111",
+      "name": "Stack Overflow",
+      "category": "Developer and code hosting",
+      "url": "https://stackoverflow.com",
+      "enabled": true
+    },
+    {
+      "id": "112",
+      "name": "npm",
+      "category": "Developer and code hosting",
+      "url": "https://npmjs.com",
+      "enabled": true
+    },
+    {
+      "id": "113",
+      "name": "PyPI",
+      "category": "Developer and code hosting",
+      "url": "https://pypi.org",
+      "enabled": true
+    },
+    {
+      "id": "114",
+      "name": "Docker Hub",
+      "category": "Developer and code hosting",
+      "url": "https://hub.docker.com",
+      "enabled": true
+    },
+    {
+      "id": "115",
+      "name": "Kaggle",
+      "category": "Developer and code hosting",
+      "url": "https://kaggle.com",
+      "enabled": true
+    },
+    {
+      "id": "116",
+      "name": "Instagram",
+      "category": "Social and communication",
+      "url": "https://instagram.com",
+      "enabled": true
+    },
+    {
+      "id": "117",
+      "name": "X",
+      "category": "Social and communication",
+      "url": "https://x.com",
+      "enabled": true
+    },
+    {
+      "id": "118",
+      "name": "LinkedIn",
+      "category": "Social and communication",
+      "url": "https://linkedin.com",
+      "enabled": true
+    },
+    {
+      "id": "119",
+      "name": "Reddit",
+      "category": "Social and communication",
+      "url": "https://reddit.com",
+      "enabled": true
+    },
+    {
+      "id": "120",
+      "name": "Discord",
+      "category": "Social and communication",
+      "url": "https://discord.com",
+      "enabled": true
+    },
+    {
+      "id": "121",
+      "name": "Telegram",
+      "category": "Social and communication",
+      "url": "https://web.telegram.org",
+      "enabled": true
+    },
+    {
+      "id": "122",
+      "name": "WhatsApp Web",
+      "category": "Social and communication",
+      "url": "https://web.whatsapp.com",
+      "enabled": true
+    },
+    {
+      "id": "123",
+      "name": "Snapchat",
+      "category": "Social and communication",
+      "url": "https://snapchat.com",
+      "enabled": true
+    },
+    {
+      "id": "124",
+      "name": "TikTok",
+      "category": "Social and communication",
+      "url": "https://tiktok.com",
+      "enabled": true
+    },
+    {
+      "id": "125",
+      "name": "Pinterest",
+      "category": "Social and communication",
+      "url": "https://pinterest.com",
+      "enabled": true
+    },
+    {
+      "id": "126",
+      "name": "YouTube",
+      "category": "Social and communication",
+      "url": "https://youtube.com",
+      "enabled": true
+    },
+    {
+      "id": "127",
+      "name": "Twitch",
+      "category": "Social and communication",
+      "url": "https://twitch.tv",
+      "enabled": true
+    },
+    {
+      "id": "128",
+      "name": "Slack",
+      "category": "Social and communication",
+      "url": "https://slack.com",
+      "enabled": true
+    },
+    {
+      "id": "129",
+      "name": "Zoom",
+      "category": "Social and communication",
+      "url": "https://zoom.us",
+      "enabled": true
+    },
+    {
+      "id": "130",
+      "name": "Google Meet",
+      "category": "Social and communication",
+      "url": "https://meet.google.com",
+      "enabled": true
+    },
+    {
+      "id": "131",
+      "name": "AWS Console",
+      "category": "Storage and cloud platforms",
+      "url": "https://console.aws.amazon.com",
+      "enabled": true
+    },
+    {
+      "id": "132",
+      "name": "Azure Portal",
+      "category": "Storage and cloud platforms",
+      "url": "https://portal.azure.com",
+      "enabled": true
+    },
+    {
+      "id": "133",
+      "name": "Google Cloud",
+      "category": "Storage and cloud platforms",
+      "url": "https://console.cloud.google.com",
+      "enabled": true
+    },
+    {
+      "id": "134",
+      "name": "Firebase",
+      "category": "Storage and cloud platforms",
+      "url": "https://firebase.google.com",
+      "enabled": true
+    },
+    {
+      "id": "135",
+      "name": "Cloudflare",
+      "category": "Storage and cloud platforms",
+      "url": "https://cloudflare.com",
+      "enabled": true
+    },
+    {
+      "id": "136",
+      "name": "Vercel",
+      "category": "Storage and cloud platforms",
+      "url": "https://vercel.com",
+      "enabled": true
+    },
+    {
+      "id": "137",
+      "name": "Netlify",
+      "category": "Storage and cloud platforms",
+      "url": "https://netlify.com",
+      "enabled": true
+    },
+    {
+      "id": "138",
+      "name": "Heroku",
+      "category": "Storage and cloud platforms",
+      "url": "https://heroku.com",
+      "enabled": true
+    },
+    {
+      "id": "139",
+      "name": "DigitalOcean",
+      "category": "Storage and cloud platforms",
+      "url": "https://digitalocean.com",
+      "enabled": true
+    },
+    {
+      "id": "140",
+      "name": "Backblaze",
+      "category": "Storage and cloud platforms",
+      "url": "https://backblaze.com",
+      "enabled": true
+    },
+    {
+      "id": "141",
+      "name": "Example malware test domain (RFC reserved)",
+      "category": "Suspicious / threat-intel URLs",
+      "url": "https://example.invalid",
+      "enabled": true
+    },
+    {
+      "id": "142",
+      "name": "Example phishing test domain (RFC reserved)",
+      "category": "Suspicious / threat-intel URLs",
+      "url": "https://example.test",
+      "enabled": true
+    },
+    {
+      "id": "143",
+      "name": "Example documentation domain",
+      "category": "Suspicious / threat-intel URLs",
+      "url": "https://example.com",
+      "enabled": true
+    },
+    {
+      "id": "144",
+      "name": "Bitly",
+      "category": "URL shorteners and redirectors",
+      "url": "https://bit.ly",
+      "enabled": true
+    },
+    {
+      "id": "145",
+      "name": "TinyURL",
+      "category": "URL shorteners and redirectors",
+      "url": "https://tinyurl.com",
+      "enabled": true
+    },
+    {
+      "id": "146",
+      "name": "Short.io",
+      "category": "URL shorteners and redirectors",
+      "url": "https://short.io",
+      "enabled": true
+    },
+    {
+      "id": "147",
+      "name": "Rebrandly",
+      "category": "URL shorteners and redirectors",
+      "url": "https://rebrandly.com",
+      "enabled": true
+    },
+    {
+      "id": "148",
+      "name": "is.gd",
+      "category": "URL shorteners and redirectors",
+      "url": "https://is.gd",
+      "enabled": true
+    },
+    {
+      "id": "149",
+      "name": "cutt.ly",
+      "category": "URL shorteners and redirectors",
+      "url": "https://cutt.ly",
+      "enabled": true
+    },
+    {
+      "id": "150",
+      "name": "t.co",
+      "category": "URL shorteners and redirectors",
+      "url": "https://t.co",
+      "enabled": true
+    },
+    {
+      "id": "151",
+      "name": "lnkd.in",
+      "category": "URL shorteners and redirectors",
+      "url": "https://lnkd.in",
+      "enabled": true
+    },
+    {
+      "id": "152",
+      "name": "Proton VPN",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://protonvpn.com",
+      "enabled": true
+    },
+    {
+      "id": "153",
+      "name": "NordVPN",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://nordvpn.com",
+      "enabled": true
+    },
+    {
+      "id": "154",
+      "name": "ExpressVPN",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://expressvpn.com",
+      "enabled": true
+    },
+    {
+      "id": "155",
+      "name": "Surfshark",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://surfshark.com",
+      "enabled": true
+    },
+    {
+      "id": "156",
+      "name": "Windscribe",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://windscribe.com",
+      "enabled": true
+    },
+    {
+      "id": "157",
+      "name": "Hotspot Shield",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://hotspotshield.com",
+      "enabled": true
+    },
+    {
+      "id": "158",
+      "name": "Psiphon",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://psiphon.ca",
+      "enabled": true
+    },
+    {
+      "id": "159",
+      "name": "Hide.me",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://hide.me",
+      "enabled": true
+    },
+    {
+      "id": "160",
+      "name": "KProxy",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://kproxy.com",
+      "enabled": true
+    },
+    {
+      "id": "161",
+      "name": "CroxyProxy",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://croxyproxy.com",
+      "enabled": true
+    },
+    {
+      "id": "162",
+      "name": "Tor Project",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://torproject.org",
+      "enabled": true
+    },
+    {
+      "id": "163",
+      "name": "Tor Metrics",
+      "category": "VPN, proxy and anonymizer services",
+      "url": "https://metrics.torproject.org",
+      "enabled": true
+    },
+    {
+      "id": "164",
+      "name": "TeamViewer",
+      "category": "Remote access and remote administration",
+      "url": "https://teamviewer.com",
+      "enabled": true
+    },
+    {
+      "id": "165",
+      "name": "AnyDesk",
+      "category": "Remote access and remote administration",
+      "url": "https://anydesk.com",
+      "enabled": true
+    },
+    {
+      "id": "166",
+      "name": "RustDesk",
+      "category": "Remote access and remote administration",
+      "url": "https://rustdesk.com",
+      "enabled": true
+    },
+    {
+      "id": "167",
+      "name": "Chrome Remote Desktop",
+      "category": "Remote access and remote administration",
+      "url": "https://remotedesktop.google.com",
+      "enabled": true
+    },
+    {
+      "id": "168",
+      "name": "Splashtop",
+      "category": "Remote access and remote administration",
+      "url": "https://splashtop.com",
+      "enabled": true
+    },
+    {
+      "id": "169",
+      "name": "LogMeIn",
+      "category": "Remote access and remote administration",
+      "url": "https://logmein.com",
+      "enabled": true
+    },
+    {
+      "id": "170",
+      "name": "GoTo Resolve",
+      "category": "Remote access and remote administration",
+      "url": "https://goto.com",
+      "enabled": true
+    },
+    {
+      "id": "171",
+      "name": "ConnectWise Control",
+      "category": "Remote access and remote administration",
+      "url": "https://screenconnect.com",
+      "enabled": true
+    },
+    {
+      "id": "172",
+      "name": "Atera",
+      "category": "Remote access and remote administration",
+      "url": "https://atera.com",
+      "enabled": true
+    },
+    {
+      "id": "173",
+      "name": "RemotePC",
+      "category": "Remote access and remote administration",
+      "url": "https://remotepc.com",
+      "enabled": true
+    },
+    {
+      "id": "174",
+      "name": "Pastebin",
+      "category": "Paste sites and code sharing",
+      "url": "https://pastebin.com",
+      "enabled": true
+    },
+    {
+      "id": "175",
+      "name": "GitHub Gist",
+      "category": "Paste sites and code sharing",
+      "url": "https://gist.github.com",
+      "enabled": true
+    },
+    {
+      "id": "176",
+      "name": "Paste.ee",
+      "category": "Paste sites and code sharing",
+      "url": "https://paste.ee",
+      "enabled": true
+    },
+    {
+      "id": "177",
+      "name": "PrivateBin",
+      "category": "Paste sites and code sharing",
+      "url": "https://privatebin.info",
+      "enabled": true
+    },
+    {
+      "id": "178",
+      "name": "Hastebin",
+      "category": "Paste sites and code sharing",
+      "url": "https://hastebin.com",
+      "enabled": true
+    },
+    {
+      "id": "179",
+      "name": "ControlC",
+      "category": "Paste sites and code sharing",
+      "url": "https://controlc.com",
+      "enabled": true
+    },
+    {
+      "id": "180",
+      "name": "The Pirate Bay",
+      "category": "Peer-to-peer and torrent",
+      "url": "https://thepiratebay.org",
+      "enabled": true
+    },
+    {
+      "id": "181",
+      "name": "1337x",
+      "category": "Peer-to-peer and torrent",
+      "url": "https://1337x.to",
+      "enabled": true
+    },
+    {
+      "id": "182",
+      "name": "RARBG mirror index",
+      "category": "Peer-to-peer and torrent",
+      "url": "https://rarbg.to",
+      "enabled": true
+    },
+    {
+      "id": "183",
+      "name": "qBittorrent",
+      "category": "Peer-to-peer and torrent",
+      "url": "https://qbittorrent.org",
+      "enabled": true
+    },
+    {
+      "id": "184",
+      "name": "BitTorrent",
+      "category": "Peer-to-peer and torrent",
+      "url": "https://bittorrent.com",
+      "enabled": true
+    },
+    {
+      "id": "185",
+      "name": "Transmission",
+      "category": "Peer-to-peer and torrent",
+      "url": "https://transmissionbt.com",
+      "enabled": true
+    },
+    {
+      "id": "186",
+      "name": "Cloudflare DNS",
+      "category": "DNS over HTTPS and public DNS",
+      "url": "https://cloudflare-dns.com",
+      "enabled": true
+    },
+    {
+      "id": "187",
+      "name": "Google Public DNS",
+      "category": "DNS over HTTPS and public DNS",
+      "url": "https://dns.google",
+      "enabled": true
+    },
+    {
+      "id": "188",
+      "name": "Quad9",
+      "category": "DNS over HTTPS and public DNS",
+      "url": "https://quad9.net",
+      "enabled": true
+    },
+    {
+      "id": "189",
+      "name": "NextDNS",
+      "category": "DNS over HTTPS and public DNS",
+      "url": "https://nextdns.io",
+      "enabled": true
+    },
+    {
+      "id": "190",
+      "name": "AdGuard DNS",
+      "category": "DNS over HTTPS and public DNS",
+      "url": "https://adguard-dns.io",
+      "enabled": true
+    },
+    {
+      "id": "191",
+      "name": "OpenDNS",
+      "category": "DNS over HTTPS and public DNS",
+      "url": "https://opendns.com",
+      "enabled": true
+    },
+    {
+      "id": "192",
+      "name": "VirusTotal",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://virustotal.com",
+      "enabled": true
+    },
+    {
+      "id": "193",
+      "name": "urlscan.io",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://urlscan.io",
+      "enabled": true
+    },
+    {
+      "id": "194",
+      "name": "AbuseIPDB",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://abuseipdb.com",
+      "enabled": true
+    },
+    {
+      "id": "195",
+      "name": "Cisco Talos Intelligence",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://talosintelligence.com",
+      "enabled": true
+    },
+    {
+      "id": "196",
+      "name": "AlienVault OTX",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://otx.alienvault.com",
+      "enabled": true
+    },
+    {
+      "id": "197",
+      "name": "Hybrid Analysis",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://hybrid-analysis.com",
+      "enabled": true
+    },
+    {
+      "id": "198",
+      "name": "ANY.RUN",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://any.run",
+      "enabled": true
+    },
+    {
+      "id": "199",
+      "name": "Joe Sandbox",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://joesandbox.com",
+      "enabled": true
+    },
+    {
+      "id": "200",
+      "name": "URLhaus",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://urlhaus.abuse.ch",
+      "enabled": true
+    },
+    {
+      "id": "201",
+      "name": "PhishTank",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://phishtank.org",
+      "enabled": true
+    },
+    {
+      "id": "202",
+      "name": "Google Safe Browsing",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://safebrowsing.google.com",
+      "enabled": true
+    },
+    {
+      "id": "203",
+      "name": "Microsoft Security Intelligence",
+      "category": "Cybersecurity and threat intelligence",
+      "url": "https://security.microsoft.com",
+      "enabled": true
+    },
+    {
+      "id": "204",
+      "name": "TransferXL",
+      "category": "File transfer and upload portals",
+      "url": "https://transferxl.com",
+      "enabled": true
+    },
+    {
+      "id": "205",
+      "name": "SendGB",
+      "category": "File transfer and upload portals",
+      "url": "https://sendgb.com",
+      "enabled": true
+    },
+    {
+      "id": "206",
+      "name": "SwissTransfer",
+      "category": "File transfer and upload portals",
+      "url": "https://swisstransfer.com",
+      "enabled": true
+    },
+    {
+      "id": "207",
+      "name": "Trello",
+      "category": "Business SaaS and collaboration",
+      "url": "https://trello.com",
+      "enabled": true
+    },
+    {
+      "id": "208",
+      "name": "Asana",
+      "category": "Business SaaS and collaboration",
+      "url": "https://asana.com",
+      "enabled": true
+    },
+    {
+      "id": "209",
+      "name": "Monday.com",
+      "category": "Business SaaS and collaboration",
+      "url": "https://monday.com",
+      "enabled": true
+    },
+    {
+      "id": "210",
+      "name": "ClickUp",
+      "category": "Business SaaS and collaboration",
+      "url": "https://clickup.com",
+      "enabled": true
+    },
+    {
+      "id": "211",
+      "name": "Miro",
+      "category": "Business SaaS and collaboration",
+      "url": "https://miro.com",
+      "enabled": true
+    },
+    {
+      "id": "212",
+      "name": "Figma",
+      "category": "Business SaaS and collaboration",
+      "url": "https://figma.com",
+      "enabled": true
+    },
+    {
+      "id": "213",
+      "name": "Airtable",
+      "category": "Business SaaS and collaboration",
+      "url": "https://airtable.com",
+      "enabled": true
+    },
+    {
+      "id": "214",
+      "name": "Salesforce",
+      "category": "Business SaaS and collaboration",
+      "url": "https://salesforce.com",
+      "enabled": true
+    },
+    {
+      "id": "215",
+      "name": "ServiceNow",
+      "category": "Business SaaS and collaboration",
+      "url": "https://servicenow.com",
+      "enabled": true
+    },
+    {
+      "id": "216",
+      "name": "Jira Cloud",
+      "category": "Business SaaS and collaboration",
+      "url": "https://atlassian.net",
+      "enabled": true
+    },
+    {
+      "id": "217",
+      "name": "Confluence",
+      "category": "Business SaaS and collaboration",
+      "url": "https://atlassian.com",
+      "enabled": true
+    },
+    {
+      "id": "218",
+      "name": "Dropbox Sign",
+      "category": "Business SaaS and collaboration",
+      "url": "https://hellosign.com",
+      "enabled": true
+    },
+    {
+      "id": "219",
+      "name": "DocuSign",
+      "category": "Business SaaS and collaboration",
+      "url": "https://docusign.com",
+      "enabled": true
+    },
+    {
+      "id": "220",
+      "name": "Netflix",
+      "category": "Streaming, media and entertainment",
+      "url": "https://netflix.com",
+      "enabled": true
+    },
+    {
+      "id": "221",
+      "name": "Prime Video",
+      "category": "Streaming, media and entertainment",
+      "url": "https://primevideo.com",
+      "enabled": true
+    },
+    {
+      "id": "222",
+      "name": "Disney+",
+      "category": "Streaming, media and entertainment",
+      "url": "https://disneyplus.com",
+      "enabled": true
+    },
+    {
+      "id": "223",
+      "name": "Hotstar",
+      "category": "Streaming, media and entertainment",
+      "url": "https://hotstar.com",
+      "enabled": true
+    },
+    {
+      "id": "224",
+      "name": "Spotify",
+      "category": "Streaming, media and entertainment",
+      "url": "https://spotify.com",
+      "enabled": true
+    },
+    {
+      "id": "225",
+      "name": "SoundCloud",
+      "category": "Streaming, media and entertainment",
+      "url": "https://soundcloud.com",
+      "enabled": true
+    },
+    {
+      "id": "226",
+      "name": "Vimeo",
+      "category": "Streaming, media and entertainment",
+      "url": "https://vimeo.com",
+      "enabled": true
+    },
+    {
+      "id": "227",
+      "name": "Dailymotion",
+      "category": "Streaming, media and entertainment",
+      "url": "https://dailymotion.com",
+      "enabled": true
+    },
+    {
+      "id": "228",
+      "name": "Rumble",
+      "category": "Streaming, media and entertainment",
+      "url": "https://rumble.com",
+      "enabled": true
+    },
+    {
+      "id": "229",
+      "name": "Amazon",
+      "category": "Online shopping and marketplaces",
+      "url": "https://amazon.in",
+      "enabled": true
+    },
+    {
+      "id": "230",
+      "name": "Flipkart",
+      "category": "Online shopping and marketplaces",
+      "url": "https://flipkart.com",
+      "enabled": true
+    },
+    {
+      "id": "231",
+      "name": "Myntra",
+      "category": "Online shopping and marketplaces",
+      "url": "https://myntra.com",
+      "enabled": true
+    },
+    {
+      "id": "232",
+      "name": "eBay",
+      "category": "Online shopping and marketplaces",
+      "url": "https://ebay.com",
+      "enabled": true
+    },
+    {
+      "id": "233",
+      "name": "AliExpress",
+      "category": "Online shopping and marketplaces",
+      "url": "https://aliexpress.com",
+      "enabled": true
+    },
+    {
+      "id": "234",
+      "name": "Meesho",
+      "category": "Online shopping and marketplaces",
+      "url": "https://meesho.com",
+      "enabled": true
+    },
+    {
+      "id": "235",
+      "name": "IndiaMART",
+      "category": "Online shopping and marketplaces",
+      "url": "https://indiamart.com",
+      "enabled": true
+    },
+    {
+      "id": "236",
+      "name": "PayPal",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://paypal.com",
+      "enabled": true
+    },
+    {
+      "id": "237",
+      "name": "Stripe",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://stripe.com",
+      "enabled": true
+    },
+    {
+      "id": "238",
+      "name": "Razorpay",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://razorpay.com",
+      "enabled": true
+    },
+    {
+      "id": "239",
+      "name": "Paytm",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://paytm.com",
+      "enabled": true
+    },
+    {
+      "id": "240",
+      "name": "PhonePe",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://phonepe.com",
+      "enabled": true
+    },
+    {
+      "id": "241",
+      "name": "Coinbase",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://coinbase.com",
+      "enabled": true
+    },
+    {
+      "id": "242",
+      "name": "Binance",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://binance.com",
+      "enabled": true
+    },
+    {
+      "id": "243",
+      "name": "Kraken",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://kraken.com",
+      "enabled": true
+    },
+    {
+      "id": "244",
+      "name": "CoinMarketCap",
+      "category": "Financial, crypto and payment platforms",
+      "url": "https://coinmarketcap.com",
+      "enabled": true
+    },
+    {
+      "id": "245",
+      "name": "Steam",
+      "category": "Gaming and game distribution",
+      "url": "https://steampowered.com",
+      "enabled": true
+    },
+    {
+      "id": "246",
+      "name": "Epic Games",
+      "category": "Gaming and game distribution",
+      "url": "https://epicgames.com",
+      "enabled": true
+    },
+    {
+      "id": "247",
+      "name": "Roblox",
+      "category": "Gaming and game distribution",
+      "url": "https://roblox.com",
+      "enabled": true
+    },
+    {
+      "id": "248",
+      "name": "Minecraft",
+      "category": "Gaming and game distribution",
+      "url": "https://minecraft.net",
+      "enabled": true
+    },
+    {
+      "id": "249",
+      "name": "Battle.net",
+      "category": "Gaming and game distribution",
+      "url": "https://battle.net",
+      "enabled": true
+    },
+    {
+      "id": "250",
+      "name": "EA",
+      "category": "Gaming and game distribution",
+      "url": "https://ea.com",
+      "enabled": true
+    },
+    {
+      "id": "251",
+      "name": "Riot Games",
+      "category": "Gaming and game distribution",
+      "url": "https://riotgames.com",
+      "enabled": true
+    },
+    {
+      "id": "252",
+      "name": "Okta",
+      "category": "Identity, authentication and SSO",
+      "url": "https://okta.com",
+      "enabled": true
+    },
+    {
+      "id": "253",
+      "name": "Auth0",
+      "category": "Identity, authentication and SSO",
+      "url": "https://auth0.com",
+      "enabled": true
+    },
+    {
+      "id": "254",
+      "name": "Duo",
+      "category": "Identity, authentication and SSO",
+      "url": "https://duo.com",
+      "enabled": true
+    },
+    {
+      "id": "255",
+      "name": "Ping Identity",
+      "category": "Identity, authentication and SSO",
+      "url": "https://pingidentity.com",
+      "enabled": true
+    },
+    {
+      "id": "256",
+      "name": "OneLogin",
+      "category": "Identity, authentication and SSO",
+      "url": "https://onelogin.com",
+      "enabled": true
+    },
+    {
+      "id": "257",
+      "name": "Keycloak",
+      "category": "Identity, authentication and SSO",
+      "url": "https://keycloak.org",
+      "enabled": true
+    },
+    {
+      "id": "258",
+      "name": "Microsoft Entra",
+      "category": "Identity, authentication and SSO",
+      "url": "https://entra.microsoft.com",
+      "enabled": true
+    },
+    {
+      "id": "259",
+      "name": "AWS IAM",
+      "category": "Identity, authentication and SSO",
+      "url": "https://signin.aws.amazon.com",
+      "enabled": true
+    },
+    {
+      "id": "260",
+      "name": "Akamai",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://akamai.com",
+      "enabled": true
+    },
+    {
+      "id": "261",
+      "name": "Fastly",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://fastly.com",
+      "enabled": true
+    },
+    {
+      "id": "262",
+      "name": "Imperva",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://imperva.com",
+      "enabled": true
+    },
+    {
+      "id": "263",
+      "name": "Dynu",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://dynu.com",
+      "enabled": true
+    },
+    {
+      "id": "264",
+      "name": "No-IP",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://noip.com",
+      "enabled": true
+    },
+    {
+      "id": "265",
+      "name": "DuckDNS",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://duckdns.org",
+      "enabled": true
+    },
+    {
+      "id": "266",
+      "name": " afraid.org FreeDNS",
+      "category": "Web hosting, CDN and dynamic DNS",
+      "url": "https://afraid.org",
+      "enabled": true
+    }
+  ]
+}
