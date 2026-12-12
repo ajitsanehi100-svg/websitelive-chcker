@@ -85,6 +85,22 @@ $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.ur
 $("startAll").onclick=()=>startAudit();
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list);else $("progress").textContent="Select at least one URL.";};
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat);};
+const duration=$("tabDuration");
+if(duration) duration.addEventListener("change",async()=>{
+ try{
+  if(!window.ZTSAExtension?.isConnected()) throw new Error("Chrome extension is not connected.");
+  await window.ZTSAExtension.setTabDuration(Number(duration.value));
+  $("extensionCommandStatus").textContent="Tab close duration set to "+duration.value+" second(s) in Chrome extension.";
+ }catch(e){$("extensionCommandStatus").textContent=e.message;}
+});
+$("testSpecific").onclick=async()=>{
+ const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
+ if(!list.length){$("specificStatus").textContent="Enter at least one valid URL or domain.";return;}
+ try{await startAudit(list);$("specificStatus").textContent="Queued "+list.length+" URL(s) for the paired Chrome extension.";}
+ catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
+};
+
 $("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
 $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
 $("clearSelection").onclick=()=>{selected.clear();render();};
