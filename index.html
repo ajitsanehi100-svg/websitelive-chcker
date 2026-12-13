@@ -32,7 +32,7 @@
 <button id="openNext" disabled>Open next untested URL</button>
 <button id="startAll" disabled>Start audit — all URLs</button>
 <button id="startSelected" disabled>Start audit — selected</button>
-<button id="startCategory" disabled>Start audit — selected category</button>
+<button id="startCategory" disabled>Start audit — selected category</button><select id="jobToCancel" aria-label="Queued audit job"></select><button id="cancelQueued" class="secondary" disabled>Cancel queued audit</button>
 <button class="secondary" id="export" disabled>Export CSV</button>
 <p id="progress" class="muted">Connect to Cloudflare to load the organization inventory.</p></section>
 <section class="panel"><h2>Import or add websites</h2><div class="toolbar"><label>Import CSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label><input id="newName" placeholder="Website name"><input id="newUrl" placeholder="https://example.com"><select id="newCategory"></select><button id="add">Add URL</button></div><p class="muted">CSV columns: URL/Domain, optional Name and Category. TXT: one URL per line. Inventory is stored in the Cloudflare D1 database.</p><div id="importStatus" class="muted"></div></section>
