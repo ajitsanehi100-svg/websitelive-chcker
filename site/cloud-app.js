@@ -67,9 +67,12 @@ async function addItems(list){
 function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
 async function startAudit(list=null,category=""){
- const payload=list?{items:list.map(x=>({name:x.name,category:x.category,url:x.url}))}:{category};
- const r=await api("/api/jobs",{method:"POST",body:JSON.stringify(payload)});
- $("progress").textContent="LIVE CHECK QUEUED · "+r.total+" URL(s). Waiting for the paired Chrome extension to open and inspect each website.";
+ if(!window.ZTSAExtension?.isReadyForAudit())throw new Error("Chrome extension is not connected and paired. Open the extension once, connect it to https://api.aisecureclouds.com with a fresh pairing code, then reload this website.");
+ const source=list||items.filter(x=>!category||x.category===category);
+ const payload=source.map(x=>({name:x.name,category:x.category,url:x.url}));
+ if(!payload.length)throw new Error("No URLs available to test.");
+ const r=await window.ZTSAExtension.startTest(payload);
+ $("progress").textContent="LIVE TEST STARTED · "+r.total+" URL(s). The connected Chrome extension is opening and inspecting websites now.";
  await refresh();
 }
 async function recordManual(id,status){
@@ -144,9 +147,9 @@ $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-co
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=raw.split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("importCategory").value||"Custom"}));else{const parsed=f.name.toLowerCase().endsWith(".tsv")?raw.split(/\r?\n/).filter(Boolean).map(line=>line.split("\t")):parseCsv(raw),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category"),p=head.findIndex(x=>/expected.?policy|policy/.test(x)),risk=head.findIndex(x=>/risk.?level|risk/.test(x)),fw=head.findIndex(x=>/framework|policy.?tag/.test(x));rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:-1]||"",category:r[c>=0?c:-1]||$("importCategory").value||"Custom",expected_policy:r[p>=0?p:-1]||"Monitor",risk_level:r[risk>=0?risk:-1]||"Medium",policy_framework:r[fw>=0?fw:-1]||""}));}const clean=rows.map(x=>({name:x.name||x.url,category:x.category||"Custom",expected_policy:["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor",risk_level:["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium",policy_framework:x.policy_framework||"",url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
 $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.url)?.status||"NOT TESTED")==="NOT TESTED");if(x)openManual(x.id);else $("progress").textContent="No untested URLs remain.";};
-$("startAll").onclick=()=>startAudit();
-$("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list);else $("progress").textContent="Select at least one URL.";};
-$("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat);};
+$("startAll").onclick=()=>startAudit().catch(e=>$("progress").textContent="Live test could not start: "+e.message);
+$("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
+$("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
 $("cancelQueued").onclick=async()=>{const jobId=$("jobToCancel").value;if(!jobId)return;try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});$("progress").textContent="Queued audit cancelled.";await refresh();}catch(e){$("progress").textContent="Could not cancel audit: "+e.message;}};
 $("resetResults").onclick=async()=>{if(!confirm("Delete all saved audit results for this workspace? This cannot be undone."))return;try{await api("/api/results/reset",{method:"POST",body:"{}"});$("progress").textContent="Saved audit results reset.";await refresh();}catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
 
@@ -168,7 +171,7 @@ $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
  if(!list.length){$("specificStatus").textContent="Enter at least one valid HTTP or HTTPS URL/domain.";return;}
- try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but not paired with Cloudflare. Generate a pairing code, open Auditor in Chrome, enter https://api.aisecureclouds.com and the code in Cloud connection, then click Connect to cloud.");await startAudit(list);$("specificStatus").textContent="LIVE CHECK QUEUED · "+list.length+" URL(s). The Chrome extension will open, inspect and report each URL.";}
+ try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but not paired with Cloudflare. Generate a pairing code, open Auditor in Chrome, enter https://api.aisecureclouds.com and the code in Cloud connection, then click Connect to cloud.");await startAudit(list);$("specificStatus").textContent="LIVE TEST STARTED · "+list.length+" URL(s). The connected Chrome extension will open, inspect and report each URL."}
  catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
 };
 
