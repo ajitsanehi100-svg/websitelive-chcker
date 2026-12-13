@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[];
+let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter"]){const e=$(id),v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
 }
@@ -27,6 +27,8 @@ function render(){
 async function refresh(){
  const [inv,res,cat,j,comp,post,ex,ev]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events")]);
  items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];posture=post.items||[];exceptions=ex.exceptions||[];auditEvents=ev.events||[];
+ users=[];if(["owner","admin"].includes(String(userSession?.role||"").toLowerCase())){try{users=(await api("/api/users")).users||[];}catch{}}
+ renderUsers();
  fillCategories();render();renderCompliance();renderPosture(post.summary||{});renderExceptions();renderAuditEvents();
  const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");$("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");$("cancelQueued").disabled=!cancellable.length||!userSession;
  const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
@@ -64,6 +66,14 @@ async function recordManual(id,status){
  await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,final_url:$("evidenceFinalUrl").value.trim()||x.url,http_status:$("evidenceHttpStatus").value?Number($("evidenceHttpStatus").value):null,error_reason:$("evidenceError").value,tls_summary:$("evidenceTls").value,gateway_classification:$("evidenceGateway").value,screenshot_ref:$("evidenceScreenshot").value,redirect_chain:redirects,notes:$("evidenceNotes").value||"Manually recorded by reviewer in website dashboard.",telemetry:{review_method:"manual-browser-review"}})});
  await refresh();
 }
+function renderUsers(){
+ const admin=["owner","admin"].includes(String(userSession?.role||"").toLowerCase());
+ $("userAdminPanel").hidden=!admin;
+ $("userRows").innerHTML=users.map(u=>'<tr><td>'+esc(u.email)+'</td><td>'+esc(u.role)+'</td><td>'+(u.disabled?"Disabled":"Active")+'</td><td>'+esc(u.created_at)+'</td></tr>').join("");
+}
+$("createUser").onclick=async()=>{
+ try{const payload={email:$("newUserEmail").value.trim(),password:$("newUserPassword").value,role:$("newUserRole").value};const r=await api("/api/users",{method:"POST",body:JSON.stringify(payload)});$("userAdminStatus").textContent="Created "+r.user.email+" as "+r.user.role+"."; $("newUserEmail").value=$("newUserPassword").value="";await refresh();}catch(e){$("userAdminStatus").textContent="User not created: "+e.message;}
+};
 function renderPosture(summary){
  const keys=[["Total URLs","total"],["Access Allowed","allowed"],["Blocked","blocked"],["Unconfirmed","unconfirmed"],["Not Tested","not_tested"],["Policy Drift","drift"],["Exceptions","exceptions"]];
  $("complianceSummary").innerHTML=keys.map(([label,key])=>'<div class="metric"><strong>'+Number(summary[key]||0)+'</strong><span>'+label+'</span></div>').join("");
