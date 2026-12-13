@@ -62,6 +62,11 @@
 <p id="exceptionStatus" class="muted"></p>
 <div class="tablewrap"><table><thead><tr><th>Exception</th><th>Website</th><th>Ticket</th><th>Approver</th><th>Expires</th><th>Status</th></tr></thead><tbody id="exceptionRows"></tbody></table></div>
 </section>
+<section class="panel" id="userAdminPanel">
+<h2>Organization access & roles</h2><p class="muted">Admin-only account provisioning. Assign least-privilege access.</p>
+<div class="toolbar"><input id="newUserEmail" type="email" placeholder="User work email"><input id="newUserPassword" type="password" placeholder="Temporary password (12+ characters)"><select id="newUserRole"><option value="security_reviewer">Security Reviewer</option><option value="auditor">Auditor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button id="createUser">Create user</button><span id="userAdminStatus" class="muted"></span></div>
+<div class="tablewrap"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Created</th></tr></thead><tbody id="userRows"></tbody></table></div>
+</section>
 <section class="panel">
 <h2>Immutable audit activity</h2><p class="muted">Append-only events record policy changes, imports, exceptions and manual review actions.</p>
 <div class="tablewrap"><table><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th></tr></thead><tbody id="auditEventRows"></tbody></table></div>
