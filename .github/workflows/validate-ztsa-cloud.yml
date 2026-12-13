@@ -24,10 +24,12 @@ jobs:
           node --check cloud/scripts/bootstrap-and-import.mjs
           node --check cloud/scripts/provision-owner.mjs
           node --check --input-type=module < cloud/worker.js
-      - name: Validate deployed frontend uses authenticated API sessions
+      - name: Validate deployed frontend uses the configured public D1 workspace
         run: |
-          grep -q 'credentials:"include"' site/cloud-app.js
-          grep -q 'id="cloudConnect"' site/index.html
+          grep -q 'credentials:"omit"' site/cloud-app.js
+          grep -q 'apiBase="https://api.aisecureclouds.com"' site/cloud-app.js
+          grep -q 'PUBLIC_ACCESS_ENABLED = "true"' cloud/wrangler.toml
+          grep -q 'id="selectAllTop"' site/index.html
           test -s site/seed/compliance-inventory.json
           node -e "const x=require('./site/seed/compliance-inventory.json'); if(!Array.isArray(x) || x.length!==48 || x.some(v=>!v.url || !v.name || !v.category)) process.exit(1); console.log('Deployed compliance starter inventory contains 48 valid records')"
       - name: Validate D1 migrations against legacy prototype schema
