@@ -1,29 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZTSA Live Website Access Auditor</title><link rel="stylesheet" href="style.css"></head><body>
 <header><div><h1>ZTSA Live Website Access Auditor</h1><p>Website access review · Inventory, manual verification and CSV reporting</p><p id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</p></div><a class="download" id="installExtension" href="https://github.com/ajitsanehi100-svg/websitelive-chcker/archive/refs/heads/cloud-saas-foundation.zip">Get Chrome Extension</a></header>
-<section class="panel" id="authPanel" style="margin:18px auto;max-width:1200px">
-  <h2>Sign in to ZTSA Auditor</h2>
-  <p>Use your organization account. Your password is verified by the Cloudflare Worker; the browser receives a short-lived HttpOnly session cookie.</p>
-  <div class="toolbar">
-    <input id="cloudApiBase" value="https://api.aisecureclouds.com" placeholder="https://api.aisecureclouds.com" aria-label="Worker API URL" style="min-width:280px">
-    <input id="loginEmail" type="email" autocomplete="username" placeholder="Work email" aria-label="Work email" style="min-width:220px">
-    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" style="min-width:220px">
-    <button id="cloudConnect">Sign in</button>
-  </div>
-  <p id="cloudStatus" class="muted" role="status">Not signed in.</p>  <details style="margin-top:12px"><summary>First-time workspace setup (Admin)</summary>
-    <p class="muted">Requires the one-time BOOTSTRAP_SECRET configured as a Cloudflare Worker secret. The secret is sent only to the API and is not saved in the browser.</p>
-    <div class="toolbar"><input id="bootstrapSecret" type="password" placeholder="Bootstrap secret"><input id="bootstrapOrg" placeholder="Organization name"><input id="bootstrapEmail" type="email" placeholder="Admin email"><input id="bootstrapPassword" type="password" placeholder="Admin password (12+ characters)"><button id="bootstrapWorkspace">Create secure workspace</button></div><p id="bootstrapStatus" class="muted"></p>
-  </details>
-</section>
-<section class="panel" id="cloudPanel" hidden style="margin:18px auto;max-width:1200px">
-  <h2>Cloud database connection</h2>
-  <p id="signedInAs">Authenticated organization session.</p>
-  <div class="toolbar">
-    <button id="cloudDisconnect" class="secondary">Sign out</button>
-    <button id="createPairCode" class="secondary" disabled>Generate extension pairing code</button>
-    <strong id="pairCodeDisplay"></strong>
-  </div>
-</section>
-<div id="appWorkspace" hidden>
+<section class="panel" id="publicStatus" style="margin:18px auto;max-width:1200px"><h2>Public workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare database…</p></section>
+<div id="appWorkspace">
 <section class="panel" style="margin:18px auto;max-width:1200px">
   <h2>Connect your Chrome browser</h2>
   <p>Install the ZTSA extension in Chrome to enable automatic background-tab testing, page inspection and tab cleanup.</p>
