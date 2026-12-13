@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
- const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
@@ -35,17 +35,13 @@ async function refresh(){
  $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs.";
 }
 async function connect(){
- apiBase=$("cloudApiBase").value.trim().replace(/\/$/,"");
- const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
- if(!apiBase.startsWith("https://"))throw new Error("Enter the HTTPS Worker API URL.");
+ apiBase="https://api.aisecureclouds.com";
  const h=await fetch(apiBase+"/api/health");if(!h.ok)throw new Error("Cloud API health check failed.");
- const response=await fetch(apiBase+"/api/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(data.error||"Sign-in failed.");
- userSession=data.user;await refresh();$("loginPassword").value="";
- setConnected(true,"Signed in as "+userSession.email+". Cloud inventory and results are loaded.");
- $("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;
- $("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;
+ const health=await h.json();if(health.database!=="connected")throw new Error("Cloudflare D1 is not connected.");
+ userSession={id:"public",email:"Public workspace",role:"owner",organization_id:"public"};
+ await refresh();
+ setConnected(true,"Connected to Cloudflare D1. Public workspace is ready.");
+ $("appWorkspace").hidden=false;
  localStorage.setItem("ztsa_api_base",apiBase);
 }
 async function addItems(list){
@@ -116,8 +112,8 @@ $("bootstrapWorkspace").onclick=async()=>{
 $("loadStarterInventory").onclick=async()=>{
  try{const response=await fetch("seed/compliance-inventory.json");if(!response.ok)throw new Error("Starter inventory file not available in this deployment.");const seed=await response.json();const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:seed})});$("importStatus").textContent="Loaded "+r.accepted+" starter URLs. Review and approve each expected policy before enforcement.";await refresh();}catch(e){$("importStatus").textContent="Starter inventory import failed: "+e.message;}
 };
-$("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
-$("cloudDisconnect").onclick=async()=>{try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include"});}catch{}userSession=null;apiBase="";localStorage.removeItem("ztsa_api_base");setConnected(false,"Signed out. Cloud records remain stored in D1.");$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;};
+$("cloudConnect")?.remove();
+$("cloudDisconnect")?.remove();
 $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=raw.split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("newCategory").value||"Custom"}));else{const parsed=f.name.toLowerCase().endsWith(".tsv")?raw.split(/\r?\n/).filter(Boolean).map(line=>line.split("\t")):parseCsv(raw),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category"),p=head.findIndex(x=>/expected.?policy|policy/.test(x)),risk=head.findIndex(x=>/risk.?level|risk/.test(x)),fw=head.findIndex(x=>/framework|policy.?tag/.test(x));rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:-1]||"",category:r[c>=0?c:-1]||$("newCategory").value||"Custom",expected_policy:r[p>=0?p:-1]||"Monitor",risk_level:r[risk>=0?risk:-1]||"Medium",policy_framework:r[fw>=0?fw:-1]||""}));}const clean=rows.map(x=>({name:x.name||x.url,category:x.category||"Custom",expected_policy:["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor",risk_level:["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium",policy_framework:x.policy_framework||"",url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
@@ -150,13 +146,8 @@ $("all").onchange=e=>{filtered().forEach(x=>e.target.checked?selected.add(x.id):
 function reportRows(){const map=latestByUrl();return items.map(x=>{const r=map.get(x.url)||{},p=posture.find(y=>String(y.id)===String(x.id))||{};return {url:x.url,name:x.name,category:x.category,policy_framework:p.policy_framework||"",expected_state:p.expected_policy||"Monitor",observed_result:r.status||"NOT TESTED",drift_status:p.drift_status||"NOT TESTED",risk_level:p.risk_level||"Medium",exception_id:p.exception_id||"",final_resolved_url:r.final_url||"",http_status:r.http_status||"",error_reason:r.error_reason||"",redirect_chain:r.redirect_chain||"[]",tls_summary:r.tls_summary||"",gateway_classification:r.gateway_classification||"",screenshot_ref:r.screenshot_ref||"",tested_timestamp:r.tested_at||"",diagnostic_notes:r.reviewer_notes||r.detail||"",source_type:r.source_type||""};});}
 $("export").onclick=()=>{const rows=[["URL","Name","Category","Policy Framework","Expected State","Observed Result","Drift Status","Risk Level","Exception ID","Final Resolved URL","HTTP Status","Error Reason","Redirect Chain","TLS Summary","Gateway Classification","Screenshot Reference","Tested Timestamp","Diagnostic Notes","Source Type"],...reportRows().map(o=>[o.url,o.name,o.category,o.policy_framework,o.expected_state,o.observed_result,o.drift_status,o.risk_level,o.exception_id,o.final_resolved_url,o.http_status,o.error_reason,o.redirect_chain,o.tls_summary,o.gateway_classification,o.screenshot_ref,o.tested_timestamp,o.diagnostic_notes,o.source_type])],csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="ZTSA_Compliance_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $("exportJson").onclick=()=>{const blob=new Blob([JSON.stringify({generated_at:new Date().toISOString(),organization:userSession?.organization_id||"",summary:posture.reduce((a,x)=>{a[x.drift_status]=(a[x.drift_status]||0)+1;return a;},{}),records:reportRows()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ZTSA_Compliance_Audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-apiBase=localStorage.getItem("ztsa_api_base")||"";
-$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;
-if(apiBase.startsWith("https://")){
- $("cloudApiBase").value=apiBase;
- fetch(apiBase+"/api/auth/me",{credentials:"include"}).then(async r=>{if(!r.ok)throw new Error("No active session");const d=await r.json();userSession=d.user;await refresh();$("authPanel").hidden=true;$("cloudPanel").hidden=false;$("appWorkspace").hidden=false;$("signedInAs").textContent="Signed in as "+userSession.email+" · "+userSession.role;setConnected(true,"Session restored.");}).catch(()=>{userSession=null;});
-}
-$("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Sign-in failed: "+e.message)}};
-$("loginPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("cloudConnect").click()});
-setInterval(()=>{if(userSession)refresh().catch(e=>{if(/401|Unauthorized/i.test(e.message)){userSession=null;$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;$("cloudStatus").textContent="Your session expired. Please sign in again.";}});},7000);
+apiBase="https://api.aisecureclouds.com";
+$("appWorkspace").hidden=false;
+connect().catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
+setInterval(()=>{if(userSession)refresh().catch(e=>{setConnected(false,"Cloud refresh failed: "+e.message);});},7000);
 })();
