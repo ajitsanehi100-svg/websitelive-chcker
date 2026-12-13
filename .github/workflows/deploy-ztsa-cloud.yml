@@ -53,13 +53,13 @@ jobs:
           }
           const databases = body.result ?? [];
           console.log("D1 databases visible to this token:", databases.map(db => ({ name: db.name, uuid: db.uuid })));
-          const expectedId = "4c8b9d5e-0b5d-4358-a3ae-f13ca848baec";
+          const expectedId = "6ebca77d-8e6a-4d9c-90c0-49148b851c45";
           const match = databases.find(db => db.uuid === expectedId);
           if (!match) {
             throw new Error(`Token can list D1, but expected database ID ${expectedId} is not visible in this account. Check the full D1 UUID and account ownership.`);
           }
-          if (match.name !== "ztsawebsitelive") {
-            throw new Error(`Database ID exists as "${match.name}", not "ztsawebsitelive". Update the Wrangler database_name to the returned name.`);
+          if (match.name !== "ztsa-auditor-db") {
+            throw new Error(`Database ID exists as "${match.name}", not "ztsa-auditor-db". Update the Wrangler database_name to the returned name.`);
           }
           console.log("D1 account, permission, database ID, and database name verified.");
           NODE
@@ -68,7 +68,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler d1 migrations apply ztsawebsitelive --remote --config cloud/wrangler.toml
+        run: npx wrangler d1 migrations apply ztsa-auditor-db --remote --config cloud/wrangler.toml
 
       - name: Set Worker bootstrap secret
         env:
