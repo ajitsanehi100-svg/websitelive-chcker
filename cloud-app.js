@@ -60,7 +60,8 @@ async function startAudit(list=null,category=""){
 }
 async function recordManual(id,status){
  const x=items.find(i=>String(i.id)===String(id));if(!x)return;
- await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,detail:"Manually recorded by reviewer in website dashboard."})});
+ const redirects=$("evidenceRedirects").value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+ await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,final_url:$("evidenceFinalUrl").value.trim()||x.url,http_status:$("evidenceHttpStatus").value?Number($("evidenceHttpStatus").value):null,error_reason:$("evidenceError").value,tls_summary:$("evidenceTls").value,gateway_classification:$("evidenceGateway").value,screenshot_ref:$("evidenceScreenshot").value,redirect_chain:redirects,notes:$("evidenceNotes").value||"Manually recorded by reviewer in website dashboard.",telemetry:{review_method:"manual-browser-review"}})});
  await refresh();
 }
 function renderPosture(summary){
