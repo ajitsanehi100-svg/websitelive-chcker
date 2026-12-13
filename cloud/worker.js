@@ -189,10 +189,15 @@ async function route(req,env){
     for(const x of items){
       if(!validUrl(x.url)) continue;
       const cat=String(x.category||"Custom").slice(0,100),name=String(x.name||x.url).slice(0,200);
+      const policy=["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor";
+      const risk=["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium";
+      const riskScore=({Low:20,Medium:45,High:75,Critical:95})[risk];
+      const framework=String(x.policy_framework||"").slice(0,120);
       stmts.push(env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,cat));
-      stmts.push(env.DB.prepare("INSERT INTO website_inventory(id,organization_id,name,category,url) VALUES(?,?,?,?,?) ON CONFLICT(organization_id,url) DO UPDATE SET name=excluded.name,category=excluded.category,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,name,cat,x.url));
+      stmts.push(env.DB.prepare("INSERT INTO website_inventory(id,organization_id,name,category,url,expected_policy,risk_level,risk_score,policy_framework) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(organization_id,url) DO UPDATE SET name=excluded.name,category=excluded.category,expected_policy=excluded.expected_policy,risk_level=excluded.risk_level,risk_score=excluded.risk_score,policy_framework=excluded.policy_framework,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,name,cat,x.url,policy,risk,riskScore,framework));
     }
     for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
+    if(items.length) await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"agent",identity.role||"agent","INVENTORY_UPSERT","inventory",JSON.stringify({submitted:items.length})).run();
     return json({ok:true,accepted:items.length});
   }
   if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
@@ -303,7 +308,12 @@ async function route(req,env){
     const b=await body(req),status=String(b.status||"UNCONFIRMED"),item=b.item||{};
     if(!["ACCESS ALLOWED","BLOCKED","UNCONFIRMED"].includes(status)||!validUrl(item.url)) return json({error:"Invalid manual result"},400);
     const resultId=id();
-    await env.DB.prepare("INSERT INTO audit_results(id,organization_id,name,category,url,status,detail,tested_at) VALUES(?,?,?,?,?,?,?,?)").bind(resultId,orgId,String(item.name||item.url).slice(0,200),String(item.category||"Custom").slice(0,100),item.url,status,String(b.detail||"Manually recorded by reviewer").slice(0,2000),new Date().toISOString()).run();
+    const testedAt=new Date().toISOString(),resultName=String(item.name||item.url).slice(0,200),resultCategory=String(item.category||"Custom").slice(0,100),notes=String(b.notes||b.detail||"Manually recorded by reviewer").slice(0,2000);
+    await env.DB.prepare("INSERT INTO audit_results(id,organization_id,inventory_id,name,category,url,status,detail,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,item.id||null,resultName,resultCategory,item.url,status,notes,String(b.final_url||item.url).slice(0,2000),testedAt,Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),notes,"manual",JSON.stringify(b.telemetry||{}).slice(0,8000)).run();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO audit_evidence(id,organization_id,result_id,final_url,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,resultId,String(b.final_url||item.url).slice(0,2000),Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),notes,"manual",JSON.stringify(b.telemetry||{}).slice(0,8000)),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"manual reviewer",identity.role||"reviewer","MANUAL_RESULT_RECORDED","audit_result",resultId,JSON.stringify({status,url:item.url}))
+    ]);
     return json({ok:true,result_id:resultId},201);
   }
   if(p==="/api/reports/summary"&&req.method==="GET"&&!agentPaths){
