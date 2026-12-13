@@ -386,6 +386,17 @@ async function route(req,env){
   }
   return json({error:"Not found"},404);
 }
+const PUBLIC_GET_CACHE_TTLS=new Map([
+  ["/api/inventory",15],
+  ["/api/results",15],
+  ["/api/jobs",15],
+  ["/api/categories",60],
+  ["/api/compliance/posture",30],
+  ["/api/compliance/assessments",60],
+  ["/api/exceptions",30],
+  ["/api/compliance/changes",30],
+  ["/api/audit-events",30]
+]);
 function applyOriginPolicy(response,req,env){
   const headers=new Headers(response.headers);
   headers.delete("Access-Control-Allow-Origin");
@@ -395,7 +406,33 @@ function applyOriginPolicy(response,req,env){
   headers.set("Vary","Origin");
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
+async function handleRequest(req,env){
+  const url=new URL(req.url);
+  const cacheTtl=PUBLIC_GET_CACHE_TTLS.get(url.pathname);
+  const cacheable=req.method==="GET"&&env.PUBLIC_ACCESS_ENABLED==="true"&&cacheTtl&&!req.headers.has("Authorization")&&!req.headers.has("Cookie");
+  if(cacheable){
+    try{
+      const cache=caches.default;
+      const cacheKey=new Request(url.toString(),{method:"GET"});
+      const hit=await cache.match(cacheKey);
+      if(hit)return applyOriginPolicy(hit,req,env);
+      const response=await route(req,env);
+      if(response.status===200){
+        const headers=new Headers(response.headers);
+        headers.set("Cache-Control","public, max-age=0, s-maxage="+cacheTtl);
+        headers.delete("Set-Cookie");
+        const cached=new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers});
+        await cache.put(cacheKey,cached);
+      }
+      return applyOriginPolicy(response,req,env);
+    }catch(e){
+      console.warn("ZTSA edge cache unavailable; using D1 route",e?.message||e);
+      return applyOriginPolicy(await route(req,env),req,env);
+    }
+  }
+  return applyOriginPolicy(await route(req,env),req,env);
+}
 export default { async fetch(req,env){
-  try{return applyOriginPolicy(await route(req,env),req,env)}
+  try{return await handleRequest(req,env)}
   catch(e){console.error("ZTSA Worker request failed",e?.stack||e);return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
 } };
