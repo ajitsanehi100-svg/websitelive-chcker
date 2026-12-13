@@ -403,5 +403,32 @@
     "risk_level": "Low",
     "policy_framework": "CIS Controls v8",
     "risk_score": 20
+  },
+  {
+    "category": "Ads and tracking",
+    "name": "Google Ads",
+    "url": "https://ads.google.com",
+    "expected_policy": "Block",
+    "risk_level": "Medium",
+    "risk_score": 45,
+    "policy_framework": "Privacy / Acceptable Use"
+  },
+  {
+    "category": "Ads and tracking",
+    "name": "DoubleClick",
+    "url": "https://doubleclick.net",
+    "expected_policy": "Monitor",
+    "risk_level": "Medium",
+    "risk_score": 45,
+    "policy_framework": "Privacy / Acceptable Use"
+  },
+  {
+    "category": "Ads and tracking",
+    "name": "Meta Pixel",
+    "url": "https://www.facebook.com/business/tools/meta-pixel",
+    "expected_policy": "Monitor",
+    "risk_level": "Low",
+    "risk_score": 20,
+    "policy_framework": "Privacy / Acceptable Use"
   }
 ]
