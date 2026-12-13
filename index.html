@@ -28,7 +28,8 @@
   <h2>Connect your Chrome browser</h2>
   <p>Install the ZTSA extension in Chrome to enable automatic background-tab testing, page inspection and tab cleanup.</p>
   <div class="toolbar"><button id="openAuditor" type="button" disabled>Open Auditor in Chrome</button><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></div>
-  <p class="muted" id="installHelp">If the extension is not installed, download the project ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted repository folder.</p>
+  <p class="muted" id="installHelp">If the extension is not installed, download the project ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted repository folder.</p><div class="toolbar"><label>Auto-close tab after <select id="tabDuration"><option value="0">Do not auto-close</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label><span id="extensionCommandStatus" class="muted"></span></div>
+<div class="toolbar"><textarea id="specificUrls" rows="2" placeholder="Optional: paste URLs to audit, one per line"></textarea><button id="testSpecific">Queue pasted URLs</button><span id="specificStatus" class="muted"></span></div>
 </section><main>
 <div class="notice"><b>Web edition limitation:</b> A hosted website cannot read another website's page text or inspect your organization's ZTSA decision because of browser same-origin security. Use <b>Open next URL</b>, inspect the opened tab, then record the outcome here. For automatic background-tab inspection and auto-close, install the Chrome Extension edition.</div>
 <section class="panel"><div class="metrics" id="metrics"></div>
