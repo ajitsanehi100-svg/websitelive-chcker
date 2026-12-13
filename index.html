@@ -62,6 +62,7 @@
 <p id="exceptionStatus" class="muted"></p>
 <div class="tablewrap"><table><thead><tr><th>Exception</th><th>Website</th><th>Ticket</th><th>Approver</th><th>Expires</th><th>Status</th></tr></thead><tbody id="exceptionRows"></tbody></table></div>
 </section>
+<section class="panel"><h2>Changes since previous audit</h2><p class="muted">Highlights newly allowed, newly blocked and newly drifted websites when two observations exist.</p><div class="tablewrap"><table><thead><tr><th>Website</th><th>Change</th><th>Previous</th><th>Current</th><th>Latest tested</th></tr></thead><tbody id="changeRows"></tbody></table></div></section>
 <section class="panel" id="userAdminPanel">
 <h2>Organization access & roles</h2><p class="muted">Admin-only account provisioning. Assign least-privilege access.</p>
 <div class="toolbar"><input id="newUserEmail" type="email" placeholder="User work email"><input id="newUserPassword" type="password" placeholder="Temporary password (12+ characters)"><select id="newUserRole"><option value="security_reviewer">Security Reviewer</option><option value="auditor">Auditor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button id="createUser">Create user</button><span id="userAdminStatus" class="muted"></span></div>
