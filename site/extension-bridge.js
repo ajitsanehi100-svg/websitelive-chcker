@@ -29,7 +29,7 @@
       setTimeout(()=>{if(pending.has(requestId)){pending.delete(requestId);reject(new Error("Extension did not respond. Reload the page and try again."));}},3000);
     });
   }
-  window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),openAuditor:()=>command("OPEN_AUDITOR")};
+  window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),startTest:items=>command("START_TEST",{items}),openAuditor:()=>command("OPEN_AUDITOR")};
   setTimeout(()=>{if(!connected)setState(false);},1200);
   if(openButton)openButton.addEventListener("click",()=>{if(connected)window.postMessage({source:"ZTSA_WEBSITE",type:"OPEN_AUDITOR"},location.origin);});
 })();
