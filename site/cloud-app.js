@@ -67,7 +67,7 @@ async function addItems(list){
 function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
 async function startAudit(list=null,category=""){
- if(!window.ZTSAExtension?.isReadyForAudit())throw new Error("Chrome extension is not connected and paired. Open the extension once, connect it to https://api.aisecureclouds.com with a fresh pairing code, then reload this website.");
+ if(!window.ZTSAExtension?.isReadyForAudit())throw new Error("Chrome extension is not connected and securely paired yet. Keep the extension enabled and wait for automatic pairing to finish, then retry.");
  const source=list||items.filter(x=>!category||x.category===category);
  const payload=source.map(x=>({name:x.name,category:x.category,url:x.url}));
  if(!payload.length)throw new Error("No URLs available to test.");
