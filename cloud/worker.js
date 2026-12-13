@@ -52,7 +52,9 @@ async function route(req,env){
   if(p==="/api/health"&&req.method==="GET"){
     try{
       const probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
-      return json({ok:true,service:"ztsa-auditor-api",version:"0.1.0",database:"connected",workspace_initialized:(probe?.count||0)>0});
+      await env.DB.prepare("SELECT code_hash FROM agent_pair_codes LIMIT 1").all();
+      await env.DB.prepare("SELECT id FROM agents LIMIT 1").all();
+      return json({ok:true,service:"ztsa-auditor-api",version:"0.1.1",database:"connected",pairing_tables:"ready",workspace_initialized:(probe?.count||0)>0});
     }catch(e){
       console.error("ZTSA D1 health probe failed",e?.stack||e);
       return json({ok:false,service:"ztsa-auditor-api",version:"0.1.0",database:"unavailable",error:"D1 database is not ready. Apply the cloud/migrations files and verify the DB binding."},503);
@@ -249,8 +251,13 @@ async function route(req,env){
   }
   if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
     const rnd=new Uint32Array(1);crypto.getRandomValues(rnd);const code=String(100000+(rnd[0]%900000)),expires=Math.floor(Date.now()/1000)+300;
-    await env.DB.prepare("INSERT INTO agent_pair_codes(code_hash,organization_id,expires_at) VALUES(?,?,?)").bind(await hash(code),orgId,expires).run();
-    return json({code,expires_in_seconds:300});
+    try{
+      await env.DB.prepare("INSERT INTO agent_pair_codes(code_hash,organization_id,expires_at) VALUES(?,?,?)").bind(await hash(code),orgId,expires).run();
+      return json({code,expires_in_seconds:300});
+    }catch(e){
+      console.error("ZTSA pairing-code insert failed",e?.stack||e);
+      return json({error:"Extension pairing storage is unavailable. Apply cloud/migrations/0005_ensure_agent_pairing.sql to the production D1 database.",code:"PAIRING_STORAGE_NOT_READY"},503);
+    }
   }
   if(p==="/api/jobs"&&req.method==="POST"&&!agentPaths){
     const b=await body(req),category=String(b.category||"").slice(0,100),items=Array.isArray(b.items)?b.items:null;
