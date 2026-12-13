@@ -238,7 +238,7 @@ async function route(req,env){
   }
   if(p==="/api/agent/results"&&req.method==="GET"){
     const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
-    const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
+    const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
     return json({results:r.results});
   }
   if(p==="/api/agent/heartbeat"&&req.method==="POST"){
