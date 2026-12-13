@@ -142,6 +142,19 @@ async function route(req,env){
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
+  if(p==="/api/users"&&req.method==="GET"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view organization users"},403);
+    const r=await env.DB.prepare("SELECT id,email,role,disabled,created_at FROM org_users WHERE organization_id=? ORDER BY created_at").bind(orgId).all();return json({users:r.results});
+  }
+  if(p==="/api/users"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can provision organization users"},403);
+    const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||""),role=String(b.role||"viewer").toLowerCase();
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length<12||password.length>256||!["admin","security_reviewer","auditor","viewer"].includes(role))return json({error:"Valid email, 12–256 character password and role Admin/Security Reviewer/Auditor/Viewer are required"},400);
+    const exists=await env.DB.prepare("SELECT id FROM org_users WHERE organization_id=? AND email=?").bind(orgId,email).first();if(exists)return json({error:"This email already has an organization account"},409);
+    const ph=await passwordHash(password),userId=id();await env.DB.prepare("INSERT INTO org_users(id,organization_id,email,password_hash,password_salt,role) VALUES(?,?,?,?,?,?)").bind(userId,orgId,email,ph.hash,ph.salt,role).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id,identity.email,identity.role,"USER_PROVISIONED","user",userId,JSON.stringify({email,role})).run();
+    return json({ok:true,user:{id:userId,email,role}},201);
+  }
   if(p==="/api/compliance/posture"&&req.method==="GET"&&!agentPaths){
     const inv=await env.DB.prepare("SELECT w.id,w.name,w.category,w.url,w.expected_policy,w.risk_level,w.risk_score,w.policy_framework,r.status observed_result,r.tested_at,r.detail,r.final_url,r.http_status,r.error_reason,r.gateway_classification,(SELECT e.exception_id FROM policy_exceptions e WHERE e.organization_id=w.organization_id AND e.inventory_id=w.id AND e.status='active' AND e.expires_at>=date('now') ORDER BY e.created_at DESC LIMIT 1) exception_id FROM website_inventory w LEFT JOIN audit_results r ON r.id=(SELECT rr.id FROM audit_results rr WHERE rr.organization_id=w.organization_id AND (rr.inventory_id=w.id OR rr.url=w.url) ORDER BY rr.tested_at DESC LIMIT 1) WHERE w.organization_id=? ORDER BY w.category,w.name LIMIT 2000").bind(orgId).all();
     const items=inv.results.map(x=>{const observed=x.observed_result||"NOT TESTED";let drift="NOT TESTED";if(x.exception_id)drift="APPROVED EXCEPTION";else if(x.expected_policy==="Monitor")drift="MONITOR";else if(x.expected_policy==="Conditional")drift="CONDITIONAL REVIEW";else if(observed==="UNCONFIRMED"||observed==="NOT TESTED")drift=observed;else if((x.expected_policy==="Allow"&&observed==="ACCESS ALLOWED")||(x.expected_policy==="Block"&&observed==="BLOCKED"))drift="POLICY MATCH";else drift="DRIFT / VIOLATION";return {...x,observed_result:observed,drift_status:drift};});
