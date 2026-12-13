@@ -1,0 +1,407 @@
+[
+  {
+    "category": "AI tools",
+    "name": "ChatGPT",
+    "url": "https://chatgpt.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "NIST CSF 2.0",
+    "risk_score": 75
+  },
+  {
+    "category": "AI tools",
+    "name": "Claude",
+    "url": "https://claude.ai",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "NIST CSF 2.0",
+    "risk_score": 75
+  },
+  {
+    "category": "AI tools",
+    "name": "Google Gemini",
+    "url": "https://gemini.google.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "NIST CSF 2.0",
+    "risk_score": 75
+  },
+  {
+    "category": "AI tools",
+    "name": "Microsoft Copilot",
+    "url": "https://copilot.microsoft.com",
+    "expected_policy": "Monitor",
+    "risk_level": "High",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 75
+  },
+  {
+    "category": "AI tools",
+    "name": "Perplexity",
+    "url": "https://www.perplexity.ai",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "NIST CSF 2.0",
+    "risk_score": 75
+  },
+  {
+    "category": "AI tools",
+    "name": "DeepSeek",
+    "url": "https://www.deepseek.com",
+    "expected_policy": "Block",
+    "risk_level": "Critical",
+    "policy_framework": "NIST CSF 2.0",
+    "risk_score": 95
+  },
+  {
+    "category": "Identity, authentication & SSO",
+    "name": "Okta",
+    "url": "https://www.okta.com",
+    "expected_policy": "Allow",
+    "risk_level": "Low",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 20
+  },
+  {
+    "category": "Identity, authentication & SSO",
+    "name": "Auth0",
+    "url": "https://auth0.com",
+    "expected_policy": "Monitor",
+    "risk_level": "Medium",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 45
+  },
+  {
+    "category": "Identity, authentication & SSO",
+    "name": "Microsoft Entra",
+    "url": "https://entra.microsoft.com",
+    "expected_policy": "Allow",
+    "risk_level": "Low",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 20
+  },
+  {
+    "category": "Identity, authentication & SSO",
+    "name": "Ping Identity",
+    "url": "https://www.pingidentity.com",
+    "expected_policy": "Monitor",
+    "risk_level": "Medium",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 45
+  },
+  {
+    "category": "Identity, authentication & SSO",
+    "name": "AWS IAM",
+    "url": "https://aws.amazon.com/iam",
+    "expected_policy": "Allow",
+    "risk_level": "Low",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 20
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "Google Drive",
+    "url": "https://drive.google.com",
+    "expected_policy": "Conditional",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "OneDrive",
+    "url": "https://onedrive.live.com",
+    "expected_policy": "Conditional",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "SharePoint",
+    "url": "https://www.sharepoint.com",
+    "expected_policy": "Allow",
+    "risk_level": "Medium",
+    "policy_framework": "DLP",
+    "risk_score": 45
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "Dropbox",
+    "url": "https://www.dropbox.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "WeTransfer",
+    "url": "https://wetransfer.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "MEGA",
+    "url": "https://mega.io",
+    "expected_policy": "Block",
+    "risk_level": "Critical",
+    "policy_framework": "DLP",
+    "risk_score": 95
+  },
+  {
+    "category": "File sharing & transfer",
+    "name": "SwissTransfer",
+    "url": "https://www.swisstransfer.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "VPN, proxy & anonymizer",
+    "name": "Proton VPN",
+    "url": "https://protonvpn.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "Network Security",
+    "risk_score": 75
+  },
+  {
+    "category": "VPN, proxy & anonymizer",
+    "name": "NordVPN",
+    "url": "https://nordvpn.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "Network Security",
+    "risk_score": 75
+  },
+  {
+    "category": "VPN, proxy & anonymizer",
+    "name": "Tor Project",
+    "url": "https://www.torproject.org",
+    "expected_policy": "Block",
+    "risk_level": "Critical",
+    "policy_framework": "Network Security",
+    "risk_score": 95
+  },
+  {
+    "category": "VPN, proxy & anonymizer",
+    "name": "CroxyProxy",
+    "url": "https://www.croxyproxy.com",
+    "expected_policy": "Block",
+    "risk_level": "Critical",
+    "policy_framework": "Network Security",
+    "risk_score": 95
+  },
+  {
+    "category": "Remote access & administration",
+    "name": "TeamViewer",
+    "url": "https://www.teamviewer.com",
+    "expected_policy": "Conditional",
+    "risk_level": "High",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 75
+  },
+  {
+    "category": "Remote access & administration",
+    "name": "AnyDesk",
+    "url": "https://anydesk.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 75
+  },
+  {
+    "category": "Remote access & administration",
+    "name": "Chrome Remote Desktop",
+    "url": "https://remotedesktop.google.com",
+    "expected_policy": "Conditional",
+    "risk_level": "High",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 75
+  },
+  {
+    "category": "Paste & code sharing",
+    "name": "Pastebin",
+    "url": "https://pastebin.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "Paste & code sharing",
+    "name": "GitHub Gist",
+    "url": "https://gist.github.com",
+    "expected_policy": "Monitor",
+    "risk_level": "Medium",
+    "policy_framework": "DLP",
+    "risk_score": 45
+  },
+  {
+    "category": "Paste & code sharing",
+    "name": "PrivateBin",
+    "url": "https://privatebin.info",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "Developer & code hosting",
+    "name": "GitHub",
+    "url": "https://github.com",
+    "expected_policy": "Allow",
+    "risk_level": "Medium",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 45
+  },
+  {
+    "category": "Developer & code hosting",
+    "name": "GitLab",
+    "url": "https://gitlab.com",
+    "expected_policy": "Conditional",
+    "risk_level": "Medium",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 45
+  },
+  {
+    "category": "Business SaaS & collaboration",
+    "name": "Slack",
+    "url": "https://slack.com",
+    "expected_policy": "Conditional",
+    "risk_level": "Medium",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 45
+  },
+  {
+    "category": "Business SaaS & collaboration",
+    "name": "Zoom",
+    "url": "https://zoom.us",
+    "expected_policy": "Allow",
+    "risk_level": "Low",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 20
+  },
+  {
+    "category": "Storage & cloud platforms",
+    "name": "AWS Console",
+    "url": "https://console.aws.amazon.com",
+    "expected_policy": "Allow",
+    "risk_level": "High",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 75
+  },
+  {
+    "category": "Storage & cloud platforms",
+    "name": "Azure Portal",
+    "url": "https://portal.azure.com",
+    "expected_policy": "Allow",
+    "risk_level": "High",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 75
+  },
+  {
+    "category": "Email",
+    "name": "Gmail",
+    "url": "https://mail.google.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "DLP",
+    "risk_score": 75
+  },
+  {
+    "category": "Email",
+    "name": "Outlook",
+    "url": "https://outlook.office.com",
+    "expected_policy": "Allow",
+    "risk_level": "Medium",
+    "policy_framework": "ISO 27001:2022",
+    "risk_score": 45
+  },
+  {
+    "category": "URL shorteners & redirectors",
+    "name": "Bitly",
+    "url": "https://bitly.com",
+    "expected_policy": "Monitor",
+    "risk_level": "Medium",
+    "policy_framework": "Network Security",
+    "risk_score": 45
+  },
+  {
+    "category": "DNS over HTTPS & public DNS",
+    "name": "Cloudflare 1.1.1.1",
+    "url": "https://one.one.one.one",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "Network Security",
+    "risk_score": 75
+  },
+  {
+    "category": "Cybersecurity & threat intelligence",
+    "name": "VirusTotal",
+    "url": "https://www.virustotal.com",
+    "expected_policy": "Allow",
+    "risk_level": "Medium",
+    "policy_framework": "Security Operations",
+    "risk_score": 45
+  },
+  {
+    "category": "Peer-to-peer & torrent",
+    "name": "The Pirate Bay",
+    "url": "https://thepiratebay.org",
+    "expected_policy": "Block",
+    "risk_level": "Critical",
+    "policy_framework": "Network Security",
+    "risk_score": 95
+  },
+  {
+    "category": "Streaming & media",
+    "name": "YouTube",
+    "url": "https://www.youtube.com",
+    "expected_policy": "Conditional",
+    "risk_level": "Low",
+    "policy_framework": "Acceptable Use",
+    "risk_score": 20
+  },
+  {
+    "category": "Shopping",
+    "name": "Amazon",
+    "url": "https://www.amazon.com",
+    "expected_policy": "Monitor",
+    "risk_level": "Low",
+    "policy_framework": "Acceptable Use",
+    "risk_score": 20
+  },
+  {
+    "category": "Financial & crypto",
+    "name": "Binance",
+    "url": "https://www.binance.com",
+    "expected_policy": "Block",
+    "risk_level": "High",
+    "policy_framework": "Financial Controls",
+    "risk_score": 75
+  },
+  {
+    "category": "Gaming",
+    "name": "Steam",
+    "url": "https://store.steampowered.com",
+    "expected_policy": "Block",
+    "risk_level": "Medium",
+    "policy_framework": "Acceptable Use",
+    "risk_score": 45
+  },
+  {
+    "category": "Web hosting, CDN & dynamic DNS",
+    "name": "Cloudflare",
+    "url": "https://www.cloudflare.com",
+    "expected_policy": "Allow",
+    "risk_level": "Low",
+    "policy_framework": "CIS Controls v8",
+    "risk_score": 20
+  }
+]
