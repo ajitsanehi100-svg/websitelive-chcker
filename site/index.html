@@ -13,7 +13,7 @@
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/" aria-label="AISecure home"><img src="logo.svg" alt="AISecure logo"><span>AISecure</span></a>
-    <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Chrome-extension companion · Category-based website testing, bulk URL import and audit reporting</p></div>
+    <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Cloud-based URL availability testing · Optional Chrome extension for later browser-based ZTSA verification</p></div>
     <div class="header-actions"><span id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</span><a class="download" id="installExtension" href="https://github.com/ajitsanehi100-svg/websitelive-chcker/archive/refs/heads/cloud-saas-foundation.zip">Get Chrome Extension</a></div>
   </div>
 </header>
@@ -25,6 +25,13 @@
 
 <div id="appWorkspace">
 <main class="page">
+  <section class="panel direct-cloud-panel">
+    <div class="section-heading"><div><h2>Cloud URL availability test</h2><p>Test public website reachability directly from AISecure Cloud. No Chrome extension required.</p></div><span class="badge">Extension not required</span></div>
+    <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
+    <div class="toolbar"><button id="runCloudTest" type="button">Test URLs from Cloud</button><span id="cloudTestStatus" class="muted" role="status">Checks public HTTP/HTTPS reachability from Cloudflare, not your corporate ZTSA policy.</span></div>
+    <div class="tablewrap"><table><thead><tr><th>URL</th><th>Cloud result</th><th>HTTP status</th><th>Response / error</th><th>Tested at</th></tr></thead><tbody id="cloudTestRows"></tbody></table></div>
+  </section>
+
   <section class="panel browser-panel">
     <div class="browser-heading"><div><h2>Browser testing setup</h2><p>Install the AISecure Chrome extension for automatic background-tab inspection and cleanup.</p></div><button id="openAuditor" type="button" disabled>Open Auditor in Chrome</button></div>
     <div class="browser-controls">
