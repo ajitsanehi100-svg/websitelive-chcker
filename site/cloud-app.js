@@ -155,17 +155,19 @@ $("runCloudTest").onclick=async()=>{
  finally{button.disabled=false;}
 };
 $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
-let autoPairInFlight=false,extensionReady=false;
+let autoPairInFlight=false,extensionReady=false,autoPairRetryAfter=0;
 async function autoPairExtension(){
- if(autoPairInFlight||!extensionReady||!window.ZTSAExtension?.isConnected()||window.ZTSAExtension.isCloudPaired())return;
+ if(autoPairInFlight||Date.now()<autoPairRetryAfter||!extensionReady||!window.ZTSAExtension?.isConnected()||window.ZTSAExtension.isCloudPaired())return;
  autoPairInFlight=true;
  try{
   const issued=await api("/api/agents/pair-code",{method:"POST",body:"{}"});
   await window.ZTSAExtension.pair(apiBase,issued.code);
+  autoPairRetryAfter=0;
   $("pairCodeDisplay").textContent="Chrome extension securely paired with AISecure Cloud.";
   $("extensionCommandStatus").textContent="Extension connected and paired automatically. Live browser testing is ready.";
  }catch(e){
-  $("extensionCommandStatus").textContent="Extension detected; automatic cloud pairing failed: "+e.message+". Generate a fresh pairing code to retry.";
+  autoPairRetryAfter=Date.now()+300000;
+  $("extensionCommandStatus").textContent="Extension detected; automatic cloud pairing is temporarily paused after a failed attempt. It will retry in 5 minutes. Details: "+e.message;
  }finally{autoPairInFlight=false;}
 }
 window.addEventListener("ZTSA_EXTENSION_READY",()=>{extensionReady=true;autoPairExtension();});
