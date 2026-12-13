@@ -1,8 +1,5 @@
--- The earlier browser-local prototype created incompatible audit_jobs/audit_results tables.
--- Preserve their rows under legacy names so 0001_initial.sql can create the SaaS tables.
--- The legacy websites table is deliberately left untouched.
-DROP INDEX IF EXISTS idx_jobs_org_status;
-DROP INDEX IF EXISTS idx_results_org_time;
-DROP INDEX IF EXISTS idx_results_job;
-ALTER TABLE audit_jobs RENAME TO legacy_audit_jobs;
-ALTER TABLE audit_results RENAME TO legacy_audit_results;
+-- No legacy browser-local audit tables were present in the production D1 database
+-- when this migration sequence was first applied (the initial deployment failed with
+-- "no such table: audit_jobs"). Keep this migration as a no-op so Wrangler records
+-- the historical migration name, then let 0001_initial.sql create the SaaS schema.
+-- Do not rename/drop SaaS audit tables here; they are created by 0001_initial.sql.
