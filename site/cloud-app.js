@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[];
+let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[],postureSummary={};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -27,27 +27,31 @@ function render(){
  $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openManual(e.dataset.open));
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
 }
-async function refresh(){
- const required=await Promise.all([
-  api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs")
+async function refresh({full=true}={}){
+ const [inventoryData,resultData,jobsData]=await Promise.all([
+  api("/api/inventory"),api("/api/results?limit=100"),api("/api/jobs")
  ]);
- items=required[0].items||[];results=required[1].results||[];categories=required[2].categories||[];jobs=required[3].jobs||[];
- const optional=await Promise.allSettled([
-  api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events"),api("/api/compliance/changes")
- ]);
- assessments=optional[0].status==="fulfilled"?(optional[0].value.assessments||[]):[];
- posture=optional[1].status==="fulfilled"?(optional[1].value.items||[]):[];
- exceptions=optional[2].status==="fulfilled"?(optional[2].value.exceptions||[]):[];
- auditEvents=optional[3].status==="fulfilled"?(optional[3].value.events||[]):[];
- runChanges=optional[4].status==="fulfilled"?(optional[4].value.changes||[]):[];
- users=[];if(["owner","admin"].includes(String(userSession?.role||"").toLowerCase())){try{users=(await api("/api/users")).users||[];}catch{}}
- renderUsers();renderChanges();fillCategories();render();renderCompliance();
- renderPosture(optional[1].status==="fulfilled"?(optional[1].value.summary||{}):{});renderExceptions();renderAuditEvents();
+ items=inventoryData.items||[];results=resultData.results||[];jobs=jobsData.jobs||[];
+ if(!categories.length){const categoryData=await api("/api/categories");categories=categoryData.categories||[];}
+ let optional=[];
+ if(full){
+  optional=await Promise.allSettled([
+   api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events"),api("/api/compliance/changes")
+  ]);
+  assessments=optional[0].status==="fulfilled"?(optional[0].value.assessments||[]):[];
+  posture=optional[1].status==="fulfilled"?(optional[1].value.items||[]):[];
+  postureSummary=optional[1].status==="fulfilled"?(optional[1].value.summary||{}):{};
+  exceptions=optional[2].status==="fulfilled"?(optional[2].value.exceptions||[]):[];
+  auditEvents=optional[3].status==="fulfilled"?(optional[3].value.events||[]):[];
+  runChanges=optional[4].status==="fulfilled"?(optional[4].value.changes||[]):[];
+  users=[];if(["owner","admin"].includes(String(userSession?.role||"").toLowerCase())){try{users=(await api("/api/users")).users||[];}catch{}}
+  renderUsers();renderChanges();renderCompliance();renderPosture(postureSummary);renderExceptions();renderAuditEvents();
+ }
+ fillCategories();render();
  const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");
  $("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");
  $("cancelQueued").disabled=!cancellable.length||!userSession;
- const active=cancellable.length;
- $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs."+
+ $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" recent results loaded · "+cancellable.length+" active audit jobs."+
   (optional.some(x=>x.status==="rejected")?" Some optional compliance panels are temporarily unavailable.":"");
 }
 async function connect(){
@@ -207,6 +211,20 @@ $("export").onclick=()=>{const rows=[["URL","Name","Category","Policy Framework"
 $("exportJson").onclick=()=>{const blob=new Blob([JSON.stringify({generated_at:new Date().toISOString(),organization:userSession?.organization_id||"",summary:posture.reduce((a,x)=>{a[x.drift_status]=(a[x.drift_status]||0)+1;return a;},{}),records:reportRows()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AISecure_Compliance_Audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 apiBase="https://api.aisecureclouds.com";
 $("appWorkspace").hidden=false;
-connect().then(()=>autoPairExtension()).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
-setInterval(()=>{if(userSession)refresh().catch(e=>{setConnected(false,"Cloud refresh failed: "+e.message);});},7000);
+let refreshTimer=null;
+function scheduleRefresh(){
+ if(refreshTimer)clearTimeout(refreshTimer);
+ if(!userSession)return;
+ const active=jobs.some(x=>x.status==="queued"||x.status==="running");
+ const delay=active?60000:300000;
+ refreshTimer=setTimeout(async()=>{
+  if(document.visibilityState==="visible"){
+   try{await refresh({full:false});}
+   catch(e){setConnected(false,"Cloud refresh failed: "+e.message);}
+  }
+  scheduleRefresh();
+ },delay);
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&userSession){refresh({full:false}).then(scheduleRefresh).catch(e=>setConnected(false,"Cloud refresh failed: "+e.message));}});
+connect().then(()=>{autoPairExtension();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
 })();
