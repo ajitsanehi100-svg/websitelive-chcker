@@ -410,27 +410,30 @@ async function handleRequest(req,env){
   const url=new URL(req.url);
   const cacheTtl=PUBLIC_GET_CACHE_TTLS.get(url.pathname);
   const cacheable=req.method==="GET"&&env.PUBLIC_ACCESS_ENABLED==="true"&&cacheTtl&&!req.headers.has("Authorization")&&!req.headers.has("Cookie");
-  if(cacheable){
+  if(!cacheable)return applyOriginPolicy(await route(req,env),req,env);
+  let cache,key;
+  try{
+    cache=caches.default;
+    key=new Request(url.toString(),{method:"GET"});
+    const hit=await cache.match(key);
+    if(hit)return applyOriginPolicy(hit,req,env);
+  }catch(e){
+    console.warn("ZTSA edge cache lookup unavailable; using D1 route",e?.message||e);
+    return applyOriginPolicy(await route(req,env),req,env);
+  }
+  const response=await route(req,env);
+  if(response.status===200){
     try{
-      const cache=caches.default;
-      const cacheKey=new Request(url.toString(),{method:"GET"});
-      const hit=await cache.match(cacheKey);
-      if(hit)return applyOriginPolicy(hit,req,env);
-      const response=await route(req,env);
-      if(response.status===200){
-        const headers=new Headers(response.headers);
-        headers.set("Cache-Control","public, max-age=0, s-maxage="+cacheTtl);
-        headers.delete("Set-Cookie");
-        const cached=new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers});
-        await cache.put(cacheKey,cached);
-      }
-      return applyOriginPolicy(response,req,env);
+      const headers=new Headers(response.headers);
+      headers.set("Cache-Control","public, max-age=0, s-maxage="+cacheTtl);
+      headers.delete("Set-Cookie");
+      const cached=new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers});
+      await cache.put(key,cached);
     }catch(e){
-      console.warn("ZTSA edge cache unavailable; using D1 route",e?.message||e);
-      return applyOriginPolicy(await route(req,env),req,env);
+      console.warn("ZTSA edge cache write unavailable",e?.message||e);
     }
   }
-  return applyOriginPolicy(await route(req,env),req,env);
+  return applyOriginPolicy(response,req,env);
 }
 export default { async fetch(req,env){
   try{return await handleRequest(req,env)}
