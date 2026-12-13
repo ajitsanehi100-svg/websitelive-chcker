@@ -50,15 +50,22 @@ async function route(req,env){
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
   if(p==="/"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",message:"API endpoint only. Use /api/health for health checks.",health:"/api/health"});
   if(p==="/api/health"&&req.method==="GET"){
+    let probe;
     try{
-      const probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
+      probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
+    }catch(e){
+      console.error("ZTSA D1 connection probe failed",e?.stack||e);
+      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.2",database:"unavailable",error:"The Worker cannot query its configured D1 database. Verify the DB binding and database availability."},503);
+    }
+    let pairingTables="ready";
+    try{
       await env.DB.prepare("SELECT code_hash FROM agent_pair_codes LIMIT 1").all();
       await env.DB.prepare("SELECT id FROM agents LIMIT 1").all();
-      return json({ok:true,service:"ztsa-auditor-api",version:"0.1.1",database:"connected",pairing_tables:"ready",workspace_initialized:(probe?.count||0)>0});
     }catch(e){
-      console.error("ZTSA D1 health probe failed",e?.stack||e);
-      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.0",database:"unavailable",error:"D1 database is not ready. Apply the cloud/migrations files and verify the DB binding."},503);
+      pairingTables="missing_or_incomplete";
+      console.error("ZTSA agent pairing schema probe failed",e?.stack||e);
     }
+    return json({ok:true,service:"ztsa-auditor-api",version:"0.1.2",database:"connected",pairing_tables:pairingTables,workspace_initialized:(probe?.count||0)>0});
   }
   if(p==="/api/url-check"&&req.method==="POST"){
     const b=await body(req),urls=Array.isArray(b.urls)?b.urls.slice(0,20):[];
