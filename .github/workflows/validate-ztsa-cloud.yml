@@ -29,7 +29,7 @@ jobs:
           grep -q 'credentials:"include"' site/cloud-app.js
           grep -q 'id="cloudConnect"' site/index.html
           test -s site/seed/compliance-inventory.json
-          node -e "const x=require('./site/seed/compliance-inventory.json'); if(x.record_count!==266 || x.items.length!==266) process.exit(1); console.log('Deployed frontend seed contains 266 URLs')"
+          node -e "const x=require('./site/seed/compliance-inventory.json'); if(!Array.isArray(x) || x.length!==48 || x.some(v=>!v.url || !v.name || !v.category)) process.exit(1); console.log('Deployed compliance starter inventory contains 48 valid records')"
       - name: Validate D1 migrations locally
         run: |
           npm install --no-save wrangler
