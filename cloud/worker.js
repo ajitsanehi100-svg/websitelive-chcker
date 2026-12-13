@@ -135,11 +135,44 @@ async function route(req,env){
   if(!identity) return json({error:"Unauthorized"},401);
   if(identity.role==="bootstrap"&&!(p==="/api/inventory/import"&&req.method==="POST")) return json({error:"Legacy bootstrap token is restricted to inventory import"},403);
   if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
-    const role=identity.role||"viewer";
-    const analystWrites=["/api/inventory/import","/api/jobs","/api/jobs/stop","/api/results/manual"];
-    if(role==="viewer"||(role==="analyst"&&!analystWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
+    const rawRole=String(identity.role||"viewer").toLowerCase();
+    const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
+    const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/policies","/api/exceptions"];
+    if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
+  if(p==="/api/compliance/posture"&&req.method==="GET"&&!agentPaths){
+    const inv=await env.DB.prepare("SELECT w.id,w.name,w.category,w.url,w.expected_policy,w.risk_level,w.risk_score,w.policy_framework,r.status observed_result,r.tested_at,r.detail,r.final_url,r.http_status,r.error_reason,r.gateway_classification,(SELECT e.exception_id FROM policy_exceptions e WHERE e.organization_id=w.organization_id AND e.inventory_id=w.id AND e.status='active' AND e.expires_at>=date('now') ORDER BY e.created_at DESC LIMIT 1) exception_id FROM website_inventory w LEFT JOIN audit_results r ON r.id=(SELECT rr.id FROM audit_results rr WHERE rr.organization_id=w.organization_id AND (rr.inventory_id=w.id OR rr.url=w.url) ORDER BY rr.tested_at DESC LIMIT 1) WHERE w.organization_id=? ORDER BY w.category,w.name LIMIT 2000").bind(orgId).all();
+    const items=inv.results.map(x=>{const observed=x.observed_result||"NOT TESTED";let drift="NOT TESTED";if(x.exception_id)drift="APPROVED EXCEPTION";else if(x.expected_policy==="Monitor")drift="MONITOR";else if(x.expected_policy==="Conditional")drift="CONDITIONAL REVIEW";else if(observed==="UNCONFIRMED"||observed==="NOT TESTED")drift=observed;else if((x.expected_policy==="Allow"&&observed==="ACCESS ALLOWED")||(x.expected_policy==="Block"&&observed==="BLOCKED"))drift="POLICY MATCH";else drift="DRIFT / VIOLATION";return {...x,observed_result:observed,drift_status:drift};});
+    return json({items,summary:{total:items.length,allowed:items.filter(x=>x.observed_result==="ACCESS ALLOWED").length,blocked:items.filter(x=>x.observed_result==="BLOCKED").length,unconfirmed:items.filter(x=>x.observed_result==="UNCONFIRMED").length,not_tested:items.filter(x=>x.observed_result==="NOT TESTED").length,drift:items.filter(x=>x.drift_status==="DRIFT / VIOLATION").length,exceptions:items.filter(x=>x.drift_status==="APPROVED EXCEPTION").length}});
+  }
+  if(p==="/api/policies"&&req.method==="PUT"&&!agentPaths){
+    const b=await body(req),entries=Array.isArray(b.items)?b.items.slice(0,500):[];let saved=0;
+    for(const x of entries){const policy=String(x.expected_policy||"Monitor"),risk=String(x.risk_level||"Medium"),framework=String(x.policy_framework||"").slice(0,120);if(!["Allow","Block","Monitor","Conditional"].includes(policy)||!["Low","Medium","High","Critical"].includes(risk))continue;
+      const before=await env.DB.prepare("SELECT expected_policy,risk_level,policy_framework FROM website_inventory WHERE id=? AND organization_id=?").bind(String(x.id),orgId).first();if(!before)continue;
+      await env.DB.batch([
+        env.DB.prepare("UPDATE website_inventory SET expected_policy=?,risk_level=?,risk_score=?,policy_framework=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND organization_id=?").bind(policy,risk,({Low:20,Medium:45,High:75,Critical:95})[risk],framework,String(x.id),orgId),
+        env.DB.prepare("INSERT INTO inventory_policy_history(id,organization_id,inventory_id,expected_policy,risk_level,policy_framework,changed_by) VALUES(?,?,?,?,?,?,?)").bind(id(),orgId,String(x.id),policy,risk,framework,identity.email||identity.name||"agent"),
+        env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"browser-agent",identity.role||"agent","POLICY_UPDATED","inventory",String(x.id),JSON.stringify(before),JSON.stringify({expected_policy:policy,risk_level:risk,policy_framework:framework}))
+      ]);saved++;
+    }
+    return json({ok:true,saved});
+  }
+  if(p==="/api/exceptions"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT e.*,w.name,w.url,w.category FROM policy_exceptions e JOIN website_inventory w ON w.id=e.inventory_id WHERE e.organization_id=? ORDER BY e.expires_at DESC LIMIT 500").bind(orgId).all();return json({exceptions:r.results});
+  }
+  if(p==="/api/exceptions"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),inventoryId=String(b.inventory_id||""),exceptionId=String(b.exception_id||"").trim(),approver=String(b.approver||"").trim(),reason=String(b.reason||"").trim(),expires=String(b.expires_at||"");
+    if(!inventoryId||!exceptionId||!approver||!reason||!/^d{4}-d{2}-d{2}$/.test(expires)||expires<new Date().toISOString().slice(0,10))return json({error:"Inventory, exception ID, approver, reason and a future expiry date are required"},400);
+    const item=await env.DB.prepare("SELECT id FROM website_inventory WHERE id=? AND organization_id=?").bind(inventoryId,orgId).first();if(!item)return json({error:"Inventory item not found"},404);
+    const exceptionRowId=id();await env.DB.prepare("INSERT INTO policy_exceptions(id,organization_id,inventory_id,exception_id,ticket_reference,approver,reason,expires_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(exceptionRowId,orgId,inventoryId,exceptionId,String(b.ticket_reference||"").slice(0,120),approver,reason,expires,identity.email||"reviewer").run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"reviewer",identity.role||"reviewer","EXCEPTION_CREATED","exception",exceptionRowId,JSON.stringify({exception_id:exceptionId,inventory_id:inventoryId,expires_at:expires})).run();
+    return json({ok:true,id:exceptionRowId},201);
+  }
+  if(p==="/api/audit-events"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_events WHERE organization_id=? ORDER BY created_at DESC LIMIT 500").bind(orgId).all();return json({events:r.results});
+  }
   if(p==="/api/categories"&&req.method==="GET"){
     const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
     return json({categories:r.results.map(x=>x.name)});
