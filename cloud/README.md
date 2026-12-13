@@ -99,17 +99,20 @@ The provision endpoint refuses to create a second initial owner. Store the boots
 
 ## Website-first delivery (Phase 1)
 
-The website dashboard is built from the uploaded ZTSA Live Website Access Auditor v2.0 dashboard inventory and preserves its 266 URL records, 23 populated categories plus Custom, bulk CSV/TSV/TXT import, single-URL entry, all/selected/category/specific URL audit job creation, search/filter/selection, the four result states, manual result review, CSV export, desktop notification opt-in, and 0–60 second tab-duration preference.
+The deployed website is the authenticated compliance dashboard and preserves the 266 URL records, compliance controls, expected-policy and risk review, evidence capture, exceptions, audit events, organization roles, manual review, CSV/JSON exports, and Chrome-agent job controls.
 
-The website uses the existing organization login and Cloudflare D1 API. On the first successful login, if the organization's inventory is empty, the site imports `site/inventory-seed.json` (266 records) into D1. Existing inventory is not overwritten by this first-login seed operation. If the organization has not yet been provisioned, use the bootstrap and owner-provisioning steps above before signing in.
+The website uses the organization login and Cloudflare D1 API. The starter inventory is available at `site/seed/compliance-inventory.json` (266 records). Existing inventory is not overwritten by the first-login seed operation. If the organization has not yet been provisioned, use the bootstrap and owner-provisioning steps above before signing in.
 
 **Phase 1 intentionally does not modify Chrome extension files.** Website-created audit jobs remain queued until the browser-agent integration is completed in the next phase. The website can open a URL for manual review and save an explicitly reviewed result. It does not claim that a browser-only website can inspect another tab's page content or close tabs automatically. The duration preference is saved for the later extension integration.
 
 The website also exposes organization-scoped API actions to cancel a queued audit job and reset saved audit results. Reset is restricted to organization owners/admins and does not delete the website inventory.
 
+## Current production connection model
 
-## Temporary public website mode (authentication disabled)
-
-The website login screen has been removed for the current development phase. The website connects directly to the Worker API and loads the shared D1 workspace on page open. To enable this, `PUBLIC_ACCESS_ENABLED = "true"` is set in `cloud/wrangler.toml`. The Worker resolves the first organization in D1 as the single shared public workspace. The existing organization must be bootstrapped once before the website can load inventory. If the D1 database has no organization, the API returns a setup error; run the documented bootstrap script first.
-
-**Security warning:** while public mode is enabled, anyone who can reach the API can read and change the shared inventory, create audit jobs, add manual results, and (via the owner-level public workspace) reset results. This mode is only for a controlled development/demo environment with non-sensitive data. Do not use it for confidential URLs, internal inventories, customer data, or production. To restore authentication later, set `PUBLIC_ACCESS_ENABLED = "false"` and redeploy the Worker, then restore the login UI in a later release. The Chrome agent endpoints still require their individual agent token.
+- Cloudflare Pages serves the authenticated application from `site/` using the root `wrangler.toml` static-assets configuration.
+- The Pages application uses `site/cloud-app.js`, sends session cookies with `credentials: "include"`, and calls `https://api.aisecureclouds.com`.
+- The API Worker is deployed only from `cloud/wrangler.toml`; its D1 binding is `DB` and targets `ztsa-auditor-db` (UUID `6ebca77d-8e6a-4d9c-90c0-49148b851c45`). The root-level duplicate `wrangler.api.toml` has been removed.
+- `PUBLIC_ACCESS_ENABLED` is `false`. Users must sign in; do not enable public workspace access for production.
+- The deployed frontend includes the 266-record starter seed at `site/seed/compliance-inventory.json`. First-time import happens only after an authenticated owner session and only if inventory is empty.
+- The deployment workflow is manual-only until the Cloudflare API token is repaired and verified. Required GitHub Actions secrets are `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ZTSA_BOOTSTRAP_SECRET`, `ZTSA_OWNER_EMAIL`, and `ZTSA_OWNER_PASSWORD`.
+- Never paste API tokens, bootstrap secrets, or owner passwords into chat or source files. Add them under GitHub repository Settings → Secrets and variables → Actions.
