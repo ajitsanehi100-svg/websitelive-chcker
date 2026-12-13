@@ -42,4 +42,20 @@
 <div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div>
 <div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div>
 </section>
+<section class="panel">
+<h2>Policy posture & drift</h2><p class="muted">Expected policy is compared with the latest manual or Chrome-agent observation. Monitor and Conditional require human review.</p>
+<div id="complianceSummary" class="metrics"></div>
+<div class="tablewrap"><table><thead><tr><th>Website</th><th>Expected</th><th>Risk</th><th>Framework</th><th>Observed</th><th>Posture</th><th>Update policy</th></tr></thead><tbody id="policyRows"></tbody></table></div>
+<div class="toolbar"><button id="savePolicies" disabled>Save policy changes</button><span id="policyStatus" class="muted"></span></div>
+</section>
+<section class="panel">
+<h2>Approved exceptions</h2><p class="muted">Document the ticket, approver, reason and expiry for an approved high-risk or restricted website exception.</p>
+<div class="toolbar"><select id="exceptionInventory"></select><input id="exceptionId" placeholder="Exception ID"><input id="exceptionTicket" placeholder="Ticket reference"><input id="exceptionApprover" placeholder="Approver"><input id="exceptionExpiry" type="date"><input id="exceptionReason" placeholder="Reason" style="min-width:220px"><button id="createException">Create exception</button></div>
+<p id="exceptionStatus" class="muted"></p>
+<div class="tablewrap"><table><thead><tr><th>Exception</th><th>Website</th><th>Ticket</th><th>Approver</th><th>Expires</th><th>Status</th></tr></thead><tbody id="exceptionRows"></tbody></table></div>
+</section>
+<section class="panel">
+<h2>Immutable audit activity</h2><p class="muted">Append-only events record policy changes, imports, exceptions and manual review actions.</p>
+<div class="tablewrap"><table><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th></tr></thead><tbody id="auditEventRows"></tbody></table></div>
+</section>
 </main></div><script src="extension-bridge.js"></script><script src="cloud-app.js"></script></body></html>
