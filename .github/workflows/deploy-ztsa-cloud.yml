@@ -33,12 +33,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ZTSA_BOOTSTRAP_SECRET: ${{ secrets.ZTSA_BOOTSTRAP_SECRET }}
+          ZTSA_OWNER_EMAIL: ${{ secrets.ZTSA_OWNER_EMAIL }}
+          ZTSA_OWNER_PASSWORD: ${{ secrets.ZTSA_OWNER_PASSWORD }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "::error::Missing CLOUDFLARE_API_TOKEN in GitHub Actions repository secrets." && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Missing CLOUDFLARE_ACCOUNT_ID in GitHub Actions repository secrets." && exit 1)
           test -n "$ZTSA_BOOTSTRAP_SECRET" || (echo "::error::Missing ZTSA_BOOTSTRAP_SECRET in GitHub Actions repository secrets." && exit 1)
-          test -n "${{ secrets.ZTSA_OWNER_EMAIL }}" || (echo "::error::Missing ZTSA_OWNER_EMAIL in GitHub Actions repository secrets." && exit 1)
-          test -n "${{ secrets.ZTSA_OWNER_PASSWORD }}" || (echo "::error::Missing ZTSA_OWNER_PASSWORD in GitHub Actions repository secrets." && exit 1)
+          test -n "$ZTSA_OWNER_EMAIL" || (echo "::error::Missing ZTSA_OWNER_EMAIL in GitHub Actions repository secrets." && exit 1)
+          test -n "$ZTSA_OWNER_PASSWORD" || (echo "::error::Missing ZTSA_OWNER_PASSWORD in GitHub Actions repository secrets." && exit 1)
 
       - name: Verify Cloudflare D1 account access
         env:
