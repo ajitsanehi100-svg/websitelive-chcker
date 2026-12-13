@@ -46,6 +46,10 @@
 <div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div>
 </section>
 <section class="panel">
+<h2>Manual review evidence</h2><p class="muted">Open a website, inspect the browser and gateway response, then select Allowed, Blocked or Unconfirmed in the inventory. Add supporting diagnostic evidence here before recording the result.</p>
+<div class="toolbar"><input id="evidenceFinalUrl" placeholder="Final resolved URL"><input id="evidenceHttpStatus" type="number" placeholder="HTTP status"><input id="evidenceError" placeholder="Error reason"><input id="evidenceGateway" placeholder="Gateway: firewall / proxy / DNS / ZTNA"><input id="evidenceTls" placeholder="TLS / certificate summary"><input id="evidenceScreenshot" placeholder="Private R2 screenshot object key"><textarea id="evidenceRedirects" placeholder="Redirect chain (one URL per line)" rows="2"></textarea><textarea id="evidenceNotes" placeholder="Reviewer diagnostic notes" rows="2"></textarea></div>
+</section>
+<section class="panel">
 <h2>Policy posture & drift</h2><p class="muted">Expected policy is compared with the latest manual or Chrome-agent observation. Monitor and Conditional require human review.</p>
 <div id="complianceSummary" class="metrics"></div>
 <div class="tablewrap"><table><thead><tr><th>Website</th><th>Expected</th><th>Risk</th><th>Framework</th><th>Observed</th><th>Posture</th><th>Update policy</th></tr></thead><tbody id="policyRows"></tbody></table></div>
