@@ -54,7 +54,7 @@ function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=
 async function startAudit(list=null,category=""){
  const payload=list?{items:list.map(x=>({name:x.name,category:x.category,url:x.url}))}:{category};
  const r=await api("/api/jobs",{method:"POST",body:JSON.stringify(payload)});
- $("progress").textContent="Cloud audit job "+r.job_id+" queued for "+r.total+" URL(s). Keep a paired Chrome agent online.";
+ $("progress").textContent="LIVE CHECK QUEUED · "+r.total+" URL(s). Waiting for the paired Chrome extension to open and inspect each website.";
  await refresh();
 }
 async function recordManual(id,status){
@@ -134,8 +134,8 @@ $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\
 $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
- if(!list.length){$("specificStatus").textContent="Enter at least one valid URL or domain.";return;}
- try{await startAudit(list);$("specificStatus").textContent="Queued "+list.length+" URL(s) for the paired Chrome extension.";}
+ if(!list.length){$("specificStatus").textContent="Enter at least one valid HTTP or HTTPS URL/domain.";return;}
+ try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension and pair it with this cloud workspace first.");await startAudit(list);$("specificStatus").textContent="LIVE CHECK QUEUED · "+list.length+" URL(s). The Chrome extension will open, inspect and report each URL.";}
  catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
 };
 
