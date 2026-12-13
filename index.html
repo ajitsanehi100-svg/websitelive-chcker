@@ -9,7 +9,10 @@
     <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" style="min-width:220px">
     <button id="cloudConnect">Sign in</button>
   </div>
-  <p id="cloudStatus" class="muted" role="status">Not signed in.</p>
+  <p id="cloudStatus" class="muted" role="status">Not signed in.</p>  <details style="margin-top:12px"><summary>First-time workspace setup (Admin)</summary>
+    <p class="muted">Requires the one-time BOOTSTRAP_SECRET configured as a Cloudflare Worker secret. The secret is sent only to the API and is not saved in the browser.</p>
+    <div class="toolbar"><input id="bootstrapSecret" type="password" placeholder="Bootstrap secret"><input id="bootstrapOrg" placeholder="Organization name"><input id="bootstrapEmail" type="email" placeholder="Admin email"><input id="bootstrapPassword" type="password" placeholder="Admin password (12+ characters)"><button id="bootstrapWorkspace">Create secure workspace</button></div><p id="bootstrapStatus" class="muted"></p>
+  </details>
 </section>
 <section class="panel" id="cloudPanel" hidden style="margin:18px auto;max-width:1200px">
   <h2>Cloud database connection</h2>
@@ -35,7 +38,7 @@
 <button id="startCategory" disabled>Start audit — selected category</button><select id="jobToCancel" aria-label="Queued audit job"></select><button id="cancelQueued" class="secondary" disabled>Cancel queued audit</button>
 <button class="secondary" id="export" disabled>Export CSV</button>
 <p id="progress" class="muted">Connect to Cloudflare to load the organization inventory.</p></section>
-<section class="panel"><h2>Import or add websites</h2><div class="toolbar"><label>Import CSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label><input id="newName" placeholder="Website name"><input id="newUrl" placeholder="https://example.com"><select id="newCategory"></select><button id="add">Add URL</button></div><p class="muted">CSV columns: URL/Domain, optional Name and Category. TXT: one URL per line. Inventory is stored in the Cloudflare D1 database.</p><div id="importStatus" class="muted"></div></section>
+<section class="panel"><h2>Import or add websites</h2><div class="toolbar"><label>Import CSV/TSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label><button id="loadStarterInventory" class="secondary">Load starter inventory</button><input id="newName" placeholder="Website name"><input id="newUrl" placeholder="https://example.com"><select id="newCategory"></select><button id="add">Add URL</button></div><p class="muted">CSV columns: URL/Domain, optional Name and Category. TXT: one URL per line. Inventory is stored in the Cloudflare D1 database.</p><div id="importStatus" class="muted"></div></section>
 <section class="panel"><h2>Cloud inventory and audit results</h2><p class="muted">Open a URL, inspect its page or ZTSA block message, then record the result. Do not label a browser/network error as BLOCKED without confirming the policy page.</p><div class="toolbar"><input id="search" placeholder="Search name, URL or category"><select id="categoryFilter"><option value="">All categories</option></select><select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select><button class="secondary" id="selectVisible">Select visible</button><button class="secondary" id="clearSelection">Clear selection</button></div><div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="all"></th><th>#</th><th>Name / URL</th><th>Category</th><th>Result</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section><footer>ZTSA Live Website Access Auditor · Cloud-backed inventory, audit history and compliance records.</footer><section class="panel">
 <h2>Compliance assessment register</h2>
 <p class="muted">Cloud-stored reviewer assessments for NIST CSF 2.0, ISO/IEC 27001:2022, CIS Controls v8, PCI DSS 4.0.1 and RBI reference prompts. These are review prompts, not automated certification.</p>
