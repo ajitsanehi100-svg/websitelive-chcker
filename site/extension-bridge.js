@@ -16,7 +16,7 @@
   window.addEventListener("message",event=>{
     if(event.source!==window||event.origin!==location.origin)return;
     const data=event.data||{};
-    if(data.source==="ZTSA_EXTENSION"&&data.type==="READY")setState(true,data.version);
+    if(data.source==="ZTSA_EXTENSION"&&data.type==="READY"){setState(true,data.version);const duration=document.getElementById("tabDuration");if(duration)command("SET_TAB_DURATION",{seconds:Number(duration.value)}).then(()=>{if(commandStatus)commandStatus.textContent="Chrome extension connected. Live URL checks are ready.";}).catch(e=>{if(commandStatus)commandStatus.textContent=e.message;});}
     if(data.source==="ZTSA_EXTENSION"&&data.type==="COMMAND_RESULT"){const resolve=pending.get(data.requestId);if(resolve){pending.delete(data.requestId);resolve(data);}}
     if(data.source==="ZTSA_EXTENSION"&&data.type==="OPEN_RESULT"&&!data.ok&&status)status.textContent="Extension connection lost. Reload this page and try again.";
   });
