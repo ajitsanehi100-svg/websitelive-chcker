@@ -23,10 +23,11 @@
   function command(type,payload={}){
     if(!connected)return Promise.reject(new Error("Chrome extension is not connected."));
     const requestId=String(nextId++);
+    const timeoutMs=type==="CLOUD_PAIR"?20000:type==="START_TEST"?10000:5000;
     return new Promise((resolve,reject)=>{
       pending.set(requestId,result=>result.ok?resolve(result):reject(new Error(result.error||"Extension command failed.")));
       window.postMessage({source:"ZTSA_WEBSITE",type,requestId,...payload},location.origin);
-      setTimeout(()=>{if(pending.has(requestId)){pending.delete(requestId);reject(new Error("Extension did not respond. Reload the page and try again."));}},3000);
+      setTimeout(()=>{if(pending.has(requestId)){pending.delete(requestId);reject(new Error("Extension did not respond within "+(timeoutMs/1000)+" seconds. Reload the website and check that the extension is enabled."));}},timeoutMs);
     });
   }
   window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),startTest:items=>command("START_TEST",{items}),pair:(apiBase,code)=>command("CLOUD_PAIR",{apiBase,code}),openAuditor:()=>command("OPEN_AUDITOR")};
