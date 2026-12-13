@@ -1,6 +1,0 @@
-name = "websitelive-chcker"
-compatibility_date = "2026-12-09"
-
-[assets]
-directory = "./site"
-not_found_handling = "404-page"
