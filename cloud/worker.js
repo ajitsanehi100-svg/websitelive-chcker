@@ -58,6 +58,34 @@ async function route(req,env){
       return json({ok:false,service:"ztsa-auditor-api",version:"0.1.0",database:"unavailable",error:"D1 database is not ready. Apply the cloud/migrations files and verify the DB binding."},503);
     }
   }
+  if(p==="/api/url-check"&&req.method==="POST"){
+    const b=await body(req),urls=Array.isArray(b.urls)?b.urls.slice(0,20):[];
+    if(!urls.length)return json({error:"Provide between 1 and 20 HTTP/HTTPS URLs"},400);
+    const isPublicHost=host=>{
+      const h=String(host||"").toLowerCase().replace(/^\\[|\\]$/g,"");
+      if(!h||h==="localhost"||h.endsWith(".localhost")||h.endsWith(".local")||h.endsWith(".internal")||h.endsWith(".test"))return false;
+      if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h)){
+        const n=h.split(".").map(Number);if(n.some(x=>x>255))return false;
+        return !(n[0]===10||n[0]===127||n[0]===0||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168));
+      }
+      if(h.includes(":"))return false;
+      return h.includes(".")&&!h.startsWith(".")&&!h.endsWith(".");
+    };
+    const results=await Promise.all(urls.map(async raw=>{
+      let target;try{target=new URL(String(raw));}catch{return {url:String(raw).slice(0,2000),reachable:false,http_status:null,detail:"Invalid URL",tested_at:new Date().toISOString()};}
+      const safe= (target.protocol==="https:"||target.protocol==="http:")&&!target.username&&!target.password&&isPublicHost(target.hostname);
+      if(!safe)return {url:String(raw).slice(0,2000),reachable:false,http_status:null,detail:"Only public HTTP/HTTPS hostnames are allowed",tested_at:new Date().toISOString()};
+      try{
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+        let response;
+        try{response=await fetch(target.href,{method:"GET",redirect:"manual",signal:controller.signal,headers:{"Range":"bytes=0-0","User-Agent":"AISecure-Cloud-URL-Check/1.0"}});}
+        finally{clearTimeout(timer);}
+        const redirect=response.status>=300&&response.status<400;
+        return {url:target.href,reachable:response.status>0&&response.status<600,http_status:response.status,detail:redirect?"Redirect response detected; destination not followed":response.statusText||"HTTP response received",tested_at:new Date().toISOString()};
+      }catch(e){return {url:target.href,reachable:false,http_status:null,detail:e?.name==="AbortError"?"Connection timed out after 8 seconds":"Cloud fetch failed or destination refused the connection",tested_at:new Date().toISOString()};}
+    }));
+    return json({ok:true,source:"cloudflare-worker",classification:"public-url-availability-only",results});
+  }
   if(p==="/api/auth/login"&&req.method==="POST"){
     const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<1||password.length>256) return json({error:"Enter a valid email and password (maximum 256 characters)"},400);
