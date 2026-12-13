@@ -37,31 +37,37 @@
 
   <section class="panel overview-panel">
     <div class="metrics" id="metrics"></div>
-    <div class="run-meta-row"><label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span><label class="duration-control" for="tabDuration">Tab open duration: <select id="tabDuration"><option value="0" selected>0 seconds — close immediately after result capture</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label></div>
-    <div class="audit-toolbar">
-      <button id="openNext" class="secondary" disabled>Open next untested URL</button>
+    <div class="run-meta-row"><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span></div>
+    <div class="audit-toolbar reference-toolbar">
+      <label class="duration-control" for="tabDuration">Tab open duration: <select id="tabDuration"><option value="0" selected>0 seconds — close immediately after result capture</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
       <button id="startAll" disabled>Live test all URLs</button>
       <button id="startSelected" disabled>Live test selected</button>
       <button id="startCategory" disabled>Live test current category</button>
-      <select id="jobToCancel" aria-label="Queued audit job"></select>
+      <select id="jobToCancel" aria-label="Queued audit job" class="visually-hidden"></select>
       <button id="cancelQueued" class="danger" disabled>Stop test</button>
+      <button class="secondary" id="resetResults" type="button">Reset results</button>
       <button class="secondary" id="export" disabled>Export results CSV</button>
-      <button class="secondary" id="exportJson" disabled>Export JSON</button>
+      <button id="openNext" class="visually-hidden" disabled>Open next untested URL</button>
+      <button class="visually-hidden" id="exportJson" disabled>Export JSON</button>
     </div>
     <p id="progress" class="muted status-line">Connecting to cloud inventory…</p>
   </section>
 
-  <section class="panel">
-    <div class="section-heading"><div><h2>Import URLs / add website</h2><p>Upload your website list or add an individual URL to the cloud inventory.</p></div></div>
-    <div class="import-grid">
-      <label class="file-control">Import CSV/TSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label>
-      <button id="loadStarterInventory" class="secondary">Load starter inventory</button>
+  <section class="panel import-panel">
+    <div class="section-heading"><div><h2>Import URLs / add website</h2></div></div>
+    <div class="import-first-row">
+      <label class="file-control">Import CSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label>
+      <label class="category-import-label" for="importCategory">Category for imported URLs</label>
+      <select id="importCategory" aria-label="Category for imported URLs"></select>
+      <button id="loadStarterInventory" class="secondary visually-hidden">Load starter inventory</button>
+    </div>
+    <p class="hint">CSV columns supported: URL/Domain, Name, Category. TXT: one URL or domain per line. Duplicate URLs are skipped.</p>
+    <div class="import-add-row">
       <input id="newName" placeholder="Website name" aria-label="Website name">
       <input id="newUrl" placeholder="https://example.com" aria-label="Website URL">
       <select id="newCategory" aria-label="Website category"></select>
       <button id="add">Add URL</button>
     </div>
-    <p class="hint">CSV columns supported: URL/Domain, Name, Category. TXT: one URL or domain per line. Duplicate URLs are skipped. Inventory is stored in Cloudflare D1.</p>
     <p id="importStatus" class="muted"></p>
   </section>
 
