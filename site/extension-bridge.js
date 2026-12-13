@@ -17,7 +17,7 @@
     if(event.source!==window||event.origin!==location.origin)return;
     const data=event.data||{};
     if(data.source==="ZTSA_EXTENSION"&&data.type==="READY"){setState(true,data.version);window.dispatchEvent(new CustomEvent("ZTSA_EXTENSION_READY"));const duration=document.getElementById("tabDuration");if(duration)command("SET_TAB_DURATION",{seconds:Number(duration.value)}).catch(()=>{});command("CLOUD_STATUS").then(r=>{cloudPaired=!!r.cloudConnected;if(commandStatus)commandStatus.textContent=cloudPaired?"Chrome extension connected and paired with Cloudflare. Live URL checks are ready.":"Extension detected, but it is NOT paired with Cloudflare. Generate a pairing code, open Auditor in Chrome, and connect the extension to https://api.aisecureclouds.com before starting tests.";}).catch(e=>{cloudPaired=false;if(commandStatus)commandStatus.textContent=e.message;});}
-    if(data.source==="ZTSA_EXTENSION"&&data.type==="COMMAND_RESULT"){const resolve=pending.get(data.requestId);if(resolve){pending.delete(data.requestId);resolve(data);}}
+    if(data.source==="ZTSA_EXTENSION"&&data.type==="COMMAND_RESULT"){if(data.cloudConnected)cloudPaired=true;const resolve=pending.get(data.requestId);if(resolve){pending.delete(data.requestId);resolve(data);}}
     if(data.source==="ZTSA_EXTENSION"&&data.type==="OPEN_RESULT"&&!data.ok&&status)status.textContent="Extension connection lost. Reload this page and try again.";
   });
   function command(type,payload={}){
