@@ -1,12 +1,15 @@
 name: Deploy and initialize ZTSA Cloud
 
 on:
-  push:
-    branches: [cloud-saas-foundation]
+  # Deploy only when deliberately started after Cloudflare credentials are verified.
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ztsa-cloud-deploy
+  cancel-in-progress: true
 
 jobs:
   deploy-and-bootstrap:
