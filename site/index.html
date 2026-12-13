@@ -1,53 +1,100 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AISecure | Live Website Access Auditor</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div class="brand-block"><a class="brand" href="/" aria-label="AISecure home"><img src="logo.svg" alt="AISecure logo"><span class="brand-name">AISecure</span></a><h1>Live Website Access Auditor</h1><p>Website access review · Inventory, manual verification and CSV reporting</p><p id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</p></div><a class="download" id="installExtension" href="https://github.com/ajitsanehi100-svg/websitelive-chcker/archive/refs/heads/cloud-saas-foundation.zip">Get Chrome Extension</a></header>
-<section class="panel" id="publicStatus" style="margin:18px auto;max-width:1200px"><h2>Public workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare database…</p><p id="signedInAs">Public workspace</p><div class="toolbar"><button id="createPairCode" class="secondary" disabled>Generate Chrome extension pairing code</button><strong id="pairCodeDisplay"></strong></div></section>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17365d">
+<meta name="description" content="AISecure Live Website Access Auditor — category-based website testing, browser verification and cloud audit reporting.">
+<title>AISecure | Live Website Access Auditor</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="AISecure home"><img src="logo.svg" alt="AISecure logo"><span>AISecure</span></a>
+    <div class="header-copy"><h1>Live Website Access Auditor</h1><p>Category-based website testing, bulk URL import, live result notifications and CSV reporting</p></div>
+    <div class="header-actions"><span id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</span><a class="download" id="installExtension" href="https://github.com/ajitsanehi100-svg/websitelive-chcker/archive/refs/heads/cloud-saas-foundation.zip">Get Chrome Extension</a></div>
+  </div>
+</header>
+
+<section class="panel cloud-panel" id="publicStatus">
+  <div><h2>Cloud workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare database…</p><p id="signedInAs" class="muted">Public workspace</p></div>
+  <div class="pair-tools"><button id="createPairCode" class="secondary" disabled>Generate extension pairing code</button><strong id="pairCodeDisplay"></strong></div>
+</section>
+
 <div id="appWorkspace">
-<section class="panel" style="margin:18px auto;max-width:1200px">
-  <h2>Connect your Chrome browser</h2>
-  <p>Install the AISecure extension in Chrome to enable automatic background-tab testing, page inspection and tab cleanup.</p>
-  <div class="toolbar"><button id="openAuditor" type="button" disabled>Open Auditor in Chrome</button><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></div>
-  <p class="muted" id="installHelp">If the extension is not installed, download the project ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted repository folder.</p><div class="toolbar"><label>Auto-close tab after <select id="tabDuration"><option value="0">Do not auto-close</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label><span id="extensionCommandStatus" class="muted"></span></div>
-<div class="toolbar"><textarea id="specificUrls" rows="2" placeholder="Optional: paste URLs to audit, one per line"></textarea><button id="testSpecific">Queue pasted URLs</button><span id="specificStatus" class="muted"></span></div>
-</section><main>
-<div class="notice"><b>Web edition limitation:</b> A hosted website cannot read another website's page text or inspect your organization's web security decision because of browser same-origin security. Use <b>Open next URL</b>, inspect the opened tab, then record the outcome here. For automatic background-tab inspection and auto-close, install the Chrome Extension edition.</div>
-<section class="panel"><div class="metrics" id="metrics"></div>
-<button id="openNext" disabled>Open next untested URL</button>
-<button id="startAll" disabled>Start audit — all URLs</button>
-<button id="startSelected" disabled>Start audit — selected</button>
-<button id="startCategory" disabled>Start audit — selected category</button><select id="jobToCancel" aria-label="Queued audit job"></select><button id="cancelQueued" class="secondary" disabled>Cancel queued audit</button>
-<button class="secondary" id="export" disabled>Export CSV</button><button class="secondary" id="exportJson" disabled>Export JSON</button>
-<p id="progress" class="muted">Connect to Cloudflare to load the organization inventory.</p></section>
-<section class="panel"><h2>Import or add websites</h2><div class="toolbar"><label>Import CSV/TSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label><button id="loadStarterInventory" class="secondary">Load starter inventory</button><input id="newName" placeholder="Website name"><input id="newUrl" placeholder="https://example.com"><select id="newCategory"></select><button id="add">Add URL</button></div><p class="muted">CSV columns: URL/Domain, optional Name and Category. TXT: one URL per line. Inventory is stored in the Cloudflare D1 database.</p><div id="importStatus" class="muted"></div></section>
-<section class="panel"><h2>Cloud inventory and audit results</h2><p class="muted">Open a URL, inspect its page or security block message, then record the result. Do not label a browser/network error as BLOCKED without confirming the policy page.</p><div class="toolbar"><input id="search" placeholder="Search name, URL or category"><select id="categoryFilter"><option value="">All categories</option></select><select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select><button class="secondary" id="selectVisible">Select visible</button><button class="secondary" id="clearSelection">Clear selection</button></div><div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="all"></th><th>#</th><th>Name / URL</th><th>Category</th><th>Result</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section><footer>AISecure · Cloud-backed inventory, audit history and compliance records.</footer><section class="panel">
-<h2>Compliance assessment register</h2>
-<p class="muted">Cloud-stored reviewer assessments for NIST CSF 2.0, ISO/IEC 27001:2022, CIS Controls v8, PCI DSS 4.0.1 and RBI reference prompts. These are review prompts, not automated certification.</p>
-<div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div>
-<div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div>
-</section>
-<section class="panel">
-<h2>Manual review evidence</h2><p class="muted">Open a website, inspect the browser and gateway response, then select Allowed, Blocked or Unconfirmed in the inventory. Add supporting diagnostic evidence here before recording the result.</p>
-<div class="toolbar"><input id="evidenceFinalUrl" placeholder="Final resolved URL"><input id="evidenceHttpStatus" type="number" placeholder="HTTP status"><input id="evidenceError" placeholder="Error reason"><input id="evidenceGateway" placeholder="Gateway: firewall / proxy / DNS / ZTNA"><input id="evidenceTls" placeholder="TLS / certificate summary"><input id="evidenceScreenshot" placeholder="Private R2 screenshot object key"><textarea id="evidenceRedirects" placeholder="Redirect chain (one URL per line)" rows="2"></textarea><textarea id="evidenceNotes" placeholder="Reviewer diagnostic notes" rows="2"></textarea></div>
-</section>
-<section class="panel">
-<h2>Policy posture & drift</h2><p class="muted">Expected policy is compared with the latest manual or Chrome-agent observation. Monitor and Conditional require human review.</p>
-<div id="complianceSummary" class="metrics"></div>
-<div class="tablewrap"><table><thead><tr><th>Website</th><th>Expected</th><th>Risk</th><th>Framework</th><th>Observed</th><th>Posture</th><th>Update policy</th></tr></thead><tbody id="policyRows"></tbody></table></div>
-<div class="toolbar"><button id="savePolicies" disabled>Save policy changes</button><span id="policyStatus" class="muted"></span></div>
-</section>
-<section class="panel">
-<h2>Approved exceptions</h2><p class="muted">Document the ticket, approver, reason and expiry for an approved high-risk or restricted website exception.</p>
-<div class="toolbar"><select id="exceptionInventory"></select><input id="exceptionId" placeholder="Exception ID"><input id="exceptionTicket" placeholder="Ticket reference"><input id="exceptionApprover" placeholder="Approver"><input id="exceptionExpiry" type="date"><input id="exceptionReason" placeholder="Reason" style="min-width:220px"><button id="createException">Create exception</button></div>
-<p id="exceptionStatus" class="muted"></p>
-<div class="tablewrap"><table><thead><tr><th>Exception</th><th>Website</th><th>Ticket</th><th>Approver</th><th>Expires</th><th>Status</th></tr></thead><tbody id="exceptionRows"></tbody></table></div>
-</section>
-<section class="panel"><h2>Changes since previous audit</h2><p class="muted">Highlights newly allowed, newly blocked and newly drifted websites when two observations exist.</p><div class="tablewrap"><table><thead><tr><th>Website</th><th>Change</th><th>Previous</th><th>Current</th><th>Latest tested</th></tr></thead><tbody id="changeRows"></tbody></table></div></section>
-<section class="panel" id="userAdminPanel">
-<h2>Organization access & roles</h2><p class="muted">Admin-only account provisioning. Assign least-privilege access.</p>
-<div class="toolbar"><input id="newUserEmail" type="email" placeholder="User work email"><input id="newUserPassword" type="password" placeholder="Temporary password (12+ characters)"><select id="newUserRole"><option value="security_reviewer">Security Reviewer</option><option value="auditor">Auditor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button id="createUser">Create user</button><span id="userAdminStatus" class="muted"></span></div>
-<div class="tablewrap"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Created</th></tr></thead><tbody id="userRows"></tbody></table></div>
-</section>
-<section class="panel">
-<h2>Immutable audit activity</h2><p class="muted">Append-only events record policy changes, imports, exceptions and manual review actions.</p>
-<div class="tablewrap"><table><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th></tr></thead><tbody id="auditEventRows"></tbody></table></div>
-</section>
-</main></div><script src="extension-bridge.js"></script><script src="cloud-app.js"></script></body></html>
+<main class="page">
+  <section class="panel browser-panel">
+    <div class="browser-heading"><div><h2>Browser testing setup</h2><p>Install the AISecure Chrome extension for automatic background-tab inspection and cleanup.</p></div><button id="openAuditor" type="button" disabled>Open Auditor in Chrome</button></div>
+    <div class="browser-controls">
+      <label for="tabDuration">Auto-close tab after</label>
+      <select id="tabDuration"><option value="0">0 seconds — do not auto-close</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select>
+      <span id="extensionCommandStatus" class="muted">Install and reload the Chrome extension to enable live browser testing.</span>
+    </div>
+    <details class="install-help"><summary>How to install the Chrome extension</summary><p id="installHelp">Download the project ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted extension folder.</p><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></details>
+  </section>
+
+  <div class="notice"><strong>Automatic tab handling:</strong> Each website opens in a background tab, is inspected when loaded, then closes after the selected 0–60 seconds. At 0 seconds, it closes immediately after result capture. <strong>Important:</strong> This checks loaded page text for recognizable block-page messages. ACCESS ALLOWED means content loaded without a detected block phrase; BLOCKED means a configured block phrase was detected. This is not a direct gateway policy-log verdict.</div>
+
+  <section class="panel overview-panel">
+    <div class="metrics" id="metrics"></div>
+    <div class="audit-toolbar">
+      <button id="openNext" class="secondary" disabled>Open next untested URL</button>
+      <button id="startAll" disabled>Live test all URLs</button>
+      <button id="startSelected" disabled>Live test selected</button>
+      <button id="startCategory" disabled>Live test current category</button>
+      <select id="jobToCancel" aria-label="Queued audit job"></select>
+      <button id="cancelQueued" class="danger" disabled>Stop test</button>
+      <button class="secondary" id="export" disabled>Export results CSV</button>
+      <button class="secondary" id="exportJson" disabled>Export JSON</button>
+    </div>
+    <p id="progress" class="muted status-line">Connecting to cloud inventory…</p>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading"><div><h2>Import URLs / add website</h2><p>Upload your website list or add an individual URL to the cloud inventory.</p></div></div>
+    <div class="import-grid">
+      <label class="file-control">Import CSV/TSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label>
+      <button id="loadStarterInventory" class="secondary">Load starter inventory</button>
+      <input id="newName" placeholder="Website name" aria-label="Website name">
+      <input id="newUrl" placeholder="https://example.com" aria-label="Website URL">
+      <select id="newCategory" aria-label="Website category"></select>
+      <button id="add">Add URL</button>
+    </div>
+    <p class="hint">CSV columns supported: URL/Domain, Name, Category. TXT: one URL or domain per line. Duplicate URLs are skipped. Inventory is stored in Cloudflare D1.</p>
+    <p id="importStatus" class="muted"></p>
+  </section>
+
+  <section class="panel direct-test-panel">
+    <div class="section-heading"><div><h2>URL-wise selection and live testing</h2><p>Paste one or more exact URLs/domains to test only those websites.</p></div></div>
+    <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
+    <div class="toolbar"><button id="testSpecific">Live test entered URLs</button><button id="selectMatching" class="secondary" type="button">Select matching inventory URLs</button><span id="specificStatus" class="muted"></span></div>
+  </section>
+
+  <section class="panel inventory-panel">
+    <div class="section-heading"><div><h2>Filter and select websites</h2><p>Filter the inventory, select URLs and review the latest test outcome.</p></div></div>
+    <div class="filter-toolbar">
+      <input id="search" placeholder="Search URL, name or category" aria-label="Search URL, name or category">
+      <select id="categoryFilter"><option value="">All categories</option></select>
+      <select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
+      <button class="secondary" id="selectVisible">Select visible</button>
+      <button class="secondary" id="clearSelection">Clear selection</button>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Select all visible"></th><th>#</th><th>Website</th><th>Category</th><th>Live result</th><th>Details / timestamp</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+
+  <details class="advanced-panel"><summary>Advanced compliance, policy and administration</summary>
+    <section class="panel"><h2>Compliance assessment register</h2><p class="muted">Cloud-stored reviewer assessments for NIST CSF 2.0, ISO/IEC 27001:2022, CIS Controls v8, PCI DSS 4.0.1 and RBI reference prompts. These are review prompts, not automated certification.</p><div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div><div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div></section>
+    <section class="panel"><h2>Manual review evidence</h2><p class="muted">Record browser and gateway diagnostic evidence before submitting a manual result.</p><div class="toolbar"><input id="evidenceFinalUrl" placeholder="Final resolved URL"><input id="evidenceHttpStatus" type="number" placeholder="HTTP status"><input id="evidenceError" placeholder="Error reason"><input id="evidenceGateway" placeholder="Gateway: firewall / proxy / DNS / ZTNA"><input id="evidenceTls" placeholder="TLS / certificate summary"><input id="evidenceScreenshot" placeholder="Private R2 screenshot object key"><textarea id="evidenceRedirects" placeholder="Redirect chain (one URL per line)" rows="2"></textarea><textarea id="evidenceNotes" placeholder="Reviewer diagnostic notes" rows="2"></textarea></div></section>
+    <section class="panel"><h2>Policy posture & drift</h2><div id="complianceSummary" class="metrics"></div><div class="tablewrap"><table><thead><tr><th>Website</th><th>Expected</th><th>Risk</th><th>Framework</th><th>Observed</th><th>Posture</th><th>Update policy</th></tr></thead><tbody id="policyRows"></tbody></table></div><div class="toolbar"><button id="savePolicies" disabled>Save policy changes</button><span id="policyStatus" class="muted"></span></div></section>
+    <section class="panel"><h2>Approved exceptions</h2><div class="toolbar"><select id="exceptionInventory"></select><input id="exceptionId" placeholder="Exception ID"><input id="exceptionTicket" placeholder="Ticket reference"><input id="exceptionApprover" placeholder="Approver"><input id="exceptionExpiry" type="date"><input id="exceptionReason" placeholder="Reason"><button id="createException">Create exception</button></div><p id="exceptionStatus" class="muted"></p><div class="tablewrap"><table><thead><tr><th>Exception</th><th>Website</th><th>Ticket</th><th>Approver</th><th>Expires</th><th>Status</th></tr></thead><tbody id="exceptionRows"></tbody></table></div></section>
+    <section class="panel"><h2>Changes since previous audit</h2><div class="tablewrap"><table><thead><tr><th>Website</th><th>Change</th><th>Previous</th><th>Current</th><th>Latest tested</th></tr></thead><tbody id="changeRows"></tbody></table></div></section>
+    <section class="panel" id="userAdminPanel"><h2>Organization access & roles</h2><div class="toolbar"><input id="newUserEmail" type="email" placeholder="User work email"><input id="newUserPassword" type="password" placeholder="Temporary password (12+ characters)"><select id="newUserRole"><option value="security_reviewer">Security Reviewer</option><option value="auditor">Auditor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button id="createUser">Create user</button><span id="userAdminStatus" class="muted"></span></div><div class="tablewrap"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Created</th></tr></thead><tbody id="userRows"></tbody></table></section>
+    <section class="panel"><h2>Immutable audit activity</h2><div class="tablewrap"><table><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th></tr></thead><tbody id="auditEventRows"></tbody></table></div></section>
+  </details>
+  <footer class="site-footer"><span>AISecure · Live Website Access Auditor</span><span>Developed by Ajit Pal</span></footer>
+</main>
+</div>
+<script src="extension-bridge.js"></script><script src="cloud-app.js"></script>
+</body></html>
