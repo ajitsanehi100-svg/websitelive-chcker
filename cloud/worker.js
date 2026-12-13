@@ -51,11 +51,49 @@ async function route(req,env){
   if(p==="/"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",message:"API endpoint only. Use /api/health for health checks.",health:"/api/health"});
   if(p==="/api/health"&&req.method==="GET"){
     try{
+      const requiredTables=[
+        "organizations","categories","website_inventory","org_users","user_sessions",
+        "auth_login_attempts","agents","agent_pair_codes","audit_jobs","audit_job_items",
+        "audit_results","audit_reports","compliance_frameworks","compliance_controls",
+        "compliance_assessments","policy_exceptions","audit_events","audit_evidence",
+        "inventory_policy_history"
+      ];
+      const placeholders=requiredTables.map(()=>"?").join(",");
+      const found=await env.DB.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ("+placeholders+")"
+      ).bind(...requiredTables).all();
+      const present=new Set((found.results||[]).map(x=>x.name));
+      const missing=requiredTables.filter(name=>!present.has(name));
+      if(missing.length){
+        return json({
+          ok:false,service:"ztsa-auditor-api",version:"0.1.1",
+          database:"connected",schema:"incomplete",missing_tables:missing,
+          message:"D1 is reachable, but required application migrations are missing."
+        },503);
+      }
+      const jobColumns=await env.DB.prepare("PRAGMA table_info(audit_job_items)").all();
+      const jobColumnNames=new Set((jobColumns.results||[]).map(x=>x.name));
+      if(!jobColumnNames.has("claimed_at")){
+        return json({
+          ok:false,service:"ztsa-auditor-api",version:"0.1.1",
+          database:"connected",schema:"incomplete",
+          missing_columns:["audit_job_items.claimed_at"],
+          message:"D1 is reachable, but the job-lease migration is incomplete."
+        },503);
+      }
       const probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
-      return json({ok:true,service:"ztsa-auditor-api",version:"0.1.0",database:"connected",workspace_initialized:(probe?.count||0)>0});
+      return json({
+        ok:true,service:"ztsa-auditor-api",version:"0.1.1",
+        database:"connected",schema:"ready",
+        workspace_initialized:(probe?.count||0)>0
+      });
     }catch(e){
       console.error("ZTSA D1 health probe failed",e?.stack||e);
-      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.0",database:"unavailable",error:"D1 database is not ready. Apply the cloud/migrations files and verify the DB binding."},503);
+      return json({
+        ok:false,service:"ztsa-auditor-api",version:"0.1.1",
+        database:"unavailable",schema:"unknown",
+        error:"D1 database is unavailable. Verify the DB binding and Cloudflare D1 permissions."
+      },503);
     }
   }
   if(p==="/api/auth/login"&&req.method==="POST"){
