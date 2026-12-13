@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[];
+let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -25,9 +25,9 @@ function render(){
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
 }
 async function refresh(){
- const [inv,res,cat,j,comp]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments")]);
- items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];
- fillCategories();render();renderCompliance();
+ const [inv,res,cat,j,comp,post,ex,ev]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events")]);
+ items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];posture=post.items||[];exceptions=ex.exceptions||[];auditEvents=ev.events||[];
+ fillCategories();render();renderCompliance();renderPosture(post.summary||{});renderExceptions();renderAuditEvents();
  const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
  $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs.";
 }
@@ -62,6 +62,24 @@ async function recordManual(id,status){
  await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,detail:"Manually recorded by reviewer in website dashboard."})});
  await refresh();
 }
+function renderPosture(summary){
+ const keys=[["Total URLs","total"],["Access Allowed","allowed"],["Blocked","blocked"],["Unconfirmed","unconfirmed"],["Not Tested","not_tested"],["Policy Drift","drift"],["Exceptions","exceptions"]];
+ $("complianceSummary").innerHTML=keys.map(([label,key])=>'<div class="metric"><strong>'+Number(summary[key]||0)+'</strong><span>'+label+'</span></div>').join("");
+ $("policyRows").innerHTML=posture.map(x=>'<tr><td><b>'+esc(x.name)+'</b><br><small>'+esc(x.url)+'</small></td><td>'+esc(x.expected_policy)+'</td><td>'+esc(x.risk_level)+'</td><td>'+esc(x.policy_framework||"—")+'</td><td>'+esc(x.observed_result)+'</td><td><span class="badge '+(x.drift_status==="POLICY MATCH"?"allowed":x.drift_status==="DRIFT / VIOLATION"?"blocked":x.drift_status==="APPROVED EXCEPTION"?"unknown":"pending")+'">'+esc(x.drift_status)+'</span></td><td><select data-policy-id="'+esc(x.id)+'" data-field="policy"><option '+(x.expected_policy==="Allow"?"selected":"")+'>Allow</option><option '+(x.expected_policy==="Block"?"selected":"")+'>Block</option><option '+(x.expected_policy==="Monitor"?"selected":"")+'>Monitor</option><option '+(x.expected_policy==="Conditional"?"selected":"")+'>Conditional</option></select> <select data-policy-id="'+esc(x.id)+'" data-field="risk"><option '+(x.risk_level==="Low"?"selected":"")+'>Low</option><option '+(x.risk_level==="Medium"?"selected":"")+'>Medium</option><option '+(x.risk_level==="High"?"selected":"")+'>High</option><option '+(x.risk_level==="Critical"?"selected":"")+'>Critical</option></select></td></tr>').join("");
+ const sel=$("exceptionInventory");sel.innerHTML=items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — '+esc(x.category)+'</option>').join("");
+}
+function renderExceptions(){
+ $("exceptionRows").innerHTML=exceptions.map(x=>'<tr><td>'+esc(x.exception_id)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.ticket_reference||"—")+'</td><td>'+esc(x.approver)+'</td><td>'+esc(x.expires_at)+'</td><td>'+esc(x.status)+'</td></tr>').join("");
+}
+function renderAuditEvents(){
+ $("auditEventRows").innerHTML=auditEvents.map(x=>'<tr><td>'+esc(x.created_at)+'</td><td>'+esc(x.actor_email||"—")+'</td><td>'+esc(x.actor_role||"—")+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.entity_type)+' '+esc(x.entity_id||"")+'</td></tr>').join("");
+}
+$("savePolicies").onclick=async()=>{
+ try{const ids=[...new Set([...$("policyRows").querySelectorAll("[data-policy-id]")].map(e=>e.dataset.policyId))];const values=ids.map(id=>({id,expected_policy:$("policyRows").querySelector('[data-policy-id="'+CSS.escape(id)+'"][data-field="policy"]').value,risk_level:$("policyRows").querySelector('[data-policy-id="'+CSS.escape(id)+'"][data-field="risk"]').value,policy_framework:(posture.find(x=>String(x.id)===String(id))||{}).policy_framework||""}));const r=await api("/api/policies",{method:"PUT",body:JSON.stringify({items:values})});$("policyStatus").textContent="Saved "+r.saved+" policy records.";await refresh();}catch(e){$("policyStatus").textContent="Policy save failed: "+e.message;}
+};
+$("createException").onclick=async()=>{
+ try{const payload={inventory_id:$("exceptionInventory").value,exception_id:$("exceptionId").value.trim(),ticket_reference:$("exceptionTicket").value.trim(),approver:$("exceptionApprover").value.trim(),expires_at:$("exceptionExpiry").value,reason:$("exceptionReason").value.trim()};await api("/api/exceptions",{method:"POST",body:JSON.stringify(payload)});$("exceptionStatus").textContent="Exception created and recorded in audit activity.";["exceptionId","exceptionTicket","exceptionApprover","exceptionExpiry","exceptionReason"].forEach(id=>$(id).value="");await refresh();}catch(e){$("exceptionStatus").textContent="Exception not saved: "+e.message;}
+};
 function renderCompliance(){
  const body=$("complianceRows");if(!body)return;
  const opts=["Not assessed","Compliant","Partially compliant","Non-compliant","Not applicable"];
@@ -76,7 +94,7 @@ $("saveCompliance").onclick=async()=>{
  }catch(e){$("complianceStatus").textContent="Save failed: "+e.message;}
 };
 function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
-$("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
+$("savePolicies").disabled=true;\n$("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
 $("cloudDisconnect").onclick=async()=>{try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include"});}catch{}userSession=null;apiBase="";localStorage.removeItem("ztsa_api_base");setConnected(false,"Signed out. Cloud records remain stored in D1.");$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;};
 $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
