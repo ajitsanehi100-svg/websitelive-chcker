@@ -129,13 +129,13 @@ $("loadStarterInventory").onclick=async()=>{
 $("cloudConnect")?.remove();
 $("cloudDisconnect")?.remove();
 $("runCloudTest").onclick=async()=>{
- const lines=[...new Set($("cloudTestUrls").value.split(/\\r?\\n/).map(x=>normalize(x)).filter(Boolean))].slice(0,20);
+ const lines=[...new Set($("cloudTestUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean))].slice(0,20);
  if(!lines.length){$("cloudTestStatus").textContent="Enter at least one valid HTTP or HTTPS URL.";return;}
  const button=$("runCloudTest");button.disabled=true;$("cloudTestStatus").textContent="Testing "+lines.length+" URL(s) from Cloudflare…";
  $("cloudTestRows").innerHTML="";
  try{
   const r=await api("/api/url-check",{method:"POST",body:JSON.stringify({urls:lines})});
-  $("cloudTestRows").innerHTML=(r.results||[]).map(x=>'<tr><td>'+esc(x.url)+'</td><td><span class="badge '+(x.reachable?"allowed":"blocked")+'">'+(x.reachable?"REACHABLE":"NOT REACHABLE")+'</span></td><td>'+esc(x.http_status??"—")+'</td><td>'+esc(x.detail||"")+'</td><td>'+esc(x.tested_at||"")+'</td></tr>').join("");
+  $("cloudTestRows").innerHTML=(r.results||[]).map(x=>'<tr><td>'+esc(x.url)+'</td><td><span class="badge '+(x.reachable?"allowed":"unknown")+'">'+(x.reachable?"REACHABLE":"NOT REACHABLE")+'</span></td><td>'+esc(x.http_status??"—")+'</td><td>'+esc(x.detail||"")+'</td><td>'+esc(x.tested_at||"")+'</td></tr>').join("");
   $("cloudTestStatus").textContent="Completed "+(r.results||[]).length+" cloud availability check(s). These results do not represent ZTSA allow/block decisions.";
  }catch(e){$("cloudTestStatus").textContent="Cloud URL test failed: "+e.message;}
  finally{button.disabled=false;}
