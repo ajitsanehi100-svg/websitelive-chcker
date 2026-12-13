@@ -27,7 +27,7 @@ A Cloudflare-hosted organizational dashboard for URL inventory, expected-policy 
 
 1. Confirm `cloud/wrangler.toml` binds D1 database `ztsa-auditor-db` to `DB` and uses the database ID configured for your account.
 2. In the Cloudflare Worker `ztsa-auditor-api`, add a Worker secret named `BOOTSTRAP_SECRET`. Generate a long random secret and do not put it in GitHub or frontend source.
-3. Apply migrations to the same D1 database bound to the API, in order: 0001, 0002, 0003, 0004. Use Wrangler D1 migrations or the D1 SQL console. Do not apply 0004 before 0001–0003.
+3. Before migrations, inspect the existing D1 schema. This project previously used legacy `audit_jobs` and `audit_results` tables. If `audit_jobs` has `total_urls/completed_urls` and `audit_results` has `website_id` instead of `organization_id`, run the two rename statements in `cloud/migrations/PREFLIGHT_LEGACY_SCHEMA.sql` first. This preserves the old tables as `legacy_audit_jobs` and `legacy_audit_results`; do not drop them. Do not run the rename statements if the tables already have the new organization schema.\n4. Apply migrations to the same D1 database bound to the API, in order: 0001, 0002, 0003, 0004. Use Wrangler D1 migrations or the D1 SQL console. Do not apply 0004 before 0001–0003.
 4. Deploy the API Worker using `cloud/wrangler.toml`, then deploy the static dashboard from the repository root.
 5. Open the dashboard. Expand First-time workspace setup, enter the API URL, the Worker secret, organization name, initial Admin email and a password of at least 12 characters. The bootstrap secret is not stored in browser local storage.
 6. Sign in with the Admin account.
