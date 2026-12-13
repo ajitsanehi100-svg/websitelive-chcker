@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 150" role="img" aria-labelledby="title desc">
-<title id="title">AISecure</title><desc id="desc">Blue shield and globe with a green verification check beside the AISecure wordmark.</desc>
-<defs>
- <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#20b8f2"/><stop offset="1" stop-color="#0754bd"/></linearGradient>
- <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient>
-</defs>
-<g transform="translate(8 6)">
- <path d="M66 5 119 25v39c0 35-23 58-53 75C36 122 13 99 13 64V25Z" fill="url(#shield)" stroke="#8bdcff" stroke-width="3"/>
- <path d="M66 17 107 32v31c0 27-17 46-41 60C42 109 25 90 25 63V32Z" fill="#082e69"/>
- <circle cx="66" cy="62" r="35" fill="none" stroke="#fff" stroke-width="5"/>
- <path d="M31 62h70M66 27v70M42 39c15 14 15 32 0 46M90 39c-15 14-15 32 0 46" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
- <path d="M36 80c17 8 43 8 61-1" fill="none" stroke="#31c4f3" stroke-width="5" stroke-linecap="round"/>
- <circle cx="105" cy="101" r="22" fill="#21b653" stroke="#fff" stroke-width="4"/>
- <path d="m94 101 8 8 15-18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<text x="150" y="91" fill="url(#word)" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="700" letter-spacing="-2">AISecure</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect x="7" y="7" width="114" height="114" rx="27" fill="#17365d"/><rect x="22" y="22" width="84" height="84" rx="17" fill="none" stroke="#fff" stroke-width="9"/><path d="M34 65 52 83 91 39" fill="none" stroke="#32d39a" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter"/></svg>
