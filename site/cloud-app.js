@@ -52,8 +52,15 @@ async function refresh(){
 }
 async function connect(){
  apiBase="https://api.aisecureclouds.com";
- const h=await fetch(apiBase+"/api/health");if(!h.ok)throw new Error("Cloud API health check failed.");
- const health=await h.json();if(health.database!=="connected")throw new Error("Cloudflare D1 is not connected.");
+ let h,health;
+ try{
+  h=await fetch(apiBase+"/api/health",{method:"GET",mode:"cors",cache:"no-store"});
+  health=await h.json().catch(()=>({}));
+ }catch(e){
+  throw new Error("Cannot reach "+apiBase+"/api/health. Check the API custom domain, DNS, SSL certificate and Worker deployment. Browser detail: "+(e?.message||"Network/CORS error"));
+ }
+ if(!h.ok)throw new Error("Cloud API health check returned HTTP "+h.status+": "+(health.error||health.message||health.database||"Worker request failed"));
+ if(health.database!=="connected")throw new Error("Cloud API is responding, but D1 is not connected: "+(health.error||health.database||"database status unknown"));
  userSession={id:"public",email:"Public workspace",role:"owner",organization_id:"public"};
  await refresh();
  setConnected(true,"Connected to Cloudflare D1. Public workspace is ready.");
