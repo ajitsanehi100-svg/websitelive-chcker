@@ -30,6 +30,10 @@ jobs:
           grep -q 'id="cloudConnect"' site/index.html
           test -s site/seed/compliance-inventory.json
           node -e "const x=require('./site/seed/compliance-inventory.json'); if(x.record_count!==266 || x.items.length!==266) process.exit(1); console.log('Deployed frontend seed contains 266 URLs')"
+      - name: Validate D1 migrations locally
+        run: |
+          npm install --no-save wrangler
+          npx wrangler d1 migrations apply ztsa-auditor-db --local --config cloud/wrangler.toml
       - name: Validate extension manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - name: Validate authentication migration files
