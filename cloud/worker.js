@@ -71,6 +71,16 @@ async function route(req,env){
           message:"D1 is reachable, but required application migrations are missing."
         },503);
       }
+      const jobColumns=await env.DB.prepare("PRAGMA table_info(audit_job_items)").all();
+      const jobColumnNames=new Set((jobColumns.results||[]).map(x=>x.name));
+      if(!jobColumnNames.has("claimed_at")){
+        return json({
+          ok:false,service:"ztsa-auditor-api",version:"0.1.1",
+          database:"connected",schema:"incomplete",
+          missing_columns:["audit_job_items.claimed_at"],
+          message:"D1 is reachable, but the job-lease migration is incomplete."
+        },503);
+      }
       const probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
       return json({
         ok:true,service:"ztsa-auditor-api",version:"0.1.1",
