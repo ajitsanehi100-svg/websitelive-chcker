@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter"]){const e=$(id),v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
 }
@@ -96,6 +96,12 @@ $("saveCompliance").onclick=async()=>{
 };
 function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
 $("savePolicies").disabled=true;
+$("bootstrapWorkspace").onclick=async()=>{
+ try{apiBase=$("cloudApiBase").value.trim().replace(/\/$/,"");if(!apiBase.startsWith("https://"))throw new Error("Enter the HTTPS API URL first.");const payload={organization_name:$("bootstrapOrg").value.trim(),owner_email:$("bootstrapEmail").value.trim(),owner_password:$("bootstrapPassword").value};const response=await fetch(apiBase+"/api/bootstrap",{method:"POST",headers:{"Content-Type":"application/json","X-Bootstrap-Secret":$("bootstrapSecret").value},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Workspace bootstrap failed.");$("bootstrapStatus").textContent="Workspace created. Sign in with the Admin email and password above."; $("loginEmail").value=payload.owner_email;$("loginPassword").value=payload.owner_password;$("bootstrapSecret").value="";$("bootstrapPassword").value="";localStorage.setItem("ztsa_api_base",apiBase);}catch(e){$("bootstrapStatus").textContent=e.message;}
+};
+$("loadStarterInventory").onclick=async()=>{
+ try{const response=await fetch("seed/compliance-inventory.json");if(!response.ok)throw new Error("Starter inventory file not available in this deployment.");const seed=await response.json();const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:seed})});$("importStatus").textContent="Loaded "+r.accepted+" starter URLs. Review and approve each expected policy before enforcement.";await refresh();}catch(e){$("importStatus").textContent="Starter inventory import failed: "+e.message;}
+};
 $("cloudConnect").onclick=async()=>{try{await connect()}catch(e){setConnected(false,"Connection failed: "+e.message)}};
 $("cloudDisconnect").onclick=async()=>{try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include"});}catch{}userSession=null;apiBase="";localStorage.removeItem("ztsa_api_base");setConnected(false,"Signed out. Cloud records remain stored in D1.");$("authPanel").hidden=false;$("cloudPanel").hidden=true;$("appWorkspace").hidden=true;};
 $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
