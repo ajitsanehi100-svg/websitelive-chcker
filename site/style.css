@@ -8,3 +8,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #policyRows select{padding:6px;margin:2px;max-width:120px}
 #userAdminPanel[hidden]{display:none}
 @media(max-width:760px){header{display:block;padding:18px}header .download{display:inline-block;margin-top:12px}.toolbar>*{max-width:100%}.toolbar input,.toolbar select,.toolbar textarea{width:100%;min-width:0}}
+
+/* AISecure brand header */
+header{align-items:center;gap:24px;min-height:104px}
+.brand-block{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#fff;text-decoration:none;word-break:normal}
+.brand img{display:block;width:66px;height:66px;object-fit:contain}
+.brand-name{font-size:28px;font-weight:800;letter-spacing:-1px;color:#fff}
+header h1{font-size:20px;margin:0 0 4px}
+header .brand-block>p{flex-basis:100%;margin-left:84px}
+@media(max-width:760px){
+ header{padding:16px;gap:12px}
+ .brand-block{gap:10px}
+ .brand img{width:54px;height:54px}
+ .brand-name{font-size:24px}
+ header h1{font-size:18px}
+ header .brand-block>p{margin-left:0}
+}
