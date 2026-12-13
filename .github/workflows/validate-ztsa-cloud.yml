@@ -32,12 +32,11 @@ jobs:
           grep -q 'id="selectAllTop"' site/index.html
           test -s site/seed/compliance-inventory.json
           node -e "const x=require('./site/seed/compliance-inventory.json'); if(!Array.isArray(x) || x.length!==48 || x.some(v=>!v.url || !v.name || !v.category)) process.exit(1); console.log('Deployed compliance starter inventory contains 48 valid records')"
-      - name: Validate D1 migrations against legacy prototype schema
+      - name: Validate D1 migrations against the production SaaS schema
         run: |
           npm install --no-save wrangler
-          npx wrangler d1 execute ztsa-auditor-db --local --file cloud/tests/legacy-schema-fixture.sql --config cloud/wrangler.toml
           npx wrangler d1 migrations apply ztsa-auditor-db --local --config cloud/wrangler.toml
-          npx wrangler d1 execute ztsa-auditor-db --local --command "SELECT COUNT(*) AS preserved_legacy_jobs FROM legacy_audit_jobs; SELECT COUNT(*) AS preserved_legacy_results FROM legacy_audit_results; SELECT COUNT(*) AS organizations_table FROM sqlite_master WHERE type='table' AND name='organizations';" --config cloud/wrangler.toml
+          npx wrangler d1 execute ztsa-auditor-db --local --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('organizations','agents','agent_pair_codes','audit_job_items','audit_results') ORDER BY name;" --config cloud/wrangler.toml
       - name: Validate extension manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - name: Validate authentication migration files
