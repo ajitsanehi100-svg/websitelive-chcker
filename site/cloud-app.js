@@ -106,9 +106,7 @@ $("saveCompliance").onclick=async()=>{
 };
 function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
 $("savePolicies").disabled=true;
-$("bootstrapWorkspace").onclick=async()=>{
- try{apiBase=$("cloudApiBase").value.trim().replace(/\/$/,"");if(!apiBase.startsWith("https://"))throw new Error("Enter the HTTPS API URL first.");const payload={organization_name:$("bootstrapOrg").value.trim(),owner_email:$("bootstrapEmail").value.trim(),owner_password:$("bootstrapPassword").value};const response=await fetch(apiBase+"/api/bootstrap",{method:"POST",headers:{"Content-Type":"application/json","X-Bootstrap-Secret":$("bootstrapSecret").value},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Workspace bootstrap failed.");$("bootstrapStatus").textContent="Workspace created. Sign in with the Admin email and password above."; $("loginEmail").value=payload.owner_email;$("loginPassword").value=payload.owner_password;$("bootstrapSecret").value="";$("bootstrapPassword").value="";localStorage.setItem("ztsa_api_base",apiBase);}catch(e){$("bootstrapStatus").textContent=e.message;}
-};
+$("bootstrapWorkspace")?.remove();
 $("loadStarterInventory").onclick=async()=>{
  try{const response=await fetch("seed/compliance-inventory.json");if(!response.ok)throw new Error("Starter inventory file not available in this deployment.");const seed=await response.json();const r=await api("/api/inventory/import",{method:"POST",body:JSON.stringify({items:seed})});$("importStatus").textContent="Loaded "+r.accepted+" starter URLs. Review and approve each expected policy before enforcement.";await refresh();}catch(e){$("importStatus").textContent="Starter inventory import failed: "+e.message;}
 };
