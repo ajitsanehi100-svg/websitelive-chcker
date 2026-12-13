@@ -168,7 +168,7 @@ $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
  if(!list.length){$("specificStatus").textContent="Enter at least one valid HTTP or HTTPS URL/domain.";return;}
- try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension and pair it with this cloud workspace first.");await startAudit(list);$("specificStatus").textContent="LIVE CHECK QUEUED · "+list.length+" URL(s). The Chrome extension will open, inspect and report each URL.";}
+ try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but not paired with Cloudflare. Generate a pairing code, open Auditor in Chrome, enter https://api.aisecureclouds.com and the code in Cloud connection, then click Connect to cloud.");await startAudit(list);$("specificStatus").textContent="LIVE CHECK QUEUED · "+list.length+" URL(s). The Chrome extension will open, inspect and report each URL.";}
  catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
 };
 
