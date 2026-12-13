@@ -28,14 +28,27 @@ function render(){
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
 }
 async function refresh(){
- const [inv,res,cat,j,comp,post,ex,ev,ch]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events"),api("/api/compliance/changes")]);
- items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];posture=post.items||[];exceptions=ex.exceptions||[];auditEvents=ev.events||[];runChanges=ch.changes||[];
+ const required=await Promise.all([
+  api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs")
+ ]);
+ items=required[0].items||[];results=required[1].results||[];categories=required[2].categories||[];jobs=required[3].jobs||[];
+ const optional=await Promise.allSettled([
+  api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events"),api("/api/compliance/changes")
+ ]);
+ assessments=optional[0].status==="fulfilled"?(optional[0].value.assessments||[]):[];
+ posture=optional[1].status==="fulfilled"?(optional[1].value.items||[]):[];
+ exceptions=optional[2].status==="fulfilled"?(optional[2].value.exceptions||[]):[];
+ auditEvents=optional[3].status==="fulfilled"?(optional[3].value.events||[]):[];
+ runChanges=optional[4].status==="fulfilled"?(optional[4].value.changes||[]):[];
  users=[];if(["owner","admin"].includes(String(userSession?.role||"").toLowerCase())){try{users=(await api("/api/users")).users||[];}catch{}}
- renderUsers();renderChanges();
- fillCategories();render();renderCompliance();renderPosture(post.summary||{});renderExceptions();renderAuditEvents();
- const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");$("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");$("cancelQueued").disabled=!cancellable.length||!userSession;
- const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
- $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs.";
+ renderUsers();renderChanges();fillCategories();render();renderCompliance();
+ renderPosture(optional[1].status==="fulfilled"?(optional[1].value.summary||{}):{});renderExceptions();renderAuditEvents();
+ const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");
+ $("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");
+ $("cancelQueued").disabled=!cancellable.length||!userSession;
+ const active=cancellable.length;
+ $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" saved results · "+active+" active audit jobs."+
+  (optional.some(x=>x.status==="rejected")?" Some optional compliance panels are temporarily unavailable.":"");
 }
 async function connect(){
  apiBase="https://api.aisecureclouds.com";
@@ -126,13 +139,18 @@ $("cancelQueued").onclick=async()=>{const jobId=$("jobToCancel").value;if(!jobId
 $("resetResults").onclick=async()=>{if(!confirm("Delete all saved audit results for this workspace? This cannot be undone."))return;try{await api("/api/results/reset",{method:"POST",body:"{}"});$("progress").textContent="Saved audit results reset.";await refresh();}catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
 
 const duration=$("tabDuration");
-if(duration) duration.addEventListener("change",async()=>{
- try{
-  if(!window.ZTSAExtension?.isConnected()) throw new Error("Chrome extension is not connected.");
-  await window.ZTSAExtension.setTabDuration(Number(duration.value));
-  $("extensionCommandStatus").textContent="Tab close duration set to "+duration.value+" second(s) in Chrome extension.";
- }catch(e){$("extensionCommandStatus").textContent=e.message;}
-});
+if(duration){
+ const savedDuration=localStorage.getItem("aisecureTabDuration");
+ if(savedDuration!==null&&[0,5,10,15,30,60].includes(Number(savedDuration)))duration.value=savedDuration;
+ duration.disabled=false;
+ duration.addEventListener("change",async()=>{
+  localStorage.setItem("aisecureTabDuration",String(Number(duration.value)));
+  if(window.ZTSAExtension?.isConnected()){
+   try{await window.ZTSAExtension.setTabDuration(Number(duration.value));$("extensionCommandStatus").textContent="Tab close duration set to "+duration.value+" second(s).";}
+   catch(e){$("extensionCommandStatus").textContent=e.message;}
+  }else $("extensionCommandStatus").textContent="Duration saved. It will sync when the Chrome extension connects.";
+ });
+}
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
