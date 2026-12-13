@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[];
+let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -25,10 +25,10 @@ function render(){
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
 }
 async function refresh(){
- const [inv,res,cat,j,comp,post,ex,ev]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events")]);
- items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];posture=post.items||[];exceptions=ex.exceptions||[];auditEvents=ev.events||[];
+ const [inv,res,cat,j,comp,post,ex,ev,ch]=await Promise.all([api("/api/inventory"),api("/api/results?limit=2000"),api("/api/categories"),api("/api/jobs"),api("/api/compliance/assessments"),api("/api/compliance/posture"),api("/api/exceptions"),api("/api/audit-events"),api("/api/compliance/changes")]);
+ items=inv.items||[];results=res.results||[];categories=cat.categories||[];jobs=j.jobs||[];assessments=comp.assessments||[];posture=post.items||[];exceptions=ex.exceptions||[];auditEvents=ev.events||[];runChanges=ch.changes||[];
  users=[];if(["owner","admin"].includes(String(userSession?.role||"").toLowerCase())){try{users=(await api("/api/users")).users||[];}catch{}}
- renderUsers();
+ renderUsers();renderChanges();
  fillCategories();render();renderCompliance();renderPosture(post.summary||{});renderExceptions();renderAuditEvents();
  const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");$("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");$("cancelQueued").disabled=!cancellable.length||!userSession;
  const active=jobs.filter(x=>x.status==="queued"||x.status==="running").length;
@@ -65,6 +65,9 @@ async function recordManual(id,status){
  const redirects=$("evidenceRedirects").value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
  await api("/api/results/manual",{method:"POST",body:JSON.stringify({item:x,status,final_url:$("evidenceFinalUrl").value.trim()||x.url,http_status:$("evidenceHttpStatus").value?Number($("evidenceHttpStatus").value):null,error_reason:$("evidenceError").value,tls_summary:$("evidenceTls").value,gateway_classification:$("evidenceGateway").value,screenshot_ref:$("evidenceScreenshot").value,redirect_chain:redirects,notes:$("evidenceNotes").value||"Manually recorded by reviewer in website dashboard.",telemetry:{review_method:"manual-browser-review"}})});
  await refresh();
+}
+function renderChanges(){
+ $("changeRows").innerHTML=runChanges.map(x=>'<tr><td><b>'+esc(x.name)+'</b><br><small>'+esc(x.url)+'</small></td><td>'+esc(x.change)+'</td><td>'+esc(x.previous_result)+'</td><td>'+esc(x.current_result)+'</td><td>'+esc(x.current_tested_at)+'</td></tr>').join("");
 }
 function renderUsers(){
  const admin=["owner","admin"].includes(String(userSession?.role||"").toLowerCase());
