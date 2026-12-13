@@ -16,10 +16,10 @@ function fillCategories(){
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
 function render(){
- const map=latestByUrl(),counts={"Total":items.length,"Not tested":0,"Allowed":0,"Blocked":0,"Unconfirmed":0};
- items.forEach(x=>{const s=map.get(x.url)?.status||"NOT TESTED";if(s==="NOT TESTED")counts["Not tested"]++;else if(s==="ACCESS ALLOWED")counts.Allowed++;else if(s==="BLOCKED")counts.Blocked++;else counts.Unconfirmed++;});
+ const counts={"Total URLs":items.length,"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
+ items.forEach(x=>{const s=map.get(x.url)?.status||"NOT TESTED";if(Object.prototype.hasOwnProperty.call(counts,s))counts[s]++;else counts["UNCONFIRMED"]++;});
  $("metrics").innerHTML=Object.entries(counts).map(([k,v])=>'<div class="metric"><strong>'+v+'</strong><span>'+k+'</span></div>').join("");
- $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a><br><small>'+esc(r?.detail||"")+'</small></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span><br><small>'+esc(r?.tested_at||"")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
+ $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span></td><td>'+esc(r?.detail||"")+'<br><small>'+esc(r?.tested_at||"Not tested yet")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
  $("rows").querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>e.checked?selected.add(e.dataset.id):selected.delete(e.dataset.id));
  $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openManual(e.dataset.open));
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
@@ -129,6 +129,7 @@ if(duration) duration.addEventListener("change",async()=>{
   $("extensionCommandStatus").textContent="Tab close duration set to "+duration.value+" second(s) in Chrome extension.";
  }catch(e){$("extensionCommandStatus").textContent=e.message;}
 });
+$("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
