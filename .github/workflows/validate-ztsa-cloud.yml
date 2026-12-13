@@ -26,6 +26,6 @@ jobs:
       - name: Validate extension manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - name: Validate authentication migration files
-        run: test -s cloud/migrations/0005_auth_sessions.sql && grep -q "CREATE TABLE IF NOT EXISTS org_users" cloud/migrations/0005_auth_sessions.sql
+        run: grep -q "CREATE TABLE IF NOT EXISTS org_users" cloud/migrations/0003_auth_and_jobs.sql && grep -q "CREATE TABLE IF NOT EXISTS user_sessions" cloud/migrations/0003_auth_and_jobs.sql && grep -q "ALTER TABLE audit_job_items ADD COLUMN claimed_at" cloud/migrations/0003_auth_and_jobs.sql && grep -q "idx_job_items_lease" cloud/migrations/0004_job_claim_leases.sql
       - name: Validate preserved inventory
         run: node -e "const x=require('./cloud/seed/inventory-v2.2.0.json'); if(x.record_count!==266 || x.items.length!==266 || x.categories.length!==38) process.exit(1); console.log('266 inventory records and 38 categories validated')"
