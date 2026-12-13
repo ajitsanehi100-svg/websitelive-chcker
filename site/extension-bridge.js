@@ -9,7 +9,7 @@
     connected=ok;
     if(status) status.textContent=ok?"🟢 Chrome extension connected"+(version?" · v"+version:""):"⚪ Chrome extension not detected — install it in Chrome to connect.";
     if(openButton) openButton.disabled=!ok;
-    const duration=document.getElementById("tabDuration"); if(duration) duration.disabled=!ok;
+    const duration=document.getElementById("tabDuration"); if(duration) duration.disabled=false;
     const specific=document.getElementById("testSpecific"); if(specific) specific.disabled=!ok;
     if(commandStatus) commandStatus.textContent=ok?"Chrome extension connected. Browser tests run locally through the extension.":"Install and reload the Chrome extension to enable live browser testing.";
   }
