@@ -43,6 +43,7 @@ async function loadCloudConfig(){
   cloudApiBase=saved.cloudApiBase||"";cloudAgentToken=saved.cloudAgentToken||"";
   if(cloudApiBase&&cloudAgentToken) await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
 }
+let cloudConfigReady;
 async function syncCloudInventory(){
   if(!cloudApiBase||!cloudAgentToken)return;
   const [inv,res]=await Promise.all([
@@ -182,8 +183,13 @@ async function testNext() {
     inspectTimer = setTimeout(() => {
       if (activeTabId === tab.id && !resultSavedForActive) inspectActive();
     }, MAX_WAIT_MS);
-    // Use an alarm fallback only for non-zero durations. Zero closes in saveResult().
+    // Honour the selected close duration in this active service-worker run.
+    // Keep a 30-second alarm as a fallback for longer waits if Chrome suspends the worker.
     if (tabLifetimeMs > 0) {
+      closeTimer = setTimeout(async () => {
+        if (activeTabId === tab.id && !resultSavedForActive) await inspectActive();
+        if (activeTabId === tab.id) await closeActiveTabAndContinue();
+      }, tabLifetimeMs);
       await chrome.alarms.create(CLOSE_ALARM, {delayInMinutes: Math.max(0.5, tabLifetimeMs / 60000)});
     }
   } catch(e) {
@@ -228,7 +234,9 @@ chrome.tabs.onRemoved.addListener(tabId => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async()=>{
+    await cloudConfigReady;
     if (msg.type === "CLOUD_PAIR") {
+      try {
       const apiBase=String(msg.apiBase||"").trim().replace(/\/$/,""),code=String(msg.code||"").trim();
       if(!apiBase.startsWith("https://")||!code){sendResponse({ok:false,error:"Enter the HTTPS API URL and pairing code."});return;}
       const response=await fetch(apiBase+"/api/agents/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,agent_name:"ZTSA Chrome Agent"})});
@@ -236,9 +244,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(!response.ok){sendResponse({ok:false,error:data.error||"Pairing failed"});return;}
       cloudApiBase=apiBase;cloudAgentToken=data.agent_token;
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:data.agent_id});
-      await syncCloudInventory();
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
-      sendResponse({ok:true,agentId:data.agent_id});return;
+      sendResponse({ok:true,agentId:data.agent_id});
+      // Inventory refresh is best-effort; a successful pair must still be acknowledged.
+      syncCloudInventory().catch(e=>console.warn("ZTSA initial cloud inventory sync:",e.message));
+      return;
+      } catch(e) { sendResponse({ok:false,error:e?.message||"Cloud pairing failed."}); return; }
     } else if (msg.type === "CLOUD_STATUS") {
       sendResponse({connected:!!(cloudApiBase&&cloudAgentToken),apiBase:cloudApiBase});return;
     } else if (msg.type === "CLOUD_DISCONNECT") {
@@ -300,4 +311,4 @@ chrome.action.onClicked.addListener(() => {
   chrome.tabs.create({url:chrome.runtime.getURL("dashboard.html")});
 });
 
-loadCloudConfig().then(()=>pollCloudAgent());
+cloudConfigReady=loadCloudConfig().then(()=>pollCloudAgent());
