@@ -128,6 +128,18 @@ $("loadStarterInventory").onclick=async()=>{
 };
 $("cloudConnect")?.remove();
 $("cloudDisconnect")?.remove();
+$("runCloudTest").onclick=async()=>{
+ const lines=[...new Set($("cloudTestUrls").value.split(/\\r?\\n/).map(x=>normalize(x)).filter(Boolean))].slice(0,20);
+ if(!lines.length){$("cloudTestStatus").textContent="Enter at least one valid HTTP or HTTPS URL.";return;}
+ const button=$("runCloudTest");button.disabled=true;$("cloudTestStatus").textContent="Testing "+lines.length+" URL(s) from Cloudflare…";
+ $("cloudTestRows").innerHTML="";
+ try{
+  const r=await api("/api/url-check",{method:"POST",body:JSON.stringify({urls:lines})});
+  $("cloudTestRows").innerHTML=(r.results||[]).map(x=>'<tr><td>'+esc(x.url)+'</td><td><span class="badge '+(x.reachable?"allowed":"blocked")+'">'+(x.reachable?"REACHABLE":"NOT REACHABLE")+'</span></td><td>'+esc(x.http_status??"—")+'</td><td>'+esc(x.detail||"")+'</td><td>'+esc(x.tested_at||"")+'</td></tr>').join("");
+  $("cloudTestStatus").textContent="Completed "+(r.results||[]).length+" cloud availability check(s). These results do not represent ZTSA allow/block decisions.";
+ }catch(e){$("cloudTestStatus").textContent="Cloud URL test failed: "+e.message;}
+ finally{button.disabled=false;}
+};
 $("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=raw.split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("importCategory").value||"Custom"}));else{const parsed=f.name.toLowerCase().endsWith(".tsv")?raw.split(/\r?\n/).filter(Boolean).map(line=>line.split("\t")):parseCsv(raw),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category"),p=head.findIndex(x=>/expected.?policy|policy/.test(x)),risk=head.findIndex(x=>/risk.?level|risk/.test(x)),fw=head.findIndex(x=>/framework|policy.?tag/.test(x));rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:-1]||"",category:r[c>=0?c:-1]||$("importCategory").value||"Custom",expected_policy:r[p>=0?p:-1]||"Monitor",risk_level:r[risk>=0?risk:-1]||"Medium",policy_framework:r[fw>=0?fw:-1]||""}));}const clean=rows.map(x=>({name:x.name||x.url,category:x.category||"Custom",expected_policy:["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor",risk_level:["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium",policy_framework:x.policy_framework||"",url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
