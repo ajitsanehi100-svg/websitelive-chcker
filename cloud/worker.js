@@ -183,6 +183,12 @@ async function route(req,env){
     await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"reviewer",identity.role||"reviewer","EXCEPTION_CREATED","exception",exceptionRowId,JSON.stringify({exception_id:exceptionId,inventory_id:inventoryId,expires_at:expires})).run();
     return json({ok:true,id:exceptionRowId},201);
   }
+  if(p==="/api/compliance/changes"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT inventory_id,url,name,category,status,tested_at FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT 4000").bind(orgId).all();
+    const grouped=new Map();for(const row of r.results){const key=row.inventory_id||row.url;if(!grouped.has(key))grouped.set(key,[]);if(grouped.get(key).length<2)grouped.get(key).push(row);}
+    const changes=[];for(const [key,history] of grouped){if(history.length<2)continue;const latest=history[0],previous=history[1];if(latest.status===previous.status)continue;let change="STATUS CHANGED";if(latest.status==="ACCESS ALLOWED"&&previous.status!=="ACCESS ALLOWED")change="NEWLY ALLOWED";else if(latest.status==="BLOCKED"&&previous.status!=="BLOCKED")change="NEWLY BLOCKED";const policy=await env.DB.prepare("SELECT expected_policy FROM website_inventory WHERE organization_id=? AND (id=? OR url=?) LIMIT 1").bind(orgId,latest.inventory_id||"",latest.url).first();if(policy&&((policy.expected_policy==="Block"&&latest.status==="ACCESS ALLOWED")||(policy.expected_policy==="Allow"&&latest.status==="BLOCKED")))change="NEW POLICY DRIFT";changes.push({name:latest.name,url:latest.url,category:latest.category,change,previous_result:previous.status,current_result:latest.status,previous_tested_at:previous.tested_at,current_tested_at:latest.tested_at});}
+    return json({changes:changes.slice(0,500)});
+  }
   if(p==="/api/audit-events"&&req.method==="GET"&&!agentPaths){
     const r=await env.DB.prepare("SELECT id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_events WHERE organization_id=? ORDER BY created_at DESC LIMIT 500").bind(orgId).all();return json({events:r.results});
   }
