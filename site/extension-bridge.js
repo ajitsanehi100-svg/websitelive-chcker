@@ -30,7 +30,7 @@
       setTimeout(()=>{if(pending.has(requestId)){pending.delete(requestId);reject(new Error("Extension did not respond within "+(timeoutMs/1000)+" seconds. Reload the website and check that the extension is enabled."));}},timeoutMs);
     });
   }
-  window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),startTest:items=>command("START_TEST",{items}),pair:(apiBase,code)=>command("CLOUD_PAIR",{apiBase,code}),openAuditor:()=>command("OPEN_AUDITOR")};
+  window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),startTest:items=>command("START_TEST",{items}),stopTest:()=>command("STOP_TEST"),pair:(apiBase,code)=>command("CLOUD_PAIR",{apiBase,code}),openAuditor:()=>command("OPEN_AUDITOR")};
   setTimeout(()=>{if(!connected)setState(false);},1200);
   if(openButton)openButton.addEventListener("click",()=>{if(connected)window.postMessage({source:"ZTSA_WEBSITE",type:"OPEN_AUDITOR"},location.origin);});
 })();

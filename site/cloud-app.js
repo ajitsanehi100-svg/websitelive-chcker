@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
-let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[],postureSummary={};
+let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,activeBrowserJobId=null,stopInProgress=false,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[],postureSummary={};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
  const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -29,7 +29,7 @@ function render(){
 }
 async function refresh({full=true}={}){
  const [inventoryData,resultData,jobsData]=await Promise.all([
-  api("/api/inventory"),api("/api/results?limit=100"),api("/api/jobs")
+  api("/api/inventory"),api("/api/results?limit=2000"),api("/api/jobs")
  ]);
  items=inventoryData.items||[];results=resultData.results||[];jobs=jobsData.jobs||[];
  if(!categories.length){const categoryData=await api("/api/categories");categories=categoryData.categories||[];}
@@ -83,6 +83,7 @@ async function startAudit(list=null,category=""){
  const payload=source.map(x=>({name:x.name,category:x.category,url:x.url}));
  if(!payload.length)throw new Error("No URLs available to test.");
  const r=await window.ZTSAExtension.startTest(payload);
+ activeBrowserJobId=r.jobId||null;stopInProgress=false;$("cancelQueued").disabled=false;
  $("progress").textContent="LIVE TEST STARTED · "+r.total+" URL(s). The connected Chrome extension is opening and inspecting websites now.";
  await refresh();
 }
@@ -178,7 +179,7 @@ $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.ur
 $("startAll").onclick=()=>startAudit().catch(e=>$("progress").textContent="Live test could not start: "+e.message);
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
-$("cancelQueued").onclick=async()=>{const jobId=$("jobToCancel").value;if(!jobId)return;try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});$("progress").textContent="Queued audit cancelled.";await refresh();}catch(e){$("progress").textContent="Could not cancel audit: "+e.message;}};
+$("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh();$("progress").textContent=errors.length?"Stop requested with warnings: "+errors.join(" | "):"Test stopped. Remaining URLs cancelled; captured results were preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=false;}};
 $("resetResults").onclick=async()=>{if(!confirm("Delete all saved audit results for this workspace? This cannot be undone."))return;try{await api("/api/results/reset",{method:"POST",body:"{}"});$("progress").textContent="Saved audit results reset.";await refresh();}catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
 
 const duration=$("tabDuration");
@@ -218,7 +219,7 @@ function scheduleRefresh(){
  if(refreshTimer)clearTimeout(refreshTimer);
  if(!userSession)return;
  const active=jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=active?60000:300000;
+ const delay=active?10000:60000;
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
    try{await refresh({full:false});}
