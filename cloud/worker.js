@@ -179,39 +179,6 @@ async function route(req,env){
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
-  if(p==="/api/evidence"&&req.method==="POST"){
-    if(!env.EVIDENCE)return json({error:"R2 evidence bucket is not configured"},503);
-    const resultId=String(u.searchParams.get("result_id")||"").slice(0,80);
-    const contentType=String(req.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
-    const extensions={"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf"};
-    if(!resultId||!extensions[contentType])return json({error:"A valid result_id and PNG, JPEG, WebP or PDF file are required"},400);
-    const declared=Number(req.headers.get("Content-Length")||0);
-    if(declared>5*1024*1024)return json({error:"Evidence file exceeds the 5 MB limit"},413);
-    const result=await env.DB.prepare("SELECT id FROM audit_results WHERE id=? AND organization_id=?").bind(resultId,orgId).first();
-    if(!result)return json({error:"Audit result not found"},404);
-    const bytes=await req.arrayBuffer();
-    if(!bytes.byteLength||bytes.byteLength>5*1024*1024)return json({error:"Evidence file must be between 1 byte and 5 MB"},413);
-    const key=orgId+"/"+resultId+"/"+id()+"."+extensions[contentType];
-    await env.EVIDENCE.put(key,bytes,{httpMetadata:{contentType,cacheControl:"private, no-store"},customMetadata:{organization_id:orgId,result_id:resultId}});
-    await env.DB.batch([
-      env.DB.prepare("UPDATE audit_results SET screenshot_ref=? WHERE id=? AND organization_id=?").bind(key,resultId,orgId),
-      env.DB.prepare("UPDATE audit_evidence SET screenshot_ref=? WHERE result_id=? AND organization_id=?").bind(key,resultId,orgId)
-    ]);
-    return json({ok:true,evidence_ref:key,content_type:contentType,size:bytes.byteLength},201);
-  }
-  if(p.startsWith("/api/evidence/")&&req.method==="GET"){
-    if(!env.EVIDENCE)return json({error:"R2 evidence bucket is not configured"},503);
-    let key;try{key=decodeURIComponent(p.slice("/api/evidence/".length));}catch{return json({error:"Invalid evidence reference"},400);}
-    if(!key||!key.startsWith(orgId+"/"))return json({error:"Evidence not found"},404);
-    const object=await env.EVIDENCE.get(key);
-    if(!object)return json({error:"Evidence not found"},404);
-    const headers=new Headers(cors);
-    headers.set("Content-Type",object.httpMetadata?.contentType||"application/octet-stream");
-    headers.set("Cache-Control","private, no-store");
-    headers.set("Content-Length",String(object.size));
-    headers.set("X-Content-Type-Options","nosniff");
-    return new Response(object.body,{status:200,headers});
-  }
   if(p==="/api/users"&&req.method==="GET"&&!agentPaths){
     if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view organization users"},403);
     const r=await env.DB.prepare("SELECT id,email,role,disabled,created_at FROM org_users WHERE organization_id=? ORDER BY created_at").bind(orgId).all();return json({users:r.results});
