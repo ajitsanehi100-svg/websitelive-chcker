@@ -307,9 +307,9 @@ async function route(req,env){
     return json({ok:true});
   }
   if(p==="/api/agent/jobs/next"&&req.method==="GET"){
-    const next=await env.DB.prepare("SELECT id,job_id,name,category,url FROM audit_job_items WHERE organization_id=? AND (status='queued' OR (status='running' AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes'))) ORDER BY CASE WHEN status='queued' THEN 0 ELSE 1 END,created_at LIMIT 1").bind(orgId).first();
+    const next=await env.DB.prepare("SELECT i.id,i.job_id,i.name,i.category,i.url FROM audit_job_items i JOIN audit_jobs j ON j.id=i.job_id WHERE i.organization_id=? AND j.status IN ('queued','running') AND (i.status='queued' OR (i.status='running' AND COALESCE(i.claimed_at,i.created_at)<=datetime('now','-5 minutes'))) ORDER BY CASE WHEN i.status='queued' THEN 0 ELSE 1 END,i.created_at LIMIT 1").bind(orgId).first();
     if(!next) return json({item:null});
-    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=?,claimed_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='running' AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes')))").bind(identity.id,next.id).run();
+    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=?,claimed_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='running' AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes'))) AND EXISTS(SELECT 1 FROM audit_jobs WHERE id=audit_job_items.job_id AND status IN ('queued','running'))").bind(identity.id,next.id).run();
     if(!changed.meta.changes) return json({item:null});
     await env.DB.prepare("UPDATE audit_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=?").bind(next.job_id).run();
     return json({item:next});
@@ -327,7 +327,7 @@ async function route(req,env){
       env.DB.prepare("INSERT INTO audit_evidence(id,organization_id,result_id,final_url,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,resultId,String(b.final_url||jobItem.url).slice(0,2000),Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),String(b.notes||"").slice(0,2000),"chrome-agent",JSON.stringify(b.telemetry||{}).slice(0,8000)),
       env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id,identity.name,"chrome-agent","AGENT_RESULT_RECORDED","audit_result",resultId,JSON.stringify({status,url:jobItem.url})),
       env.DB.prepare("UPDATE audit_job_items SET status=? WHERE id=?").bind(status,jobItem.id),
-      env.DB.prepare("UPDATE audit_jobs SET completed_count=completed_count+1,status=CASE WHEN completed_count+1>=total_count THEN 'completed' ELSE 'running' END,completed_at=CASE WHEN completed_count+1>=total_count THEN CURRENT_TIMESTAMP ELSE completed_at END WHERE id=?").bind(jobItem.job_id)
+      env.DB.prepare("UPDATE audit_jobs SET completed_count=completed_count+1,status=CASE WHEN status='cancelled' THEN 'cancelled' WHEN completed_count+1>=total_count THEN 'completed' ELSE 'running' END,completed_at=CASE WHEN status='cancelled' THEN completed_at WHEN completed_count+1>=total_count THEN CURRENT_TIMESTAMP ELSE completed_at END WHERE id=?").bind(jobItem.job_id)
     ]);
     return json({ok:true,result_id:resultId});
   }
@@ -357,7 +357,7 @@ async function route(req,env){
     if(!job) return json({error:"Audit job not found"},404);
     if(job.status==="completed"||job.status==="cancelled") return json({ok:true,status:job.status});
     await env.DB.batch([
-      env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE job_id=? AND organization_id=? AND status='queued'").bind(jobId,orgId),
+      env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE job_id=? AND organization_id=? AND status IN ('queued','running')").bind(jobId,orgId),
       env.DB.prepare("UPDATE audit_jobs SET status='cancelled',completed_at=CURRENT_TIMESTAMP WHERE id=? AND organization_id=?").bind(jobId,orgId)
     ]);
     return json({ok:true,status:"cancelled"});
