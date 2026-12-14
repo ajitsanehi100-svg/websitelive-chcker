@@ -29,7 +29,7 @@ function render(){
 }
 async function refresh({full=true}={}){
  const [inventoryData,resultData,jobsData]=await Promise.all([
-  api("/api/inventory"),api("/api/results?limit=100"),api("/api/jobs")
+  api("/api/inventory"),api("/api/results?limit=2000"),api("/api/jobs")
  ]);
  items=inventoryData.items||[];results=resultData.results||[];jobs=jobsData.jobs||[];
  if(!categories.length){const categoryData=await api("/api/categories");categories=categoryData.categories||[];}
@@ -219,7 +219,7 @@ function scheduleRefresh(){
  if(refreshTimer)clearTimeout(refreshTimer);
  if(!userSession)return;
  const active=jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=active?60000:300000;
+ const delay=active?10000:60000;
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
    try{await refresh({full:false});}
