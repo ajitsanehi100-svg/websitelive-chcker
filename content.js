@@ -16,7 +16,7 @@
     delete message.source;
     chrome.runtime.sendMessage(message,response=>{
       const runtimeError=chrome.runtime.lastError;
-      const ok=!runtimeError&&!!response?.ok;
+      const ok=!runtimeError&&(data.type==="CLOUD_STATUS"?!!response:!!response?.ok);
       const result={
         source:"ZTSA_EXTENSION",
         type:"COMMAND_RESULT",
