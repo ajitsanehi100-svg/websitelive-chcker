@@ -1,15 +1,36 @@
 (() => {
   "use strict";
   const SITE_ORIGIN="https://websitelive.aisecureclouds.com";
+  const FORWARDED_COMMANDS=new Set(["SET_TAB_DURATION","START_TEST","STOP_TEST","CLOUD_PAIR","CLOUD_STATUS","CLOUD_DISCONNECT","GET_STATE","SET_ITEMS","ADD_ITEMS","CLEAR_RESULTS"]);
   function announceReady(){window.postMessage({source:"ZTSA_EXTENSION",type:"READY",version:chrome.runtime.getManifest().version},SITE_ORIGIN);}
   window.addEventListener("message",event=>{
     if(event.source!==window||event.origin!==SITE_ORIGIN)return;
-    const data=event.data||{};if(data.source!=="ZTSA_WEBSITE")return;
-    if(data.type==="OPEN_AUDITOR"){chrome.runtime.sendMessage({type:"OPEN_DASHBOARD"},()=>window.postMessage({source:"ZTSA_EXTENSION",type:"OPEN_RESULT",ok:!chrome.runtime.lastError},SITE_ORIGIN));return;}
-    if(data.type==="SET_TAB_DURATION"){chrome.runtime.sendMessage({type:"SET_TAB_DURATION",seconds:data.seconds},response=>window.postMessage({source:"ZTSA_EXTENSION",type:"COMMAND_RESULT",requestId:data.requestId,ok:!chrome.runtime.lastError&&!!response?.ok,error:chrome.runtime.lastError?.message||response?.error||""},SITE_ORIGIN));return;}
-    if(data.type==="CLOUD_PAIR"){chrome.runtime.sendMessage({type:"CLOUD_PAIR",apiBase:data.apiBase,code:data.code},response=>window.postMessage({source:"ZTSA_EXTENSION",type:"COMMAND_RESULT",requestId:data.requestId,ok:!chrome.runtime.lastError&&!!response?.ok,error:chrome.runtime.lastError?.message||response?.error||"",cloudConnected:!!response?.ok},SITE_ORIGIN));return;}
-    if(data.type==="CLOUD_STATUS"){chrome.runtime.sendMessage({type:"CLOUD_STATUS"},response=>window.postMessage({source:"ZTSA_EXTENSION",type:"COMMAND_RESULT",requestId:data.requestId,ok:!chrome.runtime.lastError,cloudConnected:!!response?.connected,error:chrome.runtime.lastError?.message||""},SITE_ORIGIN));return;}
-    if(data.type==="START_TEST"){chrome.runtime.sendMessage({type:"START_TEST",items:Array.isArray(data.items)?data.items:[]},response=>window.postMessage({source:"ZTSA_EXTENSION",type:"COMMAND_RESULT",requestId:data.requestId,ok:!chrome.runtime.lastError&&!!response?.ok,error:chrome.runtime.lastError?.message||response?.error||"",total:response?.total||0,jobId:response?.jobId||""},SITE_ORIGIN));}
+    const data=event.data||{};
+    if(data.source!=="ZTSA_WEBSITE")return;
+    if(data.type==="OPEN_AUDITOR"){
+      chrome.runtime.sendMessage({type:"OPEN_DASHBOARD"},()=>window.postMessage({source:"ZTSA_EXTENSION",type:"OPEN_RESULT",ok:!chrome.runtime.lastError},SITE_ORIGIN));
+      return;
+    }
+    if(!FORWARDED_COMMANDS.has(data.type))return;
+    const message={...data};
+    delete message.source;
+    chrome.runtime.sendMessage(message,response=>{
+      const runtimeError=chrome.runtime.lastError;
+      const ok=!runtimeError&&(data.type==="CLOUD_STATUS"?!!response:!!response?.ok);
+      const result={
+        source:"ZTSA_EXTENSION",
+        type:"COMMAND_RESULT",
+        requestId:data.requestId,
+        ok,
+        error:runtimeError?.message||response?.error||"",
+        ...(data.type==="CLOUD_STATUS"?{cloudConnected:!!response?.connected}:{}),
+        ...(response&&Number.isFinite(response.total)?{total:response.total}:{}),
+        ...(response?.jobId?{jobId:response.jobId}:{}),
+        ...(response?.stopped?{stopped:true}:{})
+      };
+      window.postMessage(result,SITE_ORIGIN);
+    });
   });
-  announceReady();window.addEventListener("DOMContentLoaded",announceReady,{once:true});
+  announceReady();
+  window.addEventListener("DOMContentLoaded",announceReady,{once:true});
 })();
