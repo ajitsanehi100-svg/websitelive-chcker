@@ -18,7 +18,3 @@ ALLOWED_ORIGINS = "https://websitelive.aisecureclouds.com"
 
 # Temporary unauthenticated single-workspace mode. Anyone who can reach the API can read and modify this workspace.
 PUBLIC_ACCESS_ENABLED = "true"
-
-[[r2_buckets]]
-binding = "EVIDENCE"
-bucket_name = "aisecure-audit-evidence"
