@@ -9,6 +9,7 @@ let closeTimer = null;
 let cloudApiBase = "";
 let cloudAgentToken = "";
 let cloudPollBusy = false;
+let cloudPollingPaused = false;
 const CLOUD_POLL_ALARM = "zt-cloud-agent-poll";
 chrome.storage.local.get(["tabLifetimeMs"]).then(v => { if (Number.isFinite(v.tabLifetimeMs)) tabLifetimeMs = Math.max(0, Math.min(60000, v.tabLifetimeMs)); });
 const MAX_WAIT_MS = 18000;
@@ -43,7 +44,6 @@ async function loadCloudConfig(){
   cloudApiBase=saved.cloudApiBase||"";cloudAgentToken=saved.cloudAgentToken||"";
   if(cloudApiBase&&cloudAgentToken) await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
 }
-let cloudConfigReady;
 async function syncCloudInventory(){
   if(!cloudApiBase||!cloudAgentToken)return;
   const [inv,res]=await Promise.all([
@@ -70,13 +70,14 @@ async function flushCloudOutbox(){
   }
 }
 async function pollCloudAgent(){
-  if(cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
+  if(cloudPollingPaused||cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
   cloudPollBusy=true;
   try{
     await flushCloudOutbox();
     await syncCloudInventory();
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next");
+    if(cloudPollingPaused)return;
     if(data.item){queue=[data.item];running=true;await chrome.storage.local.set({queue,running:true});testNext();}
   }catch(e){console.warn("ZTSA cloud poll:",e.message);}
   finally{cloudPollBusy=false;}
@@ -116,7 +117,7 @@ async function saveResult(status, detail) {
   // Notify without delaying tab closure; the result is already persisted.
   void notify(updated, status, detail);
   // At 0 seconds, close as soon as the result has been saved.
-  if (tabLifetimeMs === 0) {
+  if (tabLifetimeMs === 0 && running) {
     void closeActiveTabAndContinue();
   }
 }
@@ -183,13 +184,8 @@ async function testNext() {
     inspectTimer = setTimeout(() => {
       if (activeTabId === tab.id && !resultSavedForActive) inspectActive();
     }, MAX_WAIT_MS);
-    // Honour the selected close duration in this active service-worker run.
-    // Keep a 30-second alarm as a fallback for longer waits if Chrome suspends the worker.
+    // Use an alarm fallback only for non-zero durations. Zero closes in saveResult().
     if (tabLifetimeMs > 0) {
-      closeTimer = setTimeout(async () => {
-        if (activeTabId === tab.id && !resultSavedForActive) await inspectActive();
-        if (activeTabId === tab.id) await closeActiveTabAndContinue();
-      }, tabLifetimeMs);
       await chrome.alarms.create(CLOSE_ALARM, {delayInMinutes: Math.max(0.5, tabLifetimeMs / 60000)});
     }
   } catch(e) {
@@ -234,9 +230,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async()=>{
-    await cloudConfigReady;
     if (msg.type === "CLOUD_PAIR") {
-      try {
       const apiBase=String(msg.apiBase||"").trim().replace(/\/$/,""),code=String(msg.code||"").trim();
       if(!apiBase.startsWith("https://")||!code){sendResponse({ok:false,error:"Enter the HTTPS API URL and pairing code."});return;}
       const response=await fetch(apiBase+"/api/agents/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,agent_name:"ZTSA Chrome Agent"})});
@@ -244,12 +238,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(!response.ok){sendResponse({ok:false,error:data.error||"Pairing failed"});return;}
       cloudApiBase=apiBase;cloudAgentToken=data.agent_token;
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:data.agent_id});
+      await syncCloudInventory();
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
-      sendResponse({ok:true,agentId:data.agent_id});
-      // Inventory refresh is best-effort; a successful pair must still be acknowledged.
-      syncCloudInventory().catch(e=>console.warn("ZTSA initial cloud inventory sync:",e.message));
-      return;
-      } catch(e) { sendResponse({ok:false,error:e?.message||"Cloud pairing failed."}); return; }
+      sendResponse({ok:true,agentId:data.agent_id});return;
     } else if (msg.type === "CLOUD_STATUS") {
       sendResponse({connected:!!(cloudApiBase&&cloudAgentToken),apiBase:cloudApiBase});return;
     } else if (msg.type === "CLOUD_DISCONNECT") {
@@ -258,6 +249,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.alarms.clear(CLOUD_POLL_ALARM);sendResponse({ok:true});return;
     } else if (msg.type === "START_TEST" && cloudApiBase && cloudAgentToken) {
       if(running||activeTabId!==null){sendResponse({ok:false,error:"A live test is already running."});return;}
+      cloudPollingPaused=false;
       const response=await cloudRequest("/api/agent/jobs",{method:"POST",body:JSON.stringify({items:msg.items||[]})});
       sendResponse({ok:true,total:response.total,jobId:response.job_id,cloud:true});
       pollCloudAgent();return;
@@ -266,6 +258,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.storage.local.set({tabLifetimeMs});
       sendResponse({ok:true,seconds:tabLifetimeMs/1000});
     } else if (msg.type === "START_TEST") {
+      cloudPollingPaused=false;
       if (running || activeTabId !== null) { sendResponse({ok:false,error:"A live test is already running."}); return; }
       queue = msg.items || [];
       running = true;
@@ -273,11 +266,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ok:true,total:queue.length});
       testNext();
     } else if (msg.type === "STOP_TEST") {
+      // Pause cloud polling too, so an in-flight poll cannot start another URL.
+      cloudPollingPaused = true;
       running = false;
       queue = [];
       await chrome.storage.local.set({queue:[],running:false});
-      // The active test tab follows the selected close-after-result duration.
-      sendResponse({ok:true});
+      if (activeItem && !resultSavedForActive) {
+        await saveResult("UNCONFIRMED","Test stopped by the user before this website finished loading.");
+      }
+      if (activeTabId !== null) await closeActiveTabAndContinue();
+      sendResponse({ok:true,stopped:true});
     } else if (msg.type === "GET_STATE") {
       const s = await chrome.storage.local.get(["items","queue","running"]);
       sendResponse({items:s.items||[],queue:s.queue||[],running:!!s.running});
@@ -311,4 +309,4 @@ chrome.action.onClicked.addListener(() => {
   chrome.tabs.create({url:chrome.runtime.getURL("dashboard.html")});
 });
 
-cloudConfigReady=loadCloudConfig().then(()=>pollCloudAgent());
+loadCloudConfig().then(()=>pollCloudAgent());
