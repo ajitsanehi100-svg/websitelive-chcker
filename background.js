@@ -115,7 +115,7 @@ async function saveResult(status, detail) {
   // Notify without delaying tab closure; the result is already persisted.
   void notify(updated, status, detail);
   // At 0 seconds, close as soon as the result has been saved.
-  if (tabLifetimeMs === 0) {
+  if (tabLifetimeMs === 0 && running) {
     void closeActiveTabAndContinue();
   }
 }
@@ -262,11 +262,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ok:true,total:queue.length});
       testNext();
     } else if (msg.type === "STOP_TEST") {
+      // Stop the whole current run, not just the queued local items.
       running = false;
       queue = [];
       await chrome.storage.local.set({queue:[],running:false});
-      // The active test tab follows the selected close-after-result duration.
-      sendResponse({ok:true});
+      if (activeItem && !resultSavedForActive) {
+        await saveResult("UNCONFIRMED","Test stopped by the user before this website finished loading.");
+      }
+      if (activeTabId !== null) await closeActiveTabAndContinue();
+      sendResponse({ok:true,stopped:true});
     } else if (msg.type === "GET_STATE") {
       const s = await chrome.storage.local.get(["items","queue","running"]);
       sendResponse({items:s.items||[],queue:s.queue||[],running:!!s.running});
