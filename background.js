@@ -9,6 +9,7 @@ let closeTimer = null;
 let cloudApiBase = "";
 let cloudAgentToken = "";
 let cloudPollBusy = false;
+let cloudPollingPaused = false;
 const CLOUD_POLL_ALARM = "zt-cloud-agent-poll";
 chrome.storage.local.get(["tabLifetimeMs"]).then(v => { if (Number.isFinite(v.tabLifetimeMs)) tabLifetimeMs = Math.max(0, Math.min(60000, v.tabLifetimeMs)); });
 const MAX_WAIT_MS = 18000;
@@ -69,13 +70,14 @@ async function flushCloudOutbox(){
   }
 }
 async function pollCloudAgent(){
-  if(cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
+  if(cloudPollingPaused||cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
   cloudPollBusy=true;
   try{
     await flushCloudOutbox();
     await syncCloudInventory();
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next");
+    if(cloudPollingPaused)return;
     if(data.item){queue=[data.item];running=true;await chrome.storage.local.set({queue,running:true});testNext();}
   }catch(e){console.warn("ZTSA cloud poll:",e.message);}
   finally{cloudPollBusy=false;}
@@ -247,6 +249,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.alarms.clear(CLOUD_POLL_ALARM);sendResponse({ok:true});return;
     } else if (msg.type === "START_TEST" && cloudApiBase && cloudAgentToken) {
       if(running||activeTabId!==null){sendResponse({ok:false,error:"A live test is already running."});return;}
+      cloudPollingPaused=false;
       const response=await cloudRequest("/api/agent/jobs",{method:"POST",body:JSON.stringify({items:msg.items||[]})});
       sendResponse({ok:true,total:response.total,jobId:response.job_id,cloud:true});
       pollCloudAgent();return;
@@ -255,6 +258,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.storage.local.set({tabLifetimeMs});
       sendResponse({ok:true,seconds:tabLifetimeMs/1000});
     } else if (msg.type === "START_TEST") {
+      cloudPollingPaused=false;
       if (running || activeTabId !== null) { sendResponse({ok:false,error:"A live test is already running."}); return; }
       queue = msg.items || [];
       running = true;
@@ -262,7 +266,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ok:true,total:queue.length});
       testNext();
     } else if (msg.type === "STOP_TEST") {
-      // Stop the whole current run, not just the queued local items.
+      // Pause cloud polling too, so an in-flight poll cannot start another URL.
+      cloudPollingPaused = true;
       running = false;
       queue = [];
       await chrome.storage.local.set({queue:[],running:false});
