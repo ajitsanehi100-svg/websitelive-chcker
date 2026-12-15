@@ -13,14 +13,14 @@
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/" aria-label="AISecure home"><img src="logo.svg" alt="AISecure logo"><span>AISecure</span></a>
-    <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Cloud-based URL availability testing · Optional Chrome extension for later browser-based ZTSA verification</p></div>
+    <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Cloud URL availability testing · Automatic Chrome extension-based browser verification</p></div>
     <div class="header-actions"><span id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</span><a class="download" id="installExtension" href="/download.html">Get Chrome Extension</a></div>
   </div>
 </header>
 
 <section class="panel cloud-panel" id="publicStatus">
   <div><h2>Cloud workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare database…</p><p id="signedInAs" class="muted">Public workspace</p></div>
-  <div class="pair-tools"><button id="createPairCode" class="secondary" disabled>Generate extension pairing code</button><strong id="pairCodeDisplay"></strong></div>
+  <div class="pair-tools"><strong id="pairCodeDisplay">Chrome extension auto-connect: waiting for detection</strong></div>
 </section>
 
 <div id="appWorkspace">
@@ -79,7 +79,7 @@
   </section>
 
   <section class="panel direct-test-panel">
-    <div class="section-heading"><div><h2>URL-wise selection and live testing</h2><p>Enter one or more URLs/domains. The paired Chrome extension opens each site, inspects its page and saves the result to Cloudflare.</p></div></div>
+    <div class="section-heading"><div><h2>URL-wise selection and live testing</h2><p>Enter one or more URLs/domains. The automatically connected Chrome extension opens each site, inspects its page and saves the result to Cloudflare.</p></div></div>
     <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
     <div class="toolbar"><button id="testSpecific">Start live URL check</button><button id="selectMatching" class="secondary" type="button">Select matching inventory URLs</button><span id="specificStatus" class="muted"></span></div>
   </section>
