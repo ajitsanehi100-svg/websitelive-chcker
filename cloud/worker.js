@@ -71,9 +71,9 @@ async function route(req,env){
     const b=await body(req),urls=Array.isArray(b.urls)?b.urls.slice(0,20):[];
     if(!urls.length)return json({error:"Provide between 1 and 20 HTTP/HTTPS URLs"},400);
     const isPublicHost=host=>{
-      const h=String(host||"").toLowerCase().replace(/^\\[|\\]$/g,"");
+      const h=String(host||"").toLowerCase().replace(/^\[|\]$/g,"");
       if(!h||h==="localhost"||h.endsWith(".localhost")||h.endsWith(".local")||h.endsWith(".internal")||h.endsWith(".test"))return false;
-      if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h)){
+      if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)){
         const n=h.split(".").map(Number);if(n.some(x=>x>255))return false;
         return !(n[0]===10||n[0]===127||n[0]===0||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168));
       }
@@ -115,6 +115,7 @@ async function route(req,env){
       const finalHeaders={};if(response)for(const name of headerNames){const value=response.headers.get(name);if(value!==null)finalHeaders[name]=value;}
       const tls=response&&target.protocol==="https:"?{connection:"HTTPS request completed; certificate validation passed for this fetch",certificate_details:"Not exposed by Cloudflare Workers fetch API",negotiated_protocol:"Not exposed by Cloudflare Workers fetch API"}:{connection:target.protocol==="https:"?"HTTPS connection not confirmed":"Not applicable (HTTP)"};
       const status=response?.status??null;
+      if(response?.body){try{await response.body.cancel();}catch{}}
       return {url:String(raw),final_url:target.href,reachable:!!response&&status>0&&status<600&&!error,http_status:status,detail:error||(response?(response.statusText||"HTTP response received"):"Connection failed"),error_type:error?(error.includes("timed out")?"TIMEOUT":error.includes("Redirect")?"REDIRECT_ERROR":"NETWORK_OR_TLS_ERROR"):null,redirects,redirect_count:Math.max(0,redirects.length-1),elapsed_ms:Date.now()-started,protocol:target.protocol.replace(":","").toUpperCase(),hostname:target.hostname,port:target.port||(target.protocol==="https:"?"443":"80"),tls,headers:finalHeaders,tested_at:testedAt};
     };
     const results=await Promise.all(urls.map(diagnose));
