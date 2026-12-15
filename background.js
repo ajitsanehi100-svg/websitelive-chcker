@@ -99,23 +99,28 @@ async function notify(item, status, detail) {
 async function saveResult(status, detail) {
   if (!activeItem || resultSavedForActive) return;
   resultSavedForActive = true;
-  const data = await chrome.storage.local.get(["items"]);
-  const items = data.items || [];
-  const idx = items.findIndex(x => String(x.id) === String(activeItem.id));
+  const cloudJob=!!(cloudApiBase&&cloudAgentToken&&activeItem.job_id);
   const updated = {...activeItem, status, detail, timestamp:new Date().toISOString()};
-  if (idx >= 0) items[idx] = {...items[idx], ...updated};
-  else items.push(updated); // Include manually entered URLs in the dashboard report.
-  await chrome.storage.local.set({items});
-  if(cloudApiBase&&cloudAgentToken&&activeItem.job_id){
+  if(!cloudJob){
+    const data = await chrome.storage.local.get(["items"]);
+    const items = data.items || [];
+    const idx = items.findIndex(x => String(x.id) === String(activeItem.id));
+    if (idx >= 0) items[idx] = {...items[idx], ...updated};
+    else items.push(updated); // Preserve standalone/local mode.
+    await chrome.storage.local.set({items});
+  }
+  if(cloudJob){
+    // In cloud mode the website is the results UI. Keep a durable retry outbox,
+    // but do not make local extension storage the source of truth.
     const pending={result_id:crypto.randomUUID(),item:{id:activeItem.id,url:activeItem.url},status,detail,
-      page_title:activeItem.page_title||"",final_url:activeItem.url};
+      page_title:activeItem.page_title||"",final_url:activeItem.final_url||activeItem.url};
     const outboxState=await chrome.storage.local.get(["cloudOutbox"]);
     const outbox=outboxState.cloudOutbox||[];outbox.push(pending);
     await chrome.storage.local.set({cloudOutbox:outbox});
     await flushCloudOutbox();
   }
   // Notify without delaying tab closure; the result is already persisted.
-  void notify(updated, status, detail);
+  if(!cloudJob) void notify(updated, status, detail);
   // At 0 seconds, close as soon as the result has been saved.
   if (tabLifetimeMs === 0 && running) {
     void closeActiveTabAndContinue();
@@ -135,6 +140,8 @@ async function inspectActive() {
     });
     const page = out && out[0] ? out[0].result : null;
     if (!page) throw new Error("No readable page");
+    activeItem.page_title=page.title||"";
+    activeItem.final_url=page.url||activeItem.url;
     const txt = ((page.title || "") + "\n" + (page.body || "")).slice(0,70000);
     if (BLOCK_PATTERNS.some(rx => rx.test(txt))) {
       await saveResult("BLOCKED","Recognized web-filter/block-page text detected. Verify against your organization's ZTSA block page.");
@@ -172,6 +179,11 @@ async function testNext() {
     running = false;
     await chrome.storage.local.set({running:false, queue:[]});
     try { chrome.runtime.sendMessage({type:"QUEUE_FINISHED"}); } catch(e) {}
+    // Cloud jobs contain one claimable item per URL. Claim the next item immediately
+    // after this browser test finishes instead of waiting for Chrome's 30-second alarm.
+    if (cloudApiBase && cloudAgentToken && !cloudPollingPaused) {
+      setTimeout(() => pollCloudAgent(), 150);
+    }
     return;
   }
   activeItem = item;

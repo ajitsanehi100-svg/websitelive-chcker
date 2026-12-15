@@ -86,6 +86,7 @@ async function startAudit(list=null,category=""){
  activeBrowserJobId=r.jobId||null;stopInProgress=false;$("cancelQueued").disabled=false;
  $("progress").textContent="LIVE TEST STARTED · "+r.total+" URL(s). The connected Chrome extension is opening and inspecting websites now.";
  await refresh();
+ scheduleRefresh();
 }
 async function recordManual(id,status){
  const x=items.find(i=>String(i.id)===String(id));if(!x)return;
@@ -219,7 +220,7 @@ function scheduleRefresh(){
  if(refreshTimer)clearTimeout(refreshTimer);
  if(!userSession)return;
  const active=jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=active?10000:60000;
+ const delay=active?2500:60000;
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
    try{await refresh({full:false});}
