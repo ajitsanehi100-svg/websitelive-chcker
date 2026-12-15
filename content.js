@@ -23,7 +23,7 @@
         requestId:data.requestId,
         ok,
         error:runtimeError?.message||response?.error||"",
-        ...(data.type==="CLOUD_STATUS"?{cloudConnected:!!response?.connected}:{}),
+        ...(["CLOUD_STATUS","CLOUD_CONFIG"].includes(data.type)?{cloudConnected:!!response?.connected}:{}),
         ...(response&&Number.isFinite(response.total)?{total:response.total}:{}),
         ...(response?.jobId?{jobId:response.jobId}:{}),
         ...(response?.stopped?{stopped:true}:{})
