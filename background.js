@@ -99,14 +99,17 @@ async function notify(item, status, detail) {
 async function saveResult(status, detail) {
   if (!activeItem || resultSavedForActive) return;
   resultSavedForActive = true;
-  const data = await chrome.storage.local.get(["items"]);
-  const items = data.items || [];
-  const idx = items.findIndex(x => String(x.id) === String(activeItem.id));
+  const cloudJob=!!(cloudApiBase&&cloudAgentToken&&activeItem.job_id);
   const updated = {...activeItem, status, detail, timestamp:new Date().toISOString()};
-  if (idx >= 0) items[idx] = {...items[idx], ...updated};
-  else items.push(updated); // Include manually entered URLs in the dashboard report.
-  await chrome.storage.local.set({items});
-  if(cloudApiBase&&cloudAgentToken&&activeItem.job_id){
+  if(!cloudJob){
+    const data = await chrome.storage.local.get(["items"]);
+    const items = data.items || [];
+    const idx = items.findIndex(x => String(x.id) === String(activeItem.id));
+    if (idx >= 0) items[idx] = {...items[idx], ...updated};
+    else items.push(updated); // Preserve standalone/local mode.
+    await chrome.storage.local.set({items});
+  }
+  if(cloudJob){
     // In cloud mode the website is the results UI. Keep a durable retry outbox,
     // but do not make local extension storage the source of truth.
     const pending={result_id:crypto.randomUUID(),item:{id:activeItem.id,url:activeItem.url},status,detail,
@@ -117,7 +120,7 @@ async function saveResult(status, detail) {
     await flushCloudOutbox();
   }
   // Notify without delaying tab closure; the result is already persisted.
-  void notify(updated, status, detail);
+  if(!cloudJob) void notify(updated, status, detail);
   // At 0 seconds, close as soon as the result has been saved.
   if (tabLifetimeMs === 0 && running) {
     void closeActiveTabAndContinue();
