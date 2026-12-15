@@ -147,6 +147,31 @@ async function route(req,env){
     if(categoryStatements.length) await env.DB.batch(categoryStatements);
     return json({organization_id:orgId,organization_name:orgName,api_token:apiToken,warning:"Store this token securely. It is shown only once."},201);
   }
+  if(p==="/api/agents/enroll"&&req.method==="POST"){
+    if(env.PUBLIC_ACCESS_ENABLED!=="true") return json({error:"Public extension enrollment is disabled"},403);
+    const origin=req.headers.get("Origin");
+    if(origin!=="https://websitelive.aisecureclouds.com") return json({error:"Enrollment is allowed only from the AISecure website"},403);
+    const b=await body(req),installId=String(b.install_id||""),version=String(b.version||"").slice(0,40);
+    if(!/^[0-9a-f-]{36}$/i.test(installId)) return json({error:"A valid extension install ID is required"},400);
+    const ip=req.headers.get("CF-Connecting-IP")||"unknown",ipHash=await hash(ip),now=Math.floor(Date.now()/1000);
+    const limit=await env.DB.prepare("SELECT window_started_at,attempts FROM agent_enrollment_limits WHERE ip_hash=?").bind(ipHash).first();
+    if(limit&&limit.window_started_at>now-3600&&limit.attempts>=10) return json({error:"Too many extension enrollments from this network. Try again later."},429);
+    await env.DB.prepare("INSERT INTO agent_enrollment_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=CASE WHEN agent_enrollment_limits.window_started_at<=? THEN excluded.window_started_at ELSE agent_enrollment_limits.window_started_at END,attempts=CASE WHEN agent_enrollment_limits.window_started_at<=? THEN 1 ELSE agent_enrollment_limits.attempts+1 END").bind(ipHash,now,now-3600,now-3600).run();
+    const org=await env.DB.prepare("SELECT id FROM organizations ORDER BY created_at LIMIT 1").first();
+    if(!org) return json({error:"Public workspace is not initialized"},503);
+    let agent=await env.DB.prepare("SELECT id FROM agents WHERE install_id=?").bind(installId).first();
+    if(!agent){
+      const count=await env.DB.prepare("SELECT COUNT(*) n FROM agents WHERE organization_id=?").bind(org.id).first();
+      if((count?.n||0)>=100) return json({error:"Public extension enrollment capacity has been reached"},429);
+    }
+    const agentId=agent?.id||id(),agentToken=token(32),tokenHash=await hash(agentToken);
+    if(agent){
+      await env.DB.prepare("UPDATE agents SET token_hash=?,version=?,status='online',last_seen_at=CURRENT_TIMESTAMP WHERE id=?").bind(tokenHash,version,agentId).run();
+    }else{
+      await env.DB.prepare("INSERT INTO agents(id,organization_id,name,token_hash,version,status,last_seen_at,install_id) VALUES(?,?,?,?,?,'online',CURRENT_TIMESTAMP,?)").bind(agentId,org.id,"AISecure Chrome Extension",tokenHash,version,installId).run();
+    }
+    return json({agent_id:agentId,agent_token:agentToken,organization_id:org.id},201);
+  }
   if(p==="/api/agents/pair"&&req.method==="POST"){
     const b=await body(req),code=String(b.code||"").trim(),codeHash=await hash(code);
     const pair=await env.DB.prepare("SELECT organization_id FROM agent_pair_codes WHERE code_hash=? AND used_at IS NULL AND expires_at>?").bind(codeHash,Math.floor(Date.now()/1000)).first();

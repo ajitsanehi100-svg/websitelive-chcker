@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory"]){const e=$(id),v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
 }
@@ -78,7 +78,7 @@ async function addItems(list){
 function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
 async function startAudit(list=null,category=""){
- if(!window.ZTSAExtension?.isReadyForAudit())throw new Error("Chrome extension is not connected and securely paired yet. Keep the extension enabled and wait for automatic pairing to finish, then retry.");
+ if(!window.ZTSAExtension?.isReadyForAudit())throw new Error("Chrome extension is detected but its automatic Cloudflare connection is still starting. Wait a moment and retry.");
  const source=list||items.filter(x=>!category||x.category===category);
  const payload=source.map(x=>({name:x.name,category:x.category,url:x.url}));
  if(!payload.length)throw new Error("No URLs available to test.");
@@ -156,23 +156,25 @@ $("runCloudTest").onclick=async()=>{
  }catch(e){$("cloudTestStatus").textContent="Cloud URL test failed: "+e.message;}
  finally{button.disabled=false;}
 };
-$("createPairCode").onclick=async()=>{try{const r=await api("/api/agents/pair-code",{method:"POST",body:"{}"});$("pairCodeDisplay").textContent="Pairing code: "+r.code+" (valid 5 minutes)";}catch(e){$("signedInAs").textContent=e.message;}};
-let autoPairInFlight=false,extensionReady=false,autoPairRetryAfter=0;
-async function autoPairExtension(){
- if(autoPairInFlight||Date.now()<autoPairRetryAfter||!extensionReady||!window.ZTSAExtension?.isConnected()||window.ZTSAExtension.isCloudPaired())return;
- autoPairInFlight=true;
+let autoConnectInFlight=false,extensionReady=false,autoConnectRetryAfter=0;
+async function autoConnectExtension(){
+ if(autoConnectInFlight||Date.now()<autoConnectRetryAfter||!extensionReady||!window.ZTSAExtension?.isConnected())return;
+ autoConnectInFlight=true;
  try{
-  const issued=await api("/api/agents/pair-code",{method:"POST",body:"{}"});
-  await window.ZTSAExtension.pair(apiBase,issued.code);
-  autoPairRetryAfter=0;
-  $("pairCodeDisplay").textContent="Chrome extension securely paired with AISecure Cloud.";
-  $("extensionCommandStatus").textContent="Extension connected and paired automatically. Live browser testing is ready.";
+  const status=await window.ZTSAExtension.getCloudStatus();
+  if(status.cloudConnected){$("extensionCommandStatus").textContent="Chrome extension connected directly to Cloudflare. Live browser testing is ready.";return;}
+  let installId=localStorage.getItem("aisecure_extension_install_id");
+  if(!installId){installId=crypto.randomUUID();localStorage.setItem("aisecure_extension_install_id",installId);}
+  const enrolled=await api("/api/agents/enroll",{method:"POST",body:JSON.stringify({install_id:installId,version:"2.4.0"})});
+  await window.ZTSAExtension.configure(apiBase,enrolled.agent_token,enrolled.agent_id);
+  autoConnectRetryAfter=0;
+  $("extensionCommandStatus").textContent="Chrome extension automatically connected to Cloudflare. Live browser testing is ready.";
  }catch(e){
-  autoPairRetryAfter=Date.now()+300000;
-  $("extensionCommandStatus").textContent="Extension detected; automatic cloud pairing is temporarily paused after a failed attempt. It will retry in 5 minutes. Details: "+e.message;
- }finally{autoPairInFlight=false;}
+  autoConnectRetryAfter=Date.now()+60000;
+  $("extensionCommandStatus").textContent="Extension detected; automatic Cloudflare connection failed and will retry. "+e.message;
+ }finally{autoConnectInFlight=false;}
 }
-window.addEventListener("ZTSA_EXTENSION_READY",()=>{extensionReady=true;autoPairExtension();});
+window.addEventListener("ZTSA_EXTENSION_READY",()=>{extensionReady=true;autoConnectExtension();});
 
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=raw.split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("importCategory").value||"Custom"}));else{const parsed=f.name.toLowerCase().endsWith(".tsv")?raw.split(/\r?\n/).filter(Boolean).map(line=>line.split("\t")):parseCsv(raw),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category"),p=head.findIndex(x=>/expected.?policy|policy/.test(x)),risk=head.findIndex(x=>/risk.?level|risk/.test(x)),fw=head.findIndex(x=>/framework|policy.?tag/.test(x));rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:-1]||"",category:r[c>=0?c:-1]||$("importCategory").value||"Custom",expected_policy:r[p>=0?p:-1]||"Monitor",risk_level:r[risk>=0?risk:-1]||"Medium",policy_framework:r[fw>=0?fw:-1]||""}));}const clean=rows.map(x=>({name:x.name||x.url,category:x.category||"Custom",expected_policy:["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor",risk_level:["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium",policy_framework:x.policy_framework||"",url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
@@ -201,7 +203,7 @@ $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
  if(!list.length){$("specificStatus").textContent="Enter at least one valid HTTP or HTTPS URL/domain.";return;}
- try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but cloud pairing is pending. Wait for automatic pairing to finish, then retry.");await startAudit(list);$("specificStatus").textContent="LIVE TEST STARTED · "+list.length+" URL(s). The connected Chrome extension will open, inspect and report each URL."}
+ try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but automatic Cloudflare connection is pending. Wait a moment and retry.");await startAudit(list);$("specificStatus").textContent="LIVE TEST STARTED · "+list.length+" URL(s). The connected Chrome extension will open, inspect and report each URL."}
  catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
 };
 
@@ -230,5 +232,5 @@ function scheduleRefresh(){
  },delay);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&userSession){refresh({full:false}).then(scheduleRefresh).catch(e=>setConnected(false,"Cloud refresh failed: "+e.message));}});
-connect().then(()=>{autoPairExtension();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
+connect().then(()=>{autoConnectExtension();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
 })();

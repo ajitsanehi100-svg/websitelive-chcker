@@ -242,7 +242,15 @@ chrome.tabs.onRemoved.addListener(tabId => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async()=>{
-    if (msg.type === "CLOUD_PAIR") {
+    if (msg.type === "CLOUD_CONFIG") {
+      const apiBase=String(msg.apiBase||"").trim().replace(/\/$/,""),agentToken=String(msg.agentToken||"").trim();
+      if(!apiBase.startsWith("https://")||!agentToken){sendResponse({ok:false,error:"Invalid secure Cloudflare connection settings."});return;}
+      cloudApiBase=apiBase;cloudAgentToken=agentToken;
+      await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:String(msg.agentId||"")});
+      await syncCloudInventory();
+      await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
+      sendResponse({ok:true,connected:true,agentId:msg.agentId||""});return;
+    } else if (msg.type === "CLOUD_PAIR") {
       const apiBase=String(msg.apiBase||"").trim().replace(/\/$/,""),code=String(msg.code||"").trim();
       if(!apiBase.startsWith("https://")||!code){sendResponse({ok:false,error:"Enter the HTTPS API URL and pairing code."});return;}
       const response=await fetch(apiBase+"/api/agents/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,agent_name:"ZTSA Chrome Agent"})});

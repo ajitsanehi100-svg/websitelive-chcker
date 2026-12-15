@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const SITE_ORIGIN="https://websitelive.aisecureclouds.com";
-  const FORWARDED_COMMANDS=new Set(["SET_TAB_DURATION","START_TEST","STOP_TEST","CLOUD_PAIR","CLOUD_STATUS","CLOUD_DISCONNECT","GET_STATE","SET_ITEMS","ADD_ITEMS","CLEAR_RESULTS"]);
+  const FORWARDED_COMMANDS=new Set(["SET_TAB_DURATION","START_TEST","STOP_TEST","CLOUD_PAIR","CLOUD_CONFIG","CLOUD_STATUS","CLOUD_DISCONNECT","GET_STATE","SET_ITEMS","ADD_ITEMS","CLEAR_RESULTS"]);
   function announceReady(){window.postMessage({source:"ZTSA_EXTENSION",type:"READY",version:chrome.runtime.getManifest().version},SITE_ORIGIN);}
   window.addEventListener("message",event=>{
     if(event.source!==window||event.origin!==SITE_ORIGIN)return;
@@ -23,7 +23,7 @@
         requestId:data.requestId,
         ok,
         error:runtimeError?.message||response?.error||"",
-        ...(data.type==="CLOUD_STATUS"?{cloudConnected:!!response?.connected}:{}),
+        ...(["CLOUD_STATUS","CLOUD_CONFIG"].includes(data.type)?{cloudConnected:!!response?.connected}:{}),
         ...(response&&Number.isFinite(response.total)?{total:response.total}:{}),
         ...(response?.jobId?{jobId:response.jobId}:{}),
         ...(response?.stopped?{stopped:true}:{})
