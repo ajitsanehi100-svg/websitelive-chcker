@@ -88,3 +88,5 @@ a{word-break:break-word}
 .select-all-top input{width:16px;height:16px;min-height:0;margin:0;accent-color:#1766d2}
 .duration-control{margin-left:0}
 @media(max-width:700px){.run-meta-row{align-items:flex-start;flex-direction:column;gap:10px}.duration-control{align-items:flex-start;flex-direction:column;width:100%}.duration-control select{width:100%;min-width:0}}
+
+.diagnostic-link{font-weight:700;color:var(--blue);text-decoration:none;overflow-wrap:anywhere}.diagnostic-link:hover{text-decoration:underline}

@@ -71,29 +71,55 @@ async function route(req,env){
     const b=await body(req),urls=Array.isArray(b.urls)?b.urls.slice(0,20):[];
     if(!urls.length)return json({error:"Provide between 1 and 20 HTTP/HTTPS URLs"},400);
     const isPublicHost=host=>{
-      const h=String(host||"").toLowerCase().replace(/^\\[|\\]$/g,"");
+      const h=String(host||"").toLowerCase().replace(/^\[|\]$/g,"");
       if(!h||h==="localhost"||h.endsWith(".localhost")||h.endsWith(".local")||h.endsWith(".internal")||h.endsWith(".test"))return false;
-      if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h)){
+      if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)){
         const n=h.split(".").map(Number);if(n.some(x=>x>255))return false;
         return !(n[0]===10||n[0]===127||n[0]===0||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168));
       }
       if(h.includes(":"))return false;
       return h.includes(".")&&!h.startsWith(".")&&!h.endsWith(".");
     };
-    const results=await Promise.all(urls.map(async raw=>{
-      let target;try{target=new URL(String(raw));}catch{return {url:String(raw).slice(0,2000),reachable:false,http_status:null,detail:"Invalid URL",tested_at:new Date().toISOString()};}
-      const safe= (target.protocol==="https:"||target.protocol==="http:")&&!target.username&&!target.password&&isPublicHost(target.hostname);
-      if(!safe)return {url:String(raw).slice(0,2000),reachable:false,http_status:null,detail:"Only public HTTP/HTTPS hostnames are allowed",tested_at:new Date().toISOString()};
-      try{
-        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
-        let response;
-        try{response=await fetch(target.href,{method:"GET",redirect:"manual",signal:controller.signal,headers:{"Range":"bytes=0-0","User-Agent":"AISecure-Cloud-URL-Check/1.0"}});}
-        finally{clearTimeout(timer);}
-        const redirect=response.status>=300&&response.status<400;
-        return {url:target.href,reachable:response.status>0&&response.status<600,http_status:response.status,detail:redirect?"Redirect response detected; destination not followed":response.statusText||"HTTP response received",tested_at:new Date().toISOString()};
-      }catch(e){return {url:target.href,reachable:false,http_status:null,detail:e?.name==="AbortError"?"Connection timed out after 8 seconds":"Cloud fetch failed or destination refused the connection",tested_at:new Date().toISOString()};}
-    }));
-    return json({ok:true,source:"cloudflare-worker",classification:"public-url-availability-only",results});
+    const headerNames=["content-type","content-length","server","date","location","cache-control","strict-transport-security","content-security-policy","x-content-type-options","x-frame-options","x-powered-by","via","alt-svc","cf-ray","retry-after"];
+    const diagnose=async raw=>{
+      const testedAt=new Date().toISOString(),started=Date.now(),redirects=[],seen=new Set();
+      let target;
+      try{target=new URL(String(raw));}catch{return {url:String(raw).slice(0,2000),reachable:false,http_status:null,detail:"Invalid URL format",error_type:"INVALID_URL",redirects, tested_at:testedAt};}
+      if(!["http:","https:"].includes(target.protocol)||target.username||target.password||!isPublicHost(target.hostname))
+        return {url:target.href,final_url:target.href,reachable:false,http_status:null,detail:"Only public HTTP/HTTPS URLs with public hostnames are allowed",error_type:"UNSAFE_OR_UNSUPPORTED_URL",redirects,tested_at:testedAt};
+      let response=null,error=null,hop=0;
+      while(hop<10){
+        if(seen.has(target.href)){error="Redirect loop detected";break;}
+        seen.add(target.href);
+        if(!isPublicHost(target.hostname)||!["http:","https:"].includes(target.protocol)){error="Redirect target is not a permitted public HTTP/HTTPS URL";break;}
+        const hopStarted=Date.now();
+        try{
+          const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+          try{response=await fetch(target.href,{method:"GET",redirect:"manual",signal:controller.signal,headers:{"Range":"bytes=0-0","User-Agent":"AISecure-Cloud-Diagnostics/1.0"}});}
+          finally{clearTimeout(timer);}
+        }catch(e){
+          error=e?.name==="AbortError"?"Connection timed out after 8 seconds":(e?.message||"Network, DNS, TCP or TLS connection failed");
+          redirects.push({url:target.href,status:null,elapsed_ms:Date.now()-hopStarted,error});
+          break;
+        }
+        const status=response.status,location=response.headers.get("location");
+        const headers={};for(const name of headerNames){const value=response.headers.get(name);if(value!==null)headers[name]=value;}
+        redirects.push({url:target.href,status,status_text:response.statusText||"",location:location||null,elapsed_ms:Date.now()-hopStarted,headers});
+        if(!(status>=300&&status<400)||!location)break;
+        try{await response.body?.cancel();}catch{}
+        let next;try{next=new URL(location,target);}catch{error="Server returned an invalid redirect Location header";break;}
+        if(target.protocol==="https:"&&next.protocol==="http:"){redirects[redirects.length-1].security_note="HTTPS to HTTP downgrade redirect"; }
+        target=next;hop++;
+      }
+      if(hop>=10&&response&&response.status>=300&&response.status<400)error="Redirect limit exceeded (10 hops)";
+      const finalHeaders={};if(response)for(const name of headerNames){const value=response.headers.get(name);if(value!==null)finalHeaders[name]=value;}
+      const tls=response&&target.protocol==="https:"?{connection:"HTTPS request completed; certificate validation passed for this fetch",certificate_details:"Not exposed by Cloudflare Workers fetch API",negotiated_protocol:"Not exposed by Cloudflare Workers fetch API"}:{connection:target.protocol==="https:"?"HTTPS connection not confirmed":"Not applicable (HTTP)"};
+      const status=response?.status??null;
+      if(response?.body){try{await response.body.cancel();}catch{}}
+      return {url:String(raw),final_url:target.href,reachable:!!response&&status>0&&status<600&&!error,http_status:status,detail:error||(response?(response.statusText||"HTTP response received"):"Connection failed"),error_type:error?(error.includes("timed out")?"TIMEOUT":error.includes("Redirect")?"REDIRECT_ERROR":"NETWORK_OR_TLS_ERROR"):null,redirects,redirect_count:Math.max(0,redirects.length-1),elapsed_ms:Date.now()-started,protocol:target.protocol.replace(":","").toUpperCase(),hostname:target.hostname,port:target.port||(target.protocol==="https:"?"443":"80"),tls,headers:finalHeaders,tested_at:testedAt};
+    };
+    const results=await Promise.all(urls.map(diagnose));
+    return json({ok:true,source:"cloudflare-worker",classification:"public-url-diagnostics-not-corporate-policy",results});
   }
   if(p==="/api/auth/login"&&req.method==="POST"){
     const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
