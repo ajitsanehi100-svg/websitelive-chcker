@@ -90,3 +90,6 @@ a{word-break:break-word}
 @media(max-width:700px){.run-meta-row{align-items:flex-start;flex-direction:column;gap:10px}.duration-control{align-items:flex-start;flex-direction:column;width:100%}.duration-control select{width:100%;min-width:0}}
 
 .diagnostic-link{font-weight:700;color:var(--blue);text-decoration:none;overflow-wrap:anywhere}.diagnostic-link:hover{text-decoration:underline}
+
+.diagnostic-events{margin:12px 0 0;padding-left:28px;max-height:260px;overflow:auto;font:13px/1.6 ui-monospace,monospace}.diagnostic-events li{padding:4px 0;overflow-wrap:anywhere}.diagnostic-events .event-success{color:#16803c}.diagnostic-events .event-error{color:#b42318}.diagnostic-recommendations p{padding:9px 12px;border-left:3px solid #64748b;background:var(--panel,#f8fafc);margin:8px 0}
+a.button{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:600}
