@@ -249,7 +249,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:String(msg.agentId||"")});
       await syncCloudInventory();
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
-      sendResponse({ok:true,agentId:msg.agentId||""});return;
+      sendResponse({ok:true,connected:true,agentId:msg.agentId||""});return;
     } else if (msg.type === "CLOUD_PAIR") {
       const apiBase=String(msg.apiBase||"").trim().replace(/\/$/,""),code=String(msg.code||"").trim();
       if(!apiBase.startsWith("https://")||!code){sendResponse({ok:false,error:"Enter the HTTPS API URL and pairing code."});return;}
