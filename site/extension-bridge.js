@@ -16,21 +16,21 @@
   window.addEventListener("message",event=>{
     if(event.source!==window||event.origin!==location.origin)return;
     const data=event.data||{};
-    if(data.source==="ZTSA_EXTENSION"&&data.type==="READY"){setState(true,data.version);window.dispatchEvent(new CustomEvent("ZTSA_EXTENSION_READY"));const duration=document.getElementById("tabDuration");if(duration)command("SET_TAB_DURATION",{seconds:Number(duration.value)}).catch(()=>{});command("CLOUD_STATUS").then(r=>{cloudPaired=!!r.cloudConnected;if(commandStatus)commandStatus.textContent=cloudPaired?"Chrome extension connected and paired with Cloudflare. Live URL checks are ready.":"Extension detected, but it is NOT paired with Cloudflare. Generate a pairing code, open Auditor in Chrome, and connect the extension to https://api.aisecureclouds.com before starting tests.";}).catch(e=>{cloudPaired=false;if(commandStatus)commandStatus.textContent=e.message;});}
+    if(data.source==="ZTSA_EXTENSION"&&data.type==="READY"){setState(true,data.version);window.dispatchEvent(new CustomEvent("ZTSA_EXTENSION_READY"));const duration=document.getElementById("tabDuration");if(duration)command("SET_TAB_DURATION",{seconds:Number(duration.value)}).catch(()=>{});command("CLOUD_STATUS").then(r=>{cloudPaired=!!r.cloudConnected;if(commandStatus)commandStatus.textContent=cloudPaired?"Chrome extension connected to Cloudflare. Live browser testing is ready.":"Extension detected. Connecting automatically to Cloudflare…";}).catch(e=>{cloudPaired=false;if(commandStatus)commandStatus.textContent=e.message;});}
     if(data.source==="ZTSA_EXTENSION"&&data.type==="COMMAND_RESULT"){if(data.cloudConnected)cloudPaired=true;const resolve=pending.get(data.requestId);if(resolve){pending.delete(data.requestId);resolve(data);}}
     if(data.source==="ZTSA_EXTENSION"&&data.type==="OPEN_RESULT"&&!data.ok&&status)status.textContent="Extension connection lost. Reload this page and try again.";
   });
   function command(type,payload={}){
     if(!connected)return Promise.reject(new Error("Chrome extension is not connected."));
     const requestId=String(nextId++);
-    const timeoutMs=type==="CLOUD_PAIR"?20000:type==="START_TEST"?10000:5000;
+    const timeoutMs=type==="CLOUD_CONFIG"||type==="CLOUD_PAIR"?20000:type==="START_TEST"?10000:5000;
     return new Promise((resolve,reject)=>{
       pending.set(requestId,result=>result.ok?resolve(result):reject(new Error(result.error||"Extension command failed.")));
       window.postMessage({source:"ZTSA_WEBSITE",type,requestId,...payload},location.origin);
       setTimeout(()=>{if(pending.has(requestId)){pending.delete(requestId);reject(new Error("Extension did not respond within "+(timeoutMs/1000)+" seconds. Reload the website and check that the extension is enabled."));}},timeoutMs);
     });
   }
-  window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),startTest:items=>command("START_TEST",{items}),stopTest:()=>command("STOP_TEST"),pair:(apiBase,code)=>command("CLOUD_PAIR",{apiBase,code}),openAuditor:()=>command("OPEN_AUDITOR")};
+  window.ZTSAExtension={isConnected:()=>connected,isCloudPaired:()=>cloudPaired,isReadyForAudit:()=>connected&&cloudPaired,setTabDuration:seconds=>command("SET_TAB_DURATION",{seconds:Number(seconds)}),startTest:items=>command("START_TEST",{items}),stopTest:()=>command("STOP_TEST"),configure:(apiBase,agentToken,agentId)=>command("CLOUD_CONFIG",{apiBase,agentToken,agentId}),pair:(apiBase,code)=>command("CLOUD_PAIR",{apiBase,code}),openAuditor:()=>command("OPEN_AUDITOR")};
   setTimeout(()=>{if(!connected)setState(false);},1200);
   if(openButton)openButton.addEventListener("click",()=>{if(connected)window.postMessage({source:"ZTSA_WEBSITE",type:"OPEN_AUDITOR"},location.origin);});
 })();
