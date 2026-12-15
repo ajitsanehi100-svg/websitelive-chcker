@@ -28,7 +28,7 @@
   <section class="panel direct-cloud-panel">
     <div class="section-heading"><div><h2>Cloud URL availability test</h2><p>Test public website reachability directly from AISecure Cloud. No Chrome extension required.</p></div><span class="badge">Extension not required</span></div>
     <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
-    <div class="toolbar"><button id="runCloudTest" type="button">Test URLs from Cloud</button><span id="cloudTestStatus" class="muted" role="status">Checks public HTTP/HTTPS reachability from Cloudflare, not your corporate ZTSA policy.</span></div>
+    <div class="toolbar"><button id="runCloudTest" type="button">Test URLs from Cloud</button><a class="button secondary" href="/diagnostics.html" target="_blank" rel="noopener">URL Troubleshoot ↗</a><span id="cloudTestStatus" class="muted" role="status">Checks public HTTP/HTTPS reachability from Cloudflare, not your corporate ZTSA policy.</span></div>
     <div class="tablewrap"><table><thead><tr><th>URL</th><th>Cloud result</th><th>HTTP status</th><th>Response / error</th><th>Tested at</th></tr></thead><tbody id="cloudTestRows"></tbody></table></div>
   </section>
 
