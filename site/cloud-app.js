@@ -151,8 +151,8 @@ $("runCloudTest").onclick=async()=>{
  $("cloudTestRows").innerHTML="";
  try{
   const r=await api("/api/url-check",{method:"POST",body:JSON.stringify({urls:lines})});
-  $("cloudTestRows").innerHTML=(r.results||[]).map(x=>'<tr><td>'+esc(x.url)+'</td><td><span class="badge '+(x.reachable?"allowed":"unknown")+'">'+(x.reachable?"REACHABLE":"NOT REACHABLE")+'</span></td><td>'+esc(x.http_status??"—")+'</td><td>'+esc(x.detail||"")+'</td><td>'+esc(x.tested_at||"")+'</td></tr>').join("");
-  $("cloudTestStatus").textContent="Completed "+(r.results||[]).length+" cloud availability check(s). These results do not represent ZTSA allow/block decisions.";
+  $("cloudTestRows").innerHTML=(r.results||[]).map(x=>'<tr><td><a class="diagnostic-link" href="/diagnostics.html?url='+encodeURIComponent(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a><br><a class="muted" href="/diagnostics.html?url='+encodeURIComponent(x.url)+'" target="_blank" rel="noopener">Open URL diagnostics →</a></td><td><span class="badge '+(x.reachable?"allowed":"unknown")+'">'+(x.reachable?"REACHABLE":"NOT REACHABLE")+'</span></td><td>'+esc(x.http_status??"—")+'</td><td>'+esc(x.detail||"")+'</td><td>'+esc(x.tested_at||"")+'</td></tr>').join("");
+  $("cloudTestStatus").textContent="Completed "+(r.results||[]).length+" cloud diagnostic check(s). Select a URL to open its detailed redirect, response, timing and TLS report. These results do not represent ZTSA allow/block decisions.";
  }catch(e){$("cloudTestStatus").textContent="Cloud URL test failed: "+e.message;}
  finally{button.disabled=false;}
 };
