@@ -51,8 +51,12 @@ async function refresh({full=true}={}){
  const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");
  $("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");
  $("cancelQueued").disabled=!cancellable.length||!userSession;
- $("progress").textContent=items.length+" cloud inventory URLs · "+results.length+" recent results loaded · "+cancellable.length+" active audit jobs."+
-  (optional.some(x=>x.status==="rejected")?" Some optional compliance panels are temporarily unavailable.":"");
+ const active=cancellable.reduce((sum,j)=>sum+Math.max(0,Number(j.total_count||0)-Number(j.completed_count||0)),0);
+ const completed=cancellable.reduce((sum,j)=>sum+Number(j.completed_count||0),0);
+ $("progress").textContent=cancellable.length
+  ? "LIVE TEST · "+completed+" completed · "+active+" remaining · "+cancellable.length+" active job(s) · "+results.length+" results saved. Updates every 2.5 seconds."
+  : items.length+" cloud inventory URLs · "+results.length+" results saved · No active audit jobs."+
+    (optional.some(x=>x.status==="rejected")?" Some optional compliance panels are temporarily unavailable.":"");
 }
 async function connect(){
  apiBase="https://api.aisecureclouds.com";
@@ -199,7 +203,7 @@ $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.ur
 $("startAll").onclick=()=>startAudit().catch(e=>$("progress").textContent="Live test could not start: "+e.message);
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
-$("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh();$("progress").textContent=errors.length?"Stop requested with warnings: "+errors.join(" | "):"Test stopped. Remaining URLs cancelled; captured results were preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=false;}};
+$("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}if(jobId){try{const stopped=await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});if(stopped.status!=="cancelled"&&stopped.status!=="completed")errors.push("Cloud queue returned "+(stopped.status||"unknown status"));}catch(e){errors.push("Cloud queue: "+e.message);}}activeBrowserJobId=null;await refresh();$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active tab closed · Remaining URLs cancelled · Captured results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=false;}};
 $("resetResults").onclick=async()=>{if(!confirm("Delete all saved audit results for this workspace? This cannot be undone."))return;try{await api("/api/results/reset",{method:"POST",body:"{}"});$("progress").textContent="Saved audit results reset.";await refresh();}catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
 
 const duration=$("tabDuration");
