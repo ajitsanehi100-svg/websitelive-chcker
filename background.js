@@ -188,7 +188,9 @@ async function closeActiveTabAndContinue() {
   if (tabId !== null) {
     try { await chrome.tabs.remove(tabId); } catch(e) {}
   }
-  if (running) setTimeout(testNext, 500);
+  // Continue directly from the tab lifecycle event. MV3 service workers may
+  // suspend between setTimeout callbacks, which previously throttled cloud jobs.
+  if (running) await testNext();
 }
 
 async function testNext() {
@@ -203,7 +205,8 @@ async function testNext() {
     // Cloud jobs contain one claimable item per URL. Claim the next item immediately
     // after this browser test finishes instead of waiting for Chrome's 30-second alarm.
     if (cloudApiBase && cloudAgentToken && !cloudPollingPaused) {
-      scheduleCloudPoll(250);
+      // Claim the next cloud item immediately; do not rely on a fragile timer.
+      void pollCloudAgent();
     }
     return;
   }
@@ -262,8 +265,8 @@ chrome.tabs.onRemoved.addListener(tabId => {
       activeTabId = null;
       activeItem = null;
       resultSavedForActive = false;
-      if (running) setTimeout(testNext, 500);
-    })();
+      if (running) await testNext();
+    })().catch(error=>console.error("ZTSA next URL continuation failed:",error));
   }
 });
 
