@@ -366,11 +366,16 @@ async function route(req,env){
     return json({ok:true});
   }
   if(p==="/api/agent/jobs/next"&&req.method==="GET"){
-    const next=await env.DB.prepare("SELECT i.id,i.job_id,i.name,i.category,i.url FROM audit_job_items i JOIN audit_jobs j ON j.id=i.job_id WHERE i.organization_id=? AND j.status IN ('queued','running') AND (i.status='queued' OR (i.status='running' AND COALESCE(i.claimed_at,i.created_at)<=datetime('now','-5 minutes'))) ORDER BY CASE WHEN i.status='queued' THEN 0 ELSE 1 END,i.created_at LIMIT 1").bind(orgId).first();
-    if(!next) return json({item:null});
-    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=?,claimed_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='running' AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes'))) AND EXISTS(SELECT 1 FROM audit_jobs WHERE id=audit_job_items.job_id AND status IN ('queued','running'))").bind(identity.id,next.id).run();
-    if(!changed.meta.changes) return json({item:null});
-    await env.DB.prepare("UPDATE audit_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=?").bind(next.job_id).run();
+    const jobId=String(u.searchParams.get("job_id")||"").slice(0,80);
+    if(!jobId) return json({error:"job_id is required"},400);
+    const job=await env.DB.prepare("SELECT id,status FROM audit_jobs WHERE id=? AND organization_id=?").bind(jobId,orgId).first();
+    if(!job) return json({item:null,completed:true});
+    if(job.status==="cancelled"||job.status==="completed") return json({item:null,completed:job.status==="completed",cancelled:job.status==="cancelled"});
+    const next=await env.DB.prepare("SELECT i.id,i.job_id,i.name,i.category,i.url FROM audit_job_items i JOIN audit_jobs j ON j.id=i.job_id WHERE i.organization_id=? AND i.job_id=? AND j.status IN ('queued','running') AND (i.status='queued' OR (i.status='running' AND i.claimed_by=? AND COALESCE(i.claimed_at,i.created_at)<=datetime('now','-5 minutes'))) ORDER BY CASE WHEN i.status='queued' THEN 0 ELSE 1 END,i.created_at LIMIT 1").bind(orgId,jobId,identity.id).first();
+    if(!next) return json({item:null,completed:false});
+    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=?,claimed_at=CURRENT_TIMESTAMP WHERE id=? AND job_id=? AND (status='queued' OR (status='running' AND claimed_by=? AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes'))) AND EXISTS(SELECT 1 FROM audit_jobs WHERE id=audit_job_items.job_id AND status IN ('queued','running'))").bind(identity.id,next.id,jobId,identity.id).run();
+    if(!changed.meta.changes) return json({item:null,completed:false});
+    await env.DB.prepare("UPDATE audit_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=?").bind(jobId).run();
     return json({item:next});
   }
   if(p==="/api/agent/results"&&req.method==="POST"){
@@ -423,8 +428,12 @@ async function route(req,env){
   }
   if(p==="/api/results/reset"&&req.method==="POST"&&!agentPaths){
     if(!["owner","admin"].includes(identity.role||"")) return json({error:"Only organization owners/admins can reset audit results"},403);
+    // Reset must also cancel queued/running work; otherwise an old agent job
+    // can repopulate the results immediately after the user clears the screen.
+    const cancelled=await env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE organization_id=? AND status IN ('queued','running')").bind(orgId).run();
+    await env.DB.prepare("UPDATE audit_jobs SET status='cancelled',completed_at=CURRENT_TIMESTAMP WHERE organization_id=? AND status IN ('queued','running')").bind(orgId).run();
     const r=await env.DB.prepare("DELETE FROM audit_results WHERE organization_id=?").bind(orgId).run();
-    return json({ok:true,deleted:r.meta.changes||0});
+    return json({ok:true,deleted:r.meta.changes||0,cancelled_items:cancelled.meta.changes||0});
   }
   if(p==="/api/results/manual"&&req.method==="POST"&&!agentPaths){
     const b=await body(req),status=String(b.status||"UNCONFIRMED"),item=b.item||{};

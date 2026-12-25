@@ -92,15 +92,27 @@ async function waitForExtensionReady(timeoutMs=20000){
  throw new Error(status&&status!=="Extension detected. Connecting automatically to Cloudflare…"?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
 }
 async function startAudit(list=null,category=""){
+ if(activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running"))throw new Error("A live audit is already running. Stop it before starting another.");
  await waitForExtensionReady();
- const source=list||items.filter(x=>!category||x.category===category);
- const payload=source.map(x=>({name:x.name,category:x.category,url:x.url}));
+ const source=Array.isArray(list)?list:items.filter(x=>!category||x.category===category);
+ const payload=source.map(x=>({name:x.name,category:x.category,url:x.url})).filter(x=>x.url);
  if(!payload.length)throw new Error("No URLs available to test.");
- const r=await window.ZTSAExtension.startTest(payload);
- activeBrowserJobId=r.jobId||null;stopInProgress=false;$("cancelQueued").disabled=false;
- $("progress").textContent="LIVE TEST STARTED · "+r.total+" URL(s). The connected Chrome extension is opening and inspecting websites now.";
- await refresh();
- scheduleRefresh();
+ const controls=["startAll","startSelected","startCategory","cancelQueued"];
+ controls.forEach(id=>{if($(id))$(id).disabled=true;});
+ $("progress").textContent="Submitting "+payload.length+" selected URL(s) to the Chrome background agent…";
+ try{
+  const r=await window.ZTSAExtension.startTest(payload);
+  activeBrowserJobId=r.jobId||null;stopInProgress=false;
+  $("progress").textContent="LIVE TEST RUNNING · 0/"+r.total+" results received. Results will appear automatically as each URL finishes.";
+  await refresh({full:false});
+  scheduleRefresh();
+ }catch(e){
+  activeBrowserJobId=null;
+  throw e;
+ }finally{
+  controls.forEach(id=>{if($(id))$(id).disabled=false;});
+  if($("cancelQueued"))$("cancelQueued").disabled=!activeBrowserJobId;
+ }
 }
 async function recordManual(id,status){
  const x=items.find(i=>String(i.id)===String(id));if(!x)return;
@@ -203,8 +215,8 @@ $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.ur
 $("startAll").onclick=()=>startAudit().catch(e=>$("progress").textContent="Live test could not start: "+e.message);
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
-$("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}if(jobId){try{const stopped=await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});if(stopped.status!=="cancelled"&&stopped.status!=="completed")errors.push("Cloud queue returned "+(stopped.status||"unknown status"));}catch(e){errors.push("Cloud queue: "+e.message);}}activeBrowserJobId=null;await refresh();$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active tab closed · Remaining URLs cancelled · Captured results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=false;}};
-$("resetResults").onclick=async()=>{if(!confirm("Delete all saved audit results for this workspace? This cannot be undone."))return;try{await api("/api/results/reset",{method:"POST",body:"{}"});$("progress").textContent="Saved audit results reset.";await refresh();}catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
+$("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh({full:false});$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active browser tab closed · Remaining URLs cancelled. Saved results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=!jobs.some(x=>x.status==="queued"||x.status==="running");}};
+$("resetResults").onclick=async()=>{if(!confirm("Stop active audits and permanently delete all saved audit results for this workspace? This cannot be undone."))return;try{if(window.ZTSAExtension?.isConnected())await window.ZTSAExtension.stopTest().catch(()=>{});activeBrowserJobId=null;await api("/api/results/reset",{method:"POST",body:"{}"});await refresh({full:false});$("progress").textContent="RESET COMPLETE · Active jobs cancelled and saved results deleted."; }catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
 
 const duration=$("tabDuration");
 if(duration){
