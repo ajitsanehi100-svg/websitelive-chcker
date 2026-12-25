@@ -225,18 +225,30 @@ $("resetResults").onclick=async()=>{
   :"Delete all saved audit results for this workspace? Your URL inventory and categories will be kept. This cannot be undone.";
  if(!window.confirm(confirmText))return;
  const button=$("resetResults");button.disabled=true;button.textContent="Resetting…";stopInProgress=true;
+ let extensionWarning="";
  try{
-  if(window.ZTSAExtension?.isConnected()){
-   const cleared=await window.ZTSAExtension.clearResults();
-   if(!cleared?.ok)throw new Error(cleared?.error||"Chrome agent could not stop cleanly.");
-  }
-  activeBrowserJobId=null;
+  // Clear D1 first so a slow/unresponsive extension can never block the reset UI.
   await api("/api/results/reset",{method:"POST",body:"{}"});
-  selected.clear();results=[];jobs=[];
+  activeBrowserJobId=null;
+  results=[];jobs=[];selected.clear();
+  render();
+  $("progress").textContent="Results cleared from Cloudflare. Cleaning up Chrome agent…";
+  // Extension cleanup is best-effort and bounded; it must not hold Reset in a pending state.
+  if(window.ZTSAExtension?.isConnected()){
+   try{
+    const cleanup=await Promise.race([
+     window.ZTSAExtension.clearResults(),
+     new Promise((_,reject)=>setTimeout(()=>reject(new Error("Chrome agent cleanup timed out")),4000))
+    ]);
+    if(!cleanup?.ok)extensionWarning=cleanup?.error||"Chrome agent cleanup did not confirm.";
+   }catch(e){extensionWarning=e.message||String(e);}
+  }
   await refresh({full:false});
-  $("progress").textContent="RESET COMPLETE · Saved results deleted, active jobs cancelled and pending extension results cleared.";
+  $("progress").textContent=extensionWarning
+   ?"RESET COMPLETE · Cloud results deleted and inventory preserved. Chrome cleanup warning: "+extensionWarning
+   :"RESET COMPLETE · All saved results deleted, active jobs cancelled and pending Chrome results cleared. URL inventory preserved.";
  }catch(e){
-  $("progress").textContent="Could not reset results: "+e.message;
+  $("progress").textContent="Reset failed: "+e.message;
  }finally{
   stopInProgress=false;button.textContent="Reset results";button.disabled=false;
  }
