@@ -11,6 +11,7 @@ let cloudApiBase = "";
 let cloudAgentToken = "";
 let cloudPollBusy = false;
 let cloudPollingPaused = false;
+let cloudPollRetryTimer = null;
 const CLOUD_POLL_ALARM = "zt-cloud-agent-poll";
 chrome.storage.local.get(["tabLifetimeMs"]).then(v => { if (Number.isFinite(v.tabLifetimeMs)) tabLifetimeMs = Math.max(0, Math.min(60000, v.tabLifetimeMs)); });
 const MAX_WAIT_MS = 18000;
@@ -70,6 +71,14 @@ async function flushCloudOutbox(){
     }catch(e){console.warn("ZTSA cloud outbox retained for retry:",e.message);break;}
   }
 }
+function scheduleCloudPoll(delay=2500){
+  if(cloudPollRetryTimer)clearTimeout(cloudPollRetryTimer);
+  if(cloudPollingPaused||!cloudApiBase||!cloudAgentToken)return;
+  cloudPollRetryTimer=setTimeout(()=>{
+    cloudPollRetryTimer=null;
+    if(!running&&activeTabId===null) void pollCloudAgent();
+  },delay);
+}
 async function pollCloudAgent(){
   if(cloudPollingPaused||cloudPollBusy||running||activeTabId!==null||!cloudApiBase||!cloudAgentToken)return;
   cloudPollBusy=true;
@@ -79,9 +88,19 @@ async function pollCloudAgent(){
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next");
     if(cloudPollingPaused)return;
-    if(data.item){queue=[data.item];running=true;await chrome.storage.local.set({queue,running:true});testNext();}
-  }catch(e){console.warn("ZTSA cloud poll:",e.message);}
-  finally{cloudPollBusy=false;}
+    if(data.item){
+      queue=[data.item];running=true;
+      await chrome.storage.local.set({queue,running:true});
+      void testNext();
+    } else {
+      // Keep checking for queued cloud items; do not depend only on the 30-second alarm.
+      scheduleCloudPoll(5000);
+    }
+  }catch(e){
+    console.warn("ZTSA cloud poll:",e.message);
+    // Transient API/D1 errors must not silently stall the remaining URLs.
+    scheduleCloudPoll(5000);
+  }finally{cloudPollBusy=false;}
 }
 
 async function notify(item, status, detail) {
@@ -184,7 +203,7 @@ async function testNext() {
     // Cloud jobs contain one claimable item per URL. Claim the next item immediately
     // after this browser test finishes instead of waiting for Chrome's 30-second alarm.
     if (cloudApiBase && cloudAgentToken && !cloudPollingPaused) {
-      setTimeout(() => pollCloudAgent(), 150);
+      scheduleCloudPoll(250);
     }
     return;
   }
@@ -280,6 +299,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(running||activeTabId!==null){sendResponse({ok:false,error:"A live test is already running."});return;}
       runGeneration++;
       cloudPollingPaused=false;
+      if(cloudPollRetryTimer){clearTimeout(cloudPollRetryTimer);cloudPollRetryTimer=null;}
       const response=await cloudRequest("/api/agent/jobs",{method:"POST",body:JSON.stringify({items:msg.items||[]})});
       sendResponse({ok:true,total:response.total,jobId:response.job_id,cloud:true});
       pollCloudAgent();return;
@@ -290,6 +310,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     } else if (msg.type === "START_TEST") {
       runGeneration++;
       cloudPollingPaused=false;
+      if(cloudPollRetryTimer){clearTimeout(cloudPollRetryTimer);cloudPollRetryTimer=null;}
       if (running || activeTabId !== null) { sendResponse({ok:false,error:"A live test is already running."}); return; }
       queue = msg.items || [];
       running = true;
@@ -299,6 +320,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     } else if (msg.type === "STOP_TEST") {
       // Invalidate any tab creation that is still in flight and prevent the next URL from starting.
       cloudPollingPaused = true;
+      if(cloudPollRetryTimer){clearTimeout(cloudPollRetryTimer);cloudPollRetryTimer=null;}
       runGeneration++;
       running = false;
       queue = [];
