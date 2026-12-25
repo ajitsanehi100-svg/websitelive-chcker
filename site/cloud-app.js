@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,activeBrowserJobId=null,stopInProgress=false,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[],postureSummary={};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
- const r=await fetch(apiBase.replace(/\/$/,"")+path,{cache:"no-store",...options,credentials:"omit",headers:{"Cache-Control":"no-cache","Pragma":"no-cache","Content-Type":"application/json",...(options.headers||{})}});
+ const r=await fetch(apiBase.replace(/\/$/,"")+path,{cache:"no-store",...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
