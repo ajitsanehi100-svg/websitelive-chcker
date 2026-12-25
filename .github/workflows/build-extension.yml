@@ -20,7 +20,7 @@ jobs:
           ref: cloud-saas-foundation
       - name: Validate extension
         run: |
-          node -e "const m=require('./manifest.json'); if(m.manifest_version!==3 || m.version!=='2.4.6') process.exit(1); console.log('Building extension',m.version)"
+          node -e "const m=require('./manifest.json'); if(m.manifest_version!==3 || m.version!=='2.5.0') process.exit(1); console.log('Building extension',m.version)"
           node --check background.js
           node --check content.js
           test -s icon.png
@@ -29,17 +29,17 @@ jobs:
           mkdir -p dist/AISecure-ZTSA-Extension
           cp manifest.json background.js content.js icon.png dist/AISecure-ZTSA-Extension/
           cd dist
-          zip -r AISecure-ZTSA-Chrome-Extension-v2.4.6.zip AISecure-ZTSA-Extension
+          zip -r AISecure-ZTSA-Chrome-Extension-v2.5.0.zip AISecure-ZTSA-Extension
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AISecure-ZTSA-Chrome-Extension-v2.4.6
-          path: dist/AISecure-ZTSA-Chrome-Extension-v2.4.6.zip
+          name: AISecure-ZTSA-Chrome-Extension-v2.5.0
+          path: dist/AISecure-ZTSA-Chrome-Extension-v2.5.0.zip
           if-no-files-found: error
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: extension-v2.4.6
-          name: AISecure ZTSA Chrome Extension v2.4.6
-          files: dist/AISecure-ZTSA-Chrome-Extension-v2.4.6.zip
+          tag_name: extension-v2.5.0
+          name: AISecure ZTSA Chrome Extension v2.5.0
+          files: dist/AISecure-ZTSA-Chrome-Extension-v2.5.0.zip
           generate_release_notes: true

@@ -13,7 +13,7 @@
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/" aria-label="AISecure home"><img src="logo.svg" alt="AISecure logo"><span>AISecure</span></a>
-    <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Cloud URL availability testing · Automatic Chrome extension-based browser verification</p></div>
+    <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Website control centre · Cloud-managed URL audits · Chrome browser execution agent</p></div>
     <div class="header-actions"><span id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</span><a class="download" id="installExtension" href="/download.html">Get Chrome Extension</a></div>
   </div>
 </header>
@@ -33,14 +33,14 @@
   </section>
 
   <section class="panel browser-panel">
-    <div class="browser-heading"><div><h2>Browser testing setup</h2><p>Install the AISecure Chrome extension for automatic background-tab inspection and cleanup.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
+    <div class="browser-heading"><div><h2>Browser testing setup</h2><p>The Chrome extension is a lightweight background agent only. Manage URLs, categories, tests, results and reports from this website.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
     <div class="browser-controls">
       <span id="extensionCommandStatus" class="muted">Install and reload the Chrome extension to enable live browser testing.</span>
     </div>
     <details class="install-help"><summary>How to install the Chrome extension</summary><p id="installHelp">Download the extension-only ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted extension folder, then keep it enabled. Open or reload this AISecure website; it will detect the extension and securely pair it with the cloud workspace automatically. You do not need to open the extension dashboard or enter a pairing code.</p><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></details>
   </section>
 
-  <div class="notice"><strong>Automatic tab handling:</strong> Each website opens in a background tab, is inspected when loaded, then closes after the selected 0–60 seconds. At 0 seconds, it closes immediately after result capture. <strong>Important:</strong> This checks loaded page text for recognizable block-page messages. ACCESS ALLOWED means content loaded without a detected block phrase; BLOCKED means a configured block phrase was detected. This is not a direct gateway policy-log verdict.</div>
+  <div class="notice"><strong>Automatic tab handling:</strong> The website queues selected URLs in Cloudflare. The Chrome agent opens each assigned website in a background tab, inspects it, submits the result and closes the tab after the selected 0–60 seconds. At 0 seconds, it closes immediately after result capture. <strong>Important:</strong> Browser results inspect loaded page text for recognizable block-page messages. ACCESS ALLOWED means content loaded without a detected block phrase; BLOCKED means a configured block phrase was detected. This is not a direct gateway policy-log verdict.</div>
 
   <section class="panel overview-panel">
     <div class="metrics" id="metrics"></div>

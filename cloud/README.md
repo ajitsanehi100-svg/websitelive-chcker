@@ -116,3 +116,8 @@ The website also exposes organization-scoped API actions to cancel a queued audi
 - The deployed frontend includes the 266-record starter seed at `site/seed/compliance-inventory.json`. First-time import happens only after an authenticated owner session and only if inventory is empty.
 - The deployment workflow is manual-only until the Cloudflare API token is repaired and verified. Required GitHub Actions secrets are `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ZTSA_BOOTSTRAP_SECRET`, `ZTSA_OWNER_EMAIL`, and `ZTSA_OWNER_PASSWORD`.
 - Never paste API tokens, bootstrap secrets, or owner passwords into chat or source files. Add them under GitHub repository Settings → Secrets and variables → Actions.
+
+
+## v2.5.0 architecture: website control centre + browser agent
+
+The AISecure website is the control plane and source of truth for URL inventory, categories, imports, selection, audit jobs, results, history, exports and reporting. The Chrome extension is a headless browser execution agent only: it accepts Cloudflare-assigned jobs, opens inactive tabs, inspects loaded page content, submits results through a durable retry outbox, closes tabs and honors stop commands. Extension-local URL inventory, local results, standalone queues and notification UI are not supported. Extension storage is limited to pairing credentials, active job recovery, tab duration and pending result delivery.
