@@ -13,6 +13,65 @@ let cloudActiveJobId = "";
 let cloudPollBusy = false;
 let cloudPollingPaused = false;
 let cloudPollRetryTimer = null;
+let activeNetworkTelemetry = null;
+const NETWORK_CAPTURE_LIMIT = 120;
+function safeNetworkUrl(value){
+  try{
+    const u=new URL(value);
+    for(const k of [...u.searchParams.keys()]) if(/token|auth|key|secret|session|password|code/i.test(k)) u.searchParams.set(k,"[REDACTED]");
+    return u.origin+u.pathname+(u.search?"?"+u.searchParams.toString():"");
+  }catch(_){return String(value||"").slice(0,1000);}
+}
+function safeHeaders(headers){
+  const out={};
+  for(const h of (headers||[])){
+    const name=String(h.name||"").toLowerCase();
+    out[name]=/authorization|cookie|set-cookie|token|api-key|proxy-authorization/i.test(name)?"[REDACTED]":String(h.value||"").slice(0,500);
+  }
+  return out;
+}
+function onNetworkDebuggerEvent(source,method,params){
+  if(!activeNetworkTelemetry||source.tabId!==activeTabId)return;
+  const t=activeNetworkTelemetry,now=Date.now();
+  if(method==="Network.requestWillBeSent"){
+    const prior=params.redirectResponse;
+    if(prior){
+      const old=t.byId[params.requestId];
+      if(old){old.status=prior.status;old.mimeType=prior.mimeType||"";old.redirect=true;old.endedAt=now;}
+    }
+    const rec={url:safeNetworkUrl(params.request.url),method:params.request.method||"GET",type:params.type||"",startedAt:now,status:null,mimeType:"",durationMs:null,failed:false,redirect:false,requestHeaders:safeHeaders(Object.entries(params.request.headers||{}).map(([name,value])=>({name,value})))};
+    t.requests.push(rec);t.requests=t.requests.slice(-NETWORK_CAPTURE_LIMIT);t.byId[params.requestId]=rec;
+  }else if(method==="Network.responseReceived"){
+    const rec=t.byId[params.requestId];if(rec){rec.status=params.response.status;rec.mimeType=params.response.mimeType||"";rec.responseHeaders=safeHeaders(Object.entries(params.response.headers||{}).map(([name,value])=>({name,value})));}
+  }else if(method==="Network.loadingFinished"){
+    const rec=t.byId[params.requestId];if(rec){rec.durationMs=Math.max(0,now-rec.startedAt);rec.encodedDataLength=params.encodedDataLength||0;rec.endedAt=now;}
+  }else if(method==="Network.loadingFailed"){
+    const rec=t.byId[params.requestId];if(rec){rec.failed=true;rec.errorText=String(params.errorText||"Network request failed").slice(0,300);rec.blockedReason=params.blockedReason||"";rec.durationMs=Math.max(0,now-rec.startedAt);rec.endedAt=now;}
+  }
+}
+chrome.debugger.onEvent.addListener(onNetworkDebuggerEvent);
+async function startNetworkCapture(tabId){
+  activeNetworkTelemetry={startedAt:new Date().toISOString(),requests:[],byId:{},capture:"chrome-debugger-network"};
+  try{
+    await chrome.debugger.attach({tabId},"1.3");
+    await chrome.debugger.sendCommand({tabId},"Network.enable",{maxTotalBufferSize:1000000,maxResourceBufferSize:100000});
+    activeNetworkTelemetry.attached=true;
+  }catch(e){
+    activeNetworkTelemetry.attached=false;
+    activeNetworkTelemetry.captureError=String(e?.message||e).slice(0,500);
+  }
+}
+async function finishNetworkCapture(tabId){
+  const t=activeNetworkTelemetry;
+  if(!t)return {capture:"chrome-debugger-network",attached:false,requests:[],captureError:"Capture was not started."};
+  activeNetworkTelemetry=null;
+  const requests=t.requests.map(({startedAt,endedAt,...r})=>r);
+  const summary={capture:t.capture,attached:!!t.attached,startedAt:t.startedAt,endedAt:new Date().toISOString(),requestCount:requests.length,failedCount:requests.filter(x=>x.failed).length,statusCounts:{},requests,captureError:t.captureError||""};
+  for(const r of requests)if(Number.isFinite(r.status)){const k=String(r.status);summary.statusCounts[k]=(summary.statusCounts[k]||0)+1;}
+  if(t.attached){try{await chrome.debugger.detach({tabId});}catch(e){summary.detachError=String(e?.message||e).slice(0,300);}}
+  return summary;
+}
+
 const CLOUD_POLL_ALARM = "zt-cloud-agent-poll";
 chrome.storage.local.get(["tabLifetimeMs"]).then(v => { if (Number.isFinite(v.tabLifetimeMs)) tabLifetimeMs = Math.max(0, Math.min(60000, v.tabLifetimeMs)); });
 const MAX_WAIT_MS = 18000;
@@ -107,7 +166,9 @@ async function saveResult(status, detail) {
     throw new Error("Cloudflare pairing is required; start tests from the AISecure website.");
   }
   resultSavedForActive = true;
+  const networkTelemetry = activeTabId!==null ? await finishNetworkCapture(activeTabId) : {capture:"chrome-debugger-network",attached:false,requests:[]};
   const pending = {
+    telemetry: {network:networkTelemetry},
     result_id: crypto.randomUUID(),
     item: {id: activeItem.id, url: activeItem.url},
     status, detail,
@@ -189,7 +250,7 @@ async function testNext() {
   resultSavedForActive = false;
   const url = /^https?:\/\//i.test(item.url) ? item.url : "https://" + item.url;
   try {
-    const tab = await chrome.tabs.create({url, active:false});
+    const tab = await chrome.tabs.create({url:"about:blank", active:false});
     // Stop may be pressed while Chrome is still creating the background tab.
     if (!running || generation !== runGeneration) {
       try { await chrome.tabs.remove(tab.id); } catch (_) {}
@@ -197,6 +258,8 @@ async function testNext() {
       return;
     }
     activeTabId = tab.id;
+    await startNetworkCapture(tab.id);
+    await chrome.tabs.update(tab.id,{url});
     // Inspect if the page has not completed within 18 seconds.
     inspectTimer = setTimeout(() => {
       if (activeTabId === tab.id && !resultSavedForActive) inspectActive();
