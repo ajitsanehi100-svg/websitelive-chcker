@@ -274,12 +274,27 @@ function scheduleRefresh(){
  if(refreshTimer)clearTimeout(refreshTimer);
  if(!userSession)return;
  if(extensionReady&&!window.ZTSAExtension?.isCloudPaired())autoConnectExtension();
- const active=jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=active?2500:60000;
+ const active=!!activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running");
+ const delay=active?1200:60000;
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
-   try{await refresh({full:false});}
-   catch(e){setConnected(false,"Cloud refresh failed: "+e.message);}
+   try{
+    await refresh({full:false});
+    if(activeBrowserJobId){
+     const job=jobs.find(x=>String(x.id)===String(activeBrowserJobId));
+     if(job){
+      const done=Number(job.completed_count||0),total=Number(job.total_count||0);
+      if(job.status==="completed"||job.status==="cancelled"){
+       $("progress").textContent=(job.status==="completed"?"LIVE TEST COMPLETED":"LIVE TEST CANCELLED")+" · "+done+"/"+total+" results saved.";
+       activeBrowserJobId=null;
+      }else{
+       $("progress").textContent="LIVE TEST RUNNING · "+done+"/"+total+" results saved. Dashboard is refreshing automatically.";
+      }
+     }else{
+      $("progress").textContent="LIVE TEST RUNNING · Waiting for Cloudflare job status and browser results…";
+     }
+    }
+   }catch(e){$("progress").textContent="Live result refresh failed: "+e.message;}
   }
   scheduleRefresh();
  },delay);
