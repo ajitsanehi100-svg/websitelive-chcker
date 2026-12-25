@@ -7,10 +7,6 @@
     if(event.source!==window||event.origin!==SITE_ORIGIN)return;
     const data=event.data||{};
     if(data.source!=="ZTSA_WEBSITE")return;
-    if(data.type==="OPEN_AUDITOR"){
-      chrome.runtime.sendMessage({type:"OPEN_DASHBOARD"},()=>window.postMessage({source:"ZTSA_EXTENSION",type:"OPEN_RESULT",ok:!chrome.runtime.lastError},SITE_ORIGIN));
-      return;
-    }
     if(!FORWARDED_COMMANDS.has(data.type))return;
     const message={...data};
     delete message.source;
