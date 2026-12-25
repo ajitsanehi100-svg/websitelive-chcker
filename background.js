@@ -30,45 +30,43 @@ function safeHeaders(headers){
   }
   return out;
 }
-function onNetworkDebuggerEvent(source,method,params){
-  if(!activeNetworkTelemetry||source.tabId!==activeTabId)return;
-  const t=activeNetworkTelemetry,now=Date.now();
-  if(method==="Network.requestWillBeSent"){
-    const prior=params.redirectResponse;
-    if(prior){
-      const old=t.byId[params.requestId];
-      if(old){old.status=prior.status;old.mimeType=prior.mimeType||"";old.redirect=true;old.endedAt=now;}
-    }
-    const rec={url:safeNetworkUrl(params.request.url),method:params.request.method||"GET",type:params.type||"",startedAt:now,status:null,mimeType:"",durationMs:null,failed:false,redirect:false,requestHeaders:safeHeaders(Object.entries(params.request.headers||{}).map(([name,value])=>({name,value})))};
-    t.requests.push(rec);t.requests=t.requests.slice(-NETWORK_CAPTURE_LIMIT);t.byId[params.requestId]=rec;
-  }else if(method==="Network.responseReceived"){
-    const rec=t.byId[params.requestId];if(rec){rec.status=params.response.status;rec.mimeType=params.response.mimeType||"";rec.responseHeaders=safeHeaders(Object.entries(params.response.headers||{}).map(([name,value])=>({name,value})));}
-  }else if(method==="Network.loadingFinished"){
-    const rec=t.byId[params.requestId];if(rec){rec.durationMs=Math.max(0,now-rec.startedAt);rec.encodedDataLength=params.encodedDataLength||0;rec.endedAt=now;}
-  }else if(method==="Network.loadingFailed"){
-    const rec=t.byId[params.requestId];if(rec){rec.failed=true;rec.errorText=String(params.errorText||"Network request failed").slice(0,300);rec.blockedReason=params.blockedReason||"";rec.durationMs=Math.max(0,now-rec.startedAt);rec.endedAt=now;}
+// Passive webRequest telemetry avoids debugger-attach conflicts with DevTools/other extensions.
+// Every listener is scoped to the single active AISecure test tab.
+function recordNetworkRequest(details){
+  const t=activeNetworkTelemetry;
+  if(!t||details.tabId!==activeTabId||!t.attached)return;
+  const key=details.requestId;
+  let rec=t.byId[key];
+  if(!rec){
+    rec={url:safeNetworkUrl(details.url),method:details.method||"GET",type:details.type||"",startedAt:details.timeStamp||Date.now(),status:null,mimeType:"",durationMs:null,failed:false,redirect:false};
+    t.byId[key]=rec;t.requests.push(rec);
+    if(t.requests.length>NETWORK_CAPTURE_LIMIT)t.requests.shift();
   }
+  return rec;
 }
-chrome.debugger.onEvent.addListener(onNetworkDebuggerEvent);
+chrome.webRequest.onBeforeRequest.addListener(details=>{recordNetworkRequest(details);},{urls:["http://*/*","https://*/*"]});
+chrome.webRequest.onBeforeRedirect.addListener(details=>{
+  const r=recordNetworkRequest(details);if(r){r.status=details.statusCode;r.redirect=true;r.redirectUrl=safeNetworkUrl(details.redirectUrl);}
+},{urls:["http://*/*","https://*/*"]});
+chrome.webRequest.onHeadersReceived.addListener(details=>{
+  const r=recordNetworkRequest(details);if(r){r.status=details.statusCode;r.responseHeaders=safeHeaders(details.responseHeaders||[]);r.mimeType=(details.responseHeaders||[]).find(h=>String(h.name).toLowerCase()==="content-type")?.value||"";}
+},{urls:["http://*/*","https://*/*"]},["responseHeaders"]);
+chrome.webRequest.onCompleted.addListener(details=>{
+  const r=recordNetworkRequest(details);if(r){r.status=details.statusCode;r.durationMs=Math.max(0,(details.timeStamp||Date.now())-r.startedAt);r.encodedDataLength=details.responseSize||0;}
+},{urls:["http://*/*","https://*/*"]});
+chrome.webRequest.onErrorOccurred.addListener(details=>{
+  const r=recordNetworkRequest(details);if(r){r.failed=true;r.errorText=String(details.error||"Network request failed").slice(0,300);r.blockedReason=details.ip||"";r.durationMs=Math.max(0,(details.timeStamp||Date.now())-r.startedAt);}
+},{urls:["http://*/*","https://*/*"]});
 async function startNetworkCapture(tabId){
-  activeNetworkTelemetry={startedAt:new Date().toISOString(),requests:[],byId:{},capture:"chrome-debugger-network"};
-  try{
-    await chrome.debugger.attach({tabId},"1.3");
-    await chrome.debugger.sendCommand({tabId},"Network.enable",{maxTotalBufferSize:1000000,maxResourceBufferSize:100000});
-    activeNetworkTelemetry.attached=true;
-  }catch(e){
-    activeNetworkTelemetry.attached=false;
-    activeNetworkTelemetry.captureError=String(e?.message||e).slice(0,500);
-  }
+  activeNetworkTelemetry={startedAt:new Date().toISOString(),requests:[],byId:{},capture:"chrome-webRequest",attached:true,captureError:""};
 }
 async function finishNetworkCapture(tabId){
   const t=activeNetworkTelemetry;
-  if(!t)return {capture:"chrome-debugger-network",attached:false,requests:[],captureError:"Capture was not started."};
+  if(!t)return {capture:"chrome-webRequest",attached:false,requests:[],captureError:"Capture was not started."};
   activeNetworkTelemetry=null;
-  const requests=t.requests.map(({startedAt,endedAt,...r})=>r);
+  const requests=t.requests.map(({startedAt,...r})=>r);
   const summary={capture:t.capture,attached:!!t.attached,startedAt:t.startedAt,endedAt:new Date().toISOString(),requestCount:requests.length,failedCount:requests.filter(x=>x.failed).length,statusCounts:{},requests,captureError:t.captureError||""};
   for(const r of requests)if(Number.isFinite(r.status)){const k=String(r.status);summary.statusCounts[k]=(summary.statusCounts[k]||0)+1;}
-  if(t.attached){try{await chrome.debugger.detach({tabId});}catch(e){summary.detachError=String(e?.message||e).slice(0,300);}}
   return summary;
 }
 
