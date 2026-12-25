@@ -279,6 +279,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ok:true,seconds:tabLifetimeMs/1000});
     } else if (msg.type === "START_TEST") {
       sendResponse({ok:false,error:"Cloudflare pairing is required. Start tests from the AISecure website."});
+    } else if (msg.type === "CLEAR_RESULTS") {
+      // Reset is destructive: stop without generating an UNCONFIRMED result,
+      // discard any unsent result outbox, and close the active test tab safely.
+      cloudPollingPaused = true;
+      cloudActiveJobId = "";
+      if (cloudPollRetryTimer) { clearTimeout(cloudPollRetryTimer); cloudPollRetryTimer = null; }
+      runGeneration++;
+      running = false;
+      queue = [];
+      const tabId = activeTabId;
+      activeTabId = null;
+      activeItem = null;
+      resultSavedForActive = false;
+      if (inspectTimer) clearTimeout(inspectTimer);
+      inspectTimer = null;
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = null;
+      await chrome.alarms.clear(CLOSE_ALARM);
+      await chrome.storage.local.set({queue:[],running:false,cloudPollingPaused:true,cloudOutbox:[]});
+      await chrome.storage.local.remove(["cloudActiveJobId"]);
+      if (tabId !== null) { try { await chrome.tabs.remove(tabId); } catch (_) {} }
+      sendResponse({ok:true,cleared:true});
+      return;
     } else if (msg.type === "STOP_TEST") {
       // Invalidate any tab creation that is still in flight and prevent the next URL from starting.
       cloudPollingPaused = true;
