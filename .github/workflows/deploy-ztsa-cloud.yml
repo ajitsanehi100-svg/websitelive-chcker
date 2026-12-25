@@ -1,7 +1,11 @@
 name: Deploy and initialize ZTSA Cloud
 
 on:
-  # Deploy only when deliberately started after Cloudflare credentials are verified.
+  push:
+    branches: [cloud-saas-foundation]
+    paths:
+      - "cloud/**"
+      - ".github/workflows/deploy-ztsa-cloud.yml"
   workflow_dispatch:
 
 permissions:
