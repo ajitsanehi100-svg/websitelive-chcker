@@ -29,17 +29,17 @@ jobs:
           mkdir -p dist/AISecure-ZTSA-Extension
           cp manifest.json background.js content.js icon.png dist/AISecure-ZTSA-Extension/
           cd dist
-          zip -r AISecure-ZTSA-Chrome-Extension-v2.5.0.zip AISecure-ZTSA-Extension
+          zip -r AISecure-ZTSA-Chrome-Extension-v${{ steps.metadata.outputs.version }}.zip AISecure-ZTSA-Extension
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AISecure-ZTSA-Chrome-Extension-v2.5.0
+          name: AISecure-ZTSA-Chrome-Extension-v${{ steps.metadata.outputs.version }}
           path: dist/AISecure-ZTSA-Chrome-Extension-v2.5.0.zip
           if-no-files-found: error
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: extension-v2.5.0
-          name: AISecure ZTSA Chrome Extension v2.5.0
+          tag_name: extension-v${{ steps.metadata.outputs.version }}
+          name: AISecure ZTSA Chrome Extension v${{ steps.metadata.outputs.version }}
           files: dist/AISecure-ZTSA-Chrome-Extension-v2.5.0.zip
           generate_release_notes: true
