@@ -296,6 +296,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ok:true,stopped:true});
     } else if (["GET_STATE","SET_ITEMS","ADD_ITEMS","CLEAR_RESULTS"].includes(msg.type)) {
       sendResponse({ok:false,error:"URL inventory and results are managed only by the AISecure website."});
+    }
   })().catch(error=>{
     console.error("AISecure extension command failed:",msg?.type,error);
     try{sendResponse({ok:false,error:String(error?.message||error||"Extension command failed")});}catch(_){}
