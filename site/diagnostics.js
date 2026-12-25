@@ -70,7 +70,9 @@ function advice(x){
  if(!items.length)items.push("No obvious failure was identified from the Cloudflare-origin HTTP check. Compare with the user's browser, corporate proxy, DNS and ZTSA path if the issue is user-specific.");
  return items;
 }
-$("runFullDiag").onclick=runSystemDiagnostics;\nwindow.addEventListener("load",()=>setTimeout(runSystemDiagnostics,900));\n$("runDiag").onclick=async()=>{
+$("runFullDiag").onclick=runSystemDiagnostics;
+window.addEventListener("load",()=>setTimeout(runSystemDiagnostics,900));
+$("runDiag").onclick=async()=>{
  const url=$("diagUrl").value.trim();if(!url){$("diagStatus").textContent="Enter a URL first.";return;}
  $("runDiag").disabled=true;$("diagStatus").textContent="Running Cloudflare-origin diagnostics…";$("report").hidden=true;$("eventLog").innerHTML="";
  const started=performance.now();log("Diagnostic started for "+url);log("Validating URL and public-host restrictions");
