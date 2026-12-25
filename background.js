@@ -94,8 +94,11 @@ async function pollCloudAgent(){
       queue=[data.item];running=true;
       await chrome.storage.local.set({queue,running:true});
       void testNext();
+    } else if(data.completed || data.cancelled){
+      cloudActiveJobId="";
+      await chrome.storage.local.remove(["cloudActiveJobId"]);
     } else {
-      // Keep checking for queued cloud items; do not depend only on the 30-second alarm.
+      // Retry only this active job; never consume another user's/stale job.
       scheduleCloudPoll(1200);
     }
   }catch(e){
