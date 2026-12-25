@@ -6,6 +6,55 @@ function row(k,v){return "<tr><th>"+esc(k)+"</th><td>"+esc(v??"—")+"</td></tr>
 function log(message,kind="info"){
  const li=document.createElement("li"),time=new Date().toLocaleTimeString();li.className="event-"+kind;li.textContent=time+" — "+message;$("eventLog").prepend(li);
 }
+const API_BASE="https://api.aisecureclouds.com";
+function systemRow(layer,status,details,latency="—"){
+ const tr=document.createElement("tr");
+ [layer,status,details,latency].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??"—");tr.appendChild(td);});
+ $("systemRows").appendChild(tr);
+}
+async function timedFetch(url,options={}){
+ const t=performance.now();const response=await fetch(url,{cache:"no-store",...options});
+ return {response,ms:Math.round(performance.now()-t)};
+}
+function renderNetwork(){
+ const entries=performance.getEntriesByType("resource").slice(-40).reverse();
+ $("networkRows").innerHTML=entries.map(e=>"<tr><td>"+esc(e.name)+"</td><td>"+esc(e.initiatorType)+"</td><td>"+esc(Math.round(e.duration))+" ms</td><td>"+esc(e.transferSize?Math.round(e.transferSize)+" bytes":"Not exposed / cached")+"</td></tr>").join("")||'<tr><td colspan="4">No resource timing entries.</td></tr>';
+}
+async function runSystemDiagnostics(){
+ $("runFullDiag").disabled=true;$("systemStatus").textContent="Running checks…";$("systemRows").innerHTML="";log("Full system diagnostics started.");
+ const origin=location.origin;
+ systemRow("Website origin",location.protocol==="https:"?"PASS":"FAIL",origin+" · "+location.host, "—");
+ log("Website origin: "+origin,location.protocol==="https:"?"success":"error");
+ const nav=performance.getEntriesByType("navigation")[0];
+ systemRow("Browser navigation", "INFO","Redirects: "+(nav?.redirectCount??"not exposed")+" · DNS "+(nav?Math.round(nav.domainLookupEnd-nav.domainLookupStart):"—")+" ms · TLS "+(nav?Math.round(nav.connectEnd-nav.secureConnectionStart||0):"—")+" ms",nav?Math.round(nav.duration)+" ms":"—");
+ try{
+  const t=performance.now();const ext=window.ZTSAExtension;
+  if(!ext||!ext.isConnected()){systemRow("Chrome extension","NOT DETECTED","Extension bridge did not receive READY handshake. Check extension enabled, site access and reload.");log("Extension READY handshake not detected.","error");}
+  else{
+   let cloud="not checked";
+   try{const st=await ext.getCloudStatus();cloud=st.cloudConnected?"Cloud paired":"Extension detected; Cloud not paired";systemRow("Chrome extension","CONNECTED","Bridge READY · "+cloud,Math.round(performance.now()-t)+" ms");log("Extension handshake OK; "+cloud,"success");}
+   catch(e){systemRow("Chrome extension","PARTIAL","Extension responds to page, but Cloud status failed: "+e.message,Math.round(performance.now()-t)+" ms");log("Extension Cloud status error: "+e.message,"error");}
+  }
+ }catch(e){systemRow("Chrome extension","ERROR",e.message);}
+ try{
+  const {response,ms}=await timedFetch(API_BASE+"/api/health");
+  const data=await response.json().catch(()=>({}));
+  const ok=response.ok&&data.ok===true&&data.database==="connected";
+  systemRow("Cloudflare API / D1",ok?"PASS":"FAIL","HTTP "+response.status+" · "+(data.service||"unknown")+" · DB "+(data.database||"unknown")+" · "+(data.version||""),ms+" ms");
+  log("API health HTTP "+response.status+"; database "+(data.database||"unknown"),ok?"success":"error");
+ }catch(e){systemRow("Cloudflare API / D1","FAIL",e.message,"—");log("API health fetch failed: "+e.message,"error");}
+ try{
+  // POST JSON intentionally exercises the same browser CORS preflight path used by the URL test API.
+  const {response,ms}=await timedFetch(API_BASE+"/api/url-check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({urls:["https://example.com"]})});
+  const data=await response.json().catch(()=>({}));
+  systemRow("Browser → API CORS / route",response.ok?"PASS":"HTTP ERROR","POST /api/url-check · HTTP "+response.status+" · "+(data.error||"CORS and route accepted"),ms+" ms");
+  log("Browser CORS/API POST check HTTP "+response.status,response.ok?"success":"error");
+ }catch(e){systemRow("Browser → API CORS / route","FAIL",e.message,"—");log("Browser-to-API request failed. Likely CORS, DNS, TLS, browser extension or network route: "+e.message,"error");}
+ renderNetwork();
+ $("systemStatus").textContent="System diagnostics complete · "+new Date().toLocaleString();
+ log("System diagnostics completed.","success");
+ $("runFullDiag").disabled=false;
+}
 function advice(x){
  const items=[];
  if(x.error_type==="INVALID_URL")items.push("Check the URL syntax and include https:// or http://.");
@@ -21,7 +70,7 @@ function advice(x){
  if(!items.length)items.push("No obvious failure was identified from the Cloudflare-origin HTTP check. Compare with the user's browser, corporate proxy, DNS and ZTSA path if the issue is user-specific.");
  return items;
 }
-$("runDiag").onclick=async()=>{
+$("runFullDiag").onclick=runSystemDiagnostics;\nwindow.addEventListener("load",()=>setTimeout(runSystemDiagnostics,900));\n$("runDiag").onclick=async()=>{
  const url=$("diagUrl").value.trim();if(!url){$("diagStatus").textContent="Enter a URL first.";return;}
  $("runDiag").disabled=true;$("diagStatus").textContent="Running Cloudflare-origin diagnostics…";$("report").hidden=true;$("eventLog").innerHTML="";
  const started=performance.now();log("Diagnostic started for "+url);log("Validating URL and public-host restrictions");
