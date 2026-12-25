@@ -23,7 +23,7 @@
   function command(type,payload={}){
     if(!connected)return Promise.reject(new Error("Chrome extension is not connected."));
     const requestId=String(nextId++);
-    const timeoutMs=type==="CLOUD_CONFIG"||type==="CLOUD_PAIR"?20000:type==="START_TEST"?10000:5000;
+    const timeoutMs=type==="CLOUD_CONFIG"||type==="CLOUD_PAIR"?45000:type==="START_TEST"?45000:type==="STOP_TEST"?20000:15000;
     return new Promise((resolve,reject)=>{
       pending.set(requestId,result=>result.ok?resolve(result):reject(new Error(result.error||"Extension command failed.")));
       window.postMessage({source:"ZTSA_WEBSITE",type,requestId,...payload},location.origin);
