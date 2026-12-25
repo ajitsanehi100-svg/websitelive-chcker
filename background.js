@@ -14,7 +14,7 @@ let cloudPollBusy = false;
 let cloudPollingPaused = false;
 let cloudPollRetryTimer = null;
 let activeNetworkTelemetry = null;
-const NETWORK_CAPTURE_LIMIT = 120;
+const NETWORK_CAPTURE_LIMIT = 30;
 function safeNetworkUrl(value){
   try{
     const u=new URL(value);
@@ -26,7 +26,7 @@ function safeHeaders(headers){
   const out={};
   for(const h of (headers||[])){
     const name=String(h.name||"").toLowerCase();
-    out[name]=/authorization|cookie|set-cookie|token|api-key|proxy-authorization/i.test(name)?"[REDACTED]":String(h.value||"").slice(0,500);
+    if(["content-type","content-length","location","server","via","x-cache","cf-ray","x-request-id"].includes(name)) out[name]=String(h.value||"").slice(0,160);
   }
   return out;
 }
