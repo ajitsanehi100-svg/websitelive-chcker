@@ -191,10 +191,10 @@ async function autoConnectExtension(){
  autoConnectInFlight=true;
  try{
   const status=await window.ZTSAExtension.getCloudStatus();
-  if(status.cloudConnected){autoConnectRetryAfter=0;$("extensionCommandStatus").textContent="Chrome extension connected directly to Cloudflare. Live browser testing is ready.";return;}
+  if(status.cloudConnected){autoConnectRetryAfter=0;$("extensionCommandStatus").textContent="Chrome extension connected directly to Cloudflare. Live browser testing is ready.";$("pairCodeDisplay").textContent="Chrome extension: connected · background agent online";return;}
   let installId=localStorage.getItem("aisecure_extension_install_id");
   if(!installId){installId=crypto.randomUUID();localStorage.setItem("aisecure_extension_install_id",installId);}
-  const enrolled=await api("/api/agents/enroll",{method:"POST",body:JSON.stringify({install_id:installId,version:"2.4.1"})});
+  const enrolled=await api("/api/agents/enroll",{method:"POST",body:JSON.stringify({install_id:installId,version:"2.5.0"})});
   await window.ZTSAExtension.configure(apiBase,enrolled.agent_token,enrolled.agent_id);
   const confirmed=await window.ZTSAExtension.getCloudStatus();
   if(!confirmed.cloudConnected)throw new Error("Extension did not confirm its Cloudflare agent token.");
