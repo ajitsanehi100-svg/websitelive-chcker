@@ -216,7 +216,26 @@ $("startAll").onclick=()=>startAudit().catch(e=>$("progress").textContent="Live 
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
 $("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh({full:false});$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active browser tab closed · Remaining URLs cancelled. Saved results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=!jobs.some(x=>x.status==="queued"||x.status==="running");}};
-$("resetResults").onclick=async()=>{if(!confirm("Stop active audits and permanently delete all saved audit results for this workspace? This cannot be undone."))return;try{if(window.ZTSAExtension?.isConnected())await window.ZTSAExtension.stopTest().catch(()=>{});activeBrowserJobId=null;await api("/api/results/reset",{method:"POST",body:"{}"});await refresh({full:false});$("progress").textContent="RESET COMPLETE · Active jobs cancelled and saved results deleted."; }catch(e){$("progress").textContent="Could not reset results: "+e.message;}};
+$("resetResults").onclick=async()=>{
+ if(stopInProgress)return;
+ if(!confirm("Stop active audits and permanently delete all saved audit results for this workspace? This cannot be undone."))return;
+ const button=$("resetResults");button.disabled=true;button.textContent="Resetting…";stopInProgress=true;
+ try{
+  if(window.ZTSAExtension?.isConnected()){
+   const cleared=await window.ZTSAExtension.clearResults();
+   if(!cleared?.ok)throw new Error(cleared?.error||"Chrome agent could not stop cleanly.");
+  }
+  activeBrowserJobId=null;
+  await api("/api/results/reset",{method:"POST",body:"{}"});
+  selected.clear();results=[];jobs=[];
+  await refresh({full:false});
+  $("progress").textContent="RESET COMPLETE · Saved results deleted, active jobs cancelled and pending extension results cleared.";
+ }catch(e){
+  $("progress").textContent="Could not reset results: "+e.message;
+ }finally{
+  stopInProgress=false;button.textContent="Reset results";button.disabled=false;
+ }
+};
 
 const duration=$("tabDuration");
 if(duration){
