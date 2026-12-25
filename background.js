@@ -48,20 +48,6 @@ async function loadCloudConfig(){
   cloudActiveJobId=saved.cloudActiveJobId||"";
   if(cloudApiBase&&cloudAgentToken) await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
 }
-async function syncCloudInventory(){
-  if(!cloudApiBase||!cloudAgentToken)return;
-  const [inv,res]=await Promise.all([
-    cloudRequest("/api/agent/inventory"),
-    cloudRequest("/api/agent/results?limit=2000").catch(()=>({results:[]}))
-  ]);
-  const latest=new Map();
-  for(const r of (res.results||[])){if(!latest.has(r.url))latest.set(r.url,r);}
-  const items=(inv.items||[]).map(x=>{
-    const r=latest.get(x.url);
-    return {...x,status:r?.status||"NOT TESTED",detail:r?.detail||"Cloud inventory item",timestamp:r?.tested_at||""};
-  });
-  await chrome.storage.local.set({items});
-}
 async function flushCloudOutbox(){
   if(!cloudApiBase||!cloudAgentToken)return;
   const state=await chrome.storage.local.get(["cloudOutbox"]);
@@ -86,7 +72,6 @@ async function pollCloudAgent(){
   cloudPollBusy=true;
   try{
     await flushCloudOutbox();
-    await syncCloudInventory();
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next?job_id="+encodeURIComponent(cloudActiveJobId));
     if(cloudPollingPaused)return;
@@ -282,7 +267,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(!apiBase.startsWith("https://")||!agentToken){sendResponse({ok:false,error:"Invalid secure Cloudflare connection settings."});return;}
       cloudApiBase=apiBase;cloudAgentToken=agentToken;
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:String(msg.agentId||"")});
-      await syncCloudInventory();
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
       sendResponse({ok:true,connected:true,agentId:msg.agentId||""});return;
     } else if (msg.type === "CLOUD_PAIR") {
@@ -293,7 +277,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(!response.ok){sendResponse({ok:false,error:data.error||"Pairing failed"});return;}
       cloudApiBase=apiBase;cloudAgentToken=data.agent_token;
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:data.agent_id});
-      await syncCloudInventory();
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
       sendResponse({ok:true,agentId:data.agent_id});return;
     } else if (msg.type === "CLOUD_STATUS") {
@@ -318,15 +301,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.storage.local.set({tabLifetimeMs});
       sendResponse({ok:true,seconds:tabLifetimeMs/1000});
     } else if (msg.type === "START_TEST") {
-      runGeneration++;
-      cloudPollingPaused=false;
-      if(cloudPollRetryTimer){clearTimeout(cloudPollRetryTimer);cloudPollRetryTimer=null;}
-      if (running || activeTabId !== null) { sendResponse({ok:false,error:"A live test is already running."}); return; }
-      queue = msg.items || [];
-      running = true;
-      await chrome.storage.local.set({queue,running:true});
-      sendResponse({ok:true,total:queue.length});
-      testNext();
+      sendResponse({ok:false,error:"Cloud pairing is required. Start browser tests from the AISecure cloud website."});
     } else if (msg.type === "STOP_TEST") {
       // Invalidate any tab creation that is still in flight and prevent the next URL from starting.
       cloudPollingPaused = true;
@@ -342,27 +317,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (activeTabId !== null) await closeActiveTabAndContinue();
       sendResponse({ok:true,stopped:true});
-    } else if (msg.type === "GET_STATE") {
-      const s = await chrome.storage.local.get(["items","queue","running"]);
-      sendResponse({items:s.items||[],queue:s.queue||[],running:!!s.running});
-    } else if (msg.type === "SET_ITEMS") {
-      await chrome.storage.local.set({items:msg.items||[]});
-      sendResponse({ok:true});
-    } else if (msg.type === "ADD_ITEMS") {
-      const s = await chrome.storage.local.get(["items"]);
-      const old=s.items||[], map=new Map(old.map(x=>[x.url.toLowerCase(),x]));
-      for (const x of (msg.items||[])) {
-        const key=x.url.toLowerCase();
-        if (!map.has(key)) map.set(key,x);
-      }
-      const merged=[...map.values()];
-      await chrome.storage.local.set({items:merged});
-      sendResponse({ok:true,count:merged.length});
-    } else if (msg.type === "CLEAR_RESULTS") {
-      const s=await chrome.storage.local.get(["items"]);
-      const items=(s.items||[]).map(x=>({...x,status:"NOT TESTED",detail:"Not tested yet",timestamp:""}));
-      await chrome.storage.local.set({items});
-      sendResponse({ok:true});
     }
   })().catch(error=>{
     console.error("AISecure extension command failed:",msg?.type,error);
