@@ -218,7 +218,11 @@ $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("
 $("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh({full:false});$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active browser tab closed · Remaining URLs cancelled. Saved results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=!jobs.some(x=>x.status==="queued"||x.status==="running");}};
 $("resetResults").onclick=async()=>{
  if(stopInProgress)return;
- if(!confirm("Stop active audits and permanently delete all saved audit results for this workspace? This cannot be undone."))return;
+ const hasActiveAudit=!!activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running");
+ const confirmText=hasActiveAudit
+  ?"Stop the active audit and delete all saved audit results? Your URL inventory will be kept. This cannot be undone."
+  :"Delete all saved audit results for this workspace? Your URL inventory and categories will be kept. This cannot be undone.";
+ if(!window.confirm(confirmText))return;
  const button=$("resetResults");button.disabled=true;button.textContent="Resetting…";stopInProgress=true;
  try{
   if(window.ZTSAExtension?.isConnected()){
