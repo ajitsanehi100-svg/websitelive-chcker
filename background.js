@@ -34,10 +34,18 @@ const BLOCK_PATTERNS = [
 
 async function cloudRequest(path, options={}) {
   if (!cloudApiBase || !cloudAgentToken) throw new Error("Cloud agent is not paired.");
-  const response=await fetch(cloudApiBase.replace(/\/$/,"")+path,{
-    ...options,
-    headers:{"Content-Type":"application/json","Authorization":"Bearer "+cloudAgentToken,...(options.headers||{})}
-  });
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  let response;
+  try{
+    response=await fetch(cloudApiBase.replace(/\/$/,"")+path,{
+      ...options,signal:controller.signal,
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+cloudAgentToken,...(options.headers||{})}
+    });
+  }catch(error){
+    if(error?.name==="AbortError")throw new Error("Cloud API request timed out after 15 seconds. Check the extension's Cloudflare pairing and API connection.");
+    throw error;
+  }finally{clearTimeout(timeout);}
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.error||("Cloud API error "+response.status));
   return data;
