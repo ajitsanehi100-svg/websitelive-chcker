@@ -1,6 +1,7 @@
 
 let queue = [];
 let running = false;
+let runGeneration = 0;
 let activeTabId = null;
 let activeItem = null;
 let inspectTimer = null;
@@ -173,6 +174,7 @@ async function closeActiveTabAndContinue() {
 
 async function testNext() {
   if (!running || activeTabId !== null) return;
+  const generation = runGeneration;
   const item = queue.shift();
   await chrome.storage.local.set({queue, running});
   if (!item) {
@@ -191,6 +193,12 @@ async function testNext() {
   const url = /^https?:\/\//i.test(item.url) ? item.url : "https://" + item.url;
   try {
     const tab = await chrome.tabs.create({url, active:false});
+    // Stop may be pressed while Chrome is still creating the background tab.
+    if (!running || generation !== runGeneration) {
+      try { await chrome.tabs.remove(tab.id); } catch (_) {}
+      if (activeItem === item) { activeItem = null; resultSavedForActive = false; }
+      return;
+    }
     activeTabId = tab.id;
     // Inspect if the page has not completed within 18 seconds.
     inspectTimer = setTimeout(() => {
@@ -262,13 +270,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
       sendResponse({ok:true,agentId:data.agent_id});return;
     } else if (msg.type === "CLOUD_STATUS") {
-      sendResponse({connected:!!(cloudApiBase&&cloudAgentToken),apiBase:cloudApiBase});return;
+      const paired=!!(cloudApiBase&&cloudAgentToken);
+      sendResponse({connected:paired,cloudConnected:paired,apiBase:cloudApiBase});return;
     } else if (msg.type === "CLOUD_DISCONNECT") {
       cloudApiBase="";cloudAgentToken="";
       await chrome.storage.local.remove(["cloudApiBase","cloudAgentToken","cloudAgentId"]);
       await chrome.alarms.clear(CLOUD_POLL_ALARM);sendResponse({ok:true});return;
     } else if (msg.type === "START_TEST" && cloudApiBase && cloudAgentToken) {
       if(running||activeTabId!==null){sendResponse({ok:false,error:"A live test is already running."});return;}
+      runGeneration++;
       cloudPollingPaused=false;
       const response=await cloudRequest("/api/agent/jobs",{method:"POST",body:JSON.stringify({items:msg.items||[]})});
       sendResponse({ok:true,total:response.total,jobId:response.job_id,cloud:true});
@@ -278,6 +288,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.storage.local.set({tabLifetimeMs});
       sendResponse({ok:true,seconds:tabLifetimeMs/1000});
     } else if (msg.type === "START_TEST") {
+      runGeneration++;
       cloudPollingPaused=false;
       if (running || activeTabId !== null) { sendResponse({ok:false,error:"A live test is already running."}); return; }
       queue = msg.items || [];
@@ -286,11 +297,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ok:true,total:queue.length});
       testNext();
     } else if (msg.type === "STOP_TEST") {
-      // Pause cloud polling too, so an in-flight poll cannot start another URL.
+      // Invalidate any tab creation that is still in flight and prevent the next URL from starting.
       cloudPollingPaused = true;
+      runGeneration++;
       running = false;
       queue = [];
-      await chrome.storage.local.set({queue:[],running:false});
+      await chrome.storage.local.set({queue:[],running:false,cloudPollingPaused:true});
       if (activeItem && !resultSavedForActive) {
         await saveResult("UNCONFIRMED","Test stopped by the user before this website finished loading.");
       }
