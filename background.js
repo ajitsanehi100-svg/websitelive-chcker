@@ -72,7 +72,6 @@ async function pollCloudAgent(){
   cloudPollBusy=true;
   try{
     await flushCloudOutbox();
-    await syncCloudInventory();
     await cloudRequest("/api/agent/heartbeat",{method:"POST",body:JSON.stringify({version:chrome.runtime.getManifest().version})});
     const data=await cloudRequest("/api/agent/jobs/next?job_id="+encodeURIComponent(cloudActiveJobId));
     if(cloudPollingPaused)return;
@@ -255,8 +254,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if(!response.ok){sendResponse({ok:false,error:data.error||"Pairing failed"});return;}
       cloudApiBase=apiBase;cloudAgentToken=data.agent_token;
       await chrome.storage.local.set({cloudApiBase,cloudAgentToken,cloudAgentId:data.agent_id});
-      await syncCloudInventory();
-      await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
+        await chrome.alarms.create(CLOUD_POLL_ALARM,{periodInMinutes:0.5});
       sendResponse({ok:true,agentId:data.agent_id});return;
     } else if (msg.type === "CLOUD_STATUS") {
       const paired=!!(cloudApiBase&&cloudAgentToken);
