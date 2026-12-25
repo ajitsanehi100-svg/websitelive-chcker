@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ZTSA Live Website Access Auditor",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "description": "Background-only Cloud-connected ZTSA website auditor with detailed pairing diagnostics.",
   "permissions": [
     "tabs",
