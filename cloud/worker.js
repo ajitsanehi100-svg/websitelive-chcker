@@ -423,8 +423,12 @@ async function route(req,env){
   }
   if(p==="/api/results/reset"&&req.method==="POST"&&!agentPaths){
     if(!["owner","admin"].includes(identity.role||"")) return json({error:"Only organization owners/admins can reset audit results"},403);
+    // Reset must also cancel queued/running work; otherwise an old agent job
+    // can repopulate the results immediately after the user clears the screen.
+    const cancelled=await env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE organization_id=? AND status IN ('queued','running')").bind(orgId).run();
+    await env.DB.prepare("UPDATE audit_jobs SET status='cancelled',completed_at=CURRENT_TIMESTAMP WHERE organization_id=? AND status IN ('queued','running')").bind(orgId).run();
     const r=await env.DB.prepare("DELETE FROM audit_results WHERE organization_id=?").bind(orgId).run();
-    return json({ok:true,deleted:r.meta.changes||0});
+    return json({ok:true,deleted:r.meta.changes||0,cancelled_items:cancelled.meta.changes||0});
   }
   if(p==="/api/results/manual"&&req.method==="POST"&&!agentPaths){
     const b=await body(req),status=String(b.status||"UNCONFIRMED"),item=b.item||{};
