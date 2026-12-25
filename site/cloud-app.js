@@ -15,6 +15,20 @@ function fillCategories(){
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
+function renderNetworkTraffic(){
+ const records=[];
+ for(const r of results){
+  let telemetry=r.telemetry_json||r.telemetry||{};
+  if(typeof telemetry==="string"){try{telemetry=JSON.parse(telemetry);}catch(_){telemetry={};}}
+  const net=telemetry.network||{};
+  for(const req of (net.requests||[]))records.push({...req,testedUrl:r.url,testedAt:r.tested_at||"",captureAttached:!!net.attached});
+ }
+ records.sort((a,b)=>String(b.testedAt).localeCompare(String(a.testedAt)));
+ const failed=records.filter(x=>x.failed).length,errors=records.filter(x=>Number(x.status)>=400).length;
+ $("networkMetrics").innerHTML=[[records.length,"Requests captured"],[failed,"Failed requests"],[errors,"HTTP errors"]].map(([n,l])=>'<div class="metric"><strong>'+n+'</strong><span>'+l+'</span></div>').join("");
+ $("networkCaptureStatus").textContent=records.length?"Captured from "+new Set(records.map(x=>x.testedUrl)).size+" tested URL(s)":"No captured traffic yet.";
+ $("networkTrafficRows").innerHTML=records.slice(0,100).map(x=>'<tr><td><a href="'+esc(x.url||x.testedUrl)+'" target="_blank" rel="noopener">'+esc(x.url||x.testedUrl)+'</a><br><small>Tested: '+esc(x.testedUrl)+'</small></td><td>'+esc(x.method||"")+'</td><td>'+esc(x.failed?"FAILED":(x.status??"Pending"))+'</td><td>'+esc(x.type||"")+'</td><td>'+esc(x.durationMs==null?"—":x.durationMs+" ms")+'</td><td>'+esc([x.errorText,x.blockedReason].filter(Boolean).join(" · "))+'</td></tr>').join("")||'<tr><td colspan="6">No network telemetry available. Check that the updated Chrome extension is installed and has debugger permission.</td></tr>';
+}
 function render(){
  const map=latestByUrl(),counts={"Total URLs":items.length,"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
  items.forEach(x=>{const s=map.get(x.url)?.status||"NOT TESTED";if(Object.prototype.hasOwnProperty.call(counts,s))counts[s]++;else counts["UNCONFIRMED"]++;});
@@ -26,6 +40,7 @@ function render(){
  $("rows").querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>{e.checked?selected.add(e.dataset.id):selected.delete(e.dataset.id);$("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";});
  $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openManual(e.dataset.open));
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
+ renderNetworkTraffic();
 }
 async function refresh({full=true}={}){
  const [inventoryData,resultData,jobsData]=await Promise.all([
