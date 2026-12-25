@@ -85,7 +85,7 @@ async function waitForExtensionReady(timeoutMs=20000){
   await new Promise(resolve=>setTimeout(resolve,400));
  }
  const status=$("extensionCommandStatus")?.textContent||"";
- throw new Error(status.includes("failed")?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
+ throw new Error(status&&status!=="Extension detected. Connecting automatically to Cloudflare…"?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
 }
 async function startAudit(list=null,category=""){
  await waitForExtensionReady();

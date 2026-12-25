@@ -318,7 +318,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await chrome.storage.local.set({items});
       sendResponse({ok:true});
     }
-  })();
+  })().catch(error=>{
+    console.error("AISecure extension command failed:",msg?.type,error);
+    try{sendResponse({ok:false,error:String(error?.message||error||"Extension command failed")});}catch(_){}
+  });
   return true;
 });
 
