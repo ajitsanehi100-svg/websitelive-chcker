@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,activeBrowserJobId=null,stopInProgress=false,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[],postureSummary={};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
- const r=await fetch(apiBase.replace(/\/$/,"")+path,{...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ const r=await fetch(apiBase.replace(/\/$/,"")+path,{cache:"no-store",...options,credentials:"omit",headers:{"Cache-Control":"no-cache","Pragma":"no-cache","Content-Type":"application/json",...(options.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
@@ -104,8 +104,9 @@ async function startAudit(list=null,category=""){
   const r=await window.ZTSAExtension.startTest(payload);
   activeBrowserJobId=r.jobId||null;stopInProgress=false;
   $("progress").textContent="LIVE TEST RUNNING · 0/"+r.total+" results received. Results will appear automatically as each URL finishes.";
-  await refresh({full:false});
+  // Start live polling immediately; do not wait for the initial inventory/results refresh.
   scheduleRefresh();
+  await refresh({full:false});
  }catch(e){
   activeBrowserJobId=null;
   throw e;
@@ -279,7 +280,7 @@ function scheduleRefresh(){
  if(!userSession)return;
  if(extensionReady&&!window.ZTSAExtension?.isCloudPaired())autoConnectExtension();
  const active=!!activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=active?1200:60000;
+ const delay=active?700:60000;
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
    try{
