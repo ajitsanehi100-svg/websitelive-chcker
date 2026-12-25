@@ -16,18 +16,29 @@ function fillCategories(){
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
 function renderNetworkTraffic(){
- const records=[];
- for(const r of results){
+ const tests=results.map(r=>{
   let telemetry=r.telemetry_json||r.telemetry||{};
   if(typeof telemetry==="string"){try{telemetry=JSON.parse(telemetry);}catch(_){telemetry={};}}
   const net=telemetry.network||{};
-  for(const req of (net.requests||[]))records.push({...req,testedUrl:r.url,testedAt:r.tested_at||"",captureAttached:!!net.attached});
- }
+  return {result:r,net};
+ });
+ const records=[];
+ for(const t of tests)for(const req of (t.net.requests||[]))records.push({...req,testedUrl:t.result.url,testedAt:t.result.tested_at||"",captureAttached:!!t.net.attached});
  records.sort((a,b)=>String(b.testedAt).localeCompare(String(a.testedAt)));
  const failed=records.filter(x=>x.failed).length,errors=records.filter(x=>Number(x.status)>=400).length;
+ const captured=tests.filter(t=>t.net.attached).length;
+ const attachErrors=tests.filter(t=>t.net.captureError).map(t=>({url:t.result.url,error:t.net.captureError}));
  $("networkMetrics").innerHTML=[[records.length,"Requests captured"],[failed,"Failed requests"],[errors,"HTTP errors"]].map(([n,l])=>'<div class="metric"><strong>'+n+'</strong><span>'+l+'</span></div>').join("");
- $("networkCaptureStatus").textContent=records.length?"Captured from "+new Set(records.map(x=>x.testedUrl)).size+" tested URL(s)":"No captured traffic yet.";
- $("networkTrafficRows").innerHTML=records.slice(0,100).map(x=>'<tr><td><a href="'+esc(x.url||x.testedUrl)+'" target="_blank" rel="noopener">'+esc(x.url||x.testedUrl)+'</a><br><small>Tested: '+esc(x.testedUrl)+'</small></td><td>'+esc(x.method||"")+'</td><td>'+esc(x.failed?"FAILED":(x.status??"Pending"))+'</td><td>'+esc(x.type||"")+'</td><td>'+esc(x.durationMs==null?"—":x.durationMs+" ms")+'</td><td>'+esc([x.errorText,x.blockedReason].filter(Boolean).join(" · "))+'</td></tr>').join("")||'<tr><td colspan="6">No network telemetry available. Check that the updated Chrome extension is installed and has debugger permission.</td></tr>';
+ if(records.length){
+  $("networkCaptureStatus").textContent="Captured "+records.length+" request(s) across "+new Set(records.map(x=>x.testedUrl)).size+" tested URL(s) · debugger attached for "+captured+" test(s).";
+ }else if(attachErrors.length){
+  $("networkCaptureStatus").textContent="Debugger attach failed: "+attachErrors[0].error;
+ }else if(tests.length){
+  $("networkCaptureStatus").textContent="No requests recorded. Debugger attached for "+captured+" of "+tests.length+" test(s); run a fresh live test.";
+ }else{
+  $("networkCaptureStatus").textContent="No captured traffic yet.";
+ }
+ $("networkTrafficRows").innerHTML=records.slice(0,100).map(x=>'<tr><td><a href="'+esc(x.url||x.testedUrl)+'" target="_blank" rel="noopener">'+esc(x.url||x.testedUrl)+'</a><br><small>Tested: '+esc(x.testedUrl)+'</small></td><td>'+esc(x.method||"")+'</td><td>'+esc(x.failed?"FAILED":(x.status??"Pending"))+'</td><td>'+esc(x.type||"")+'</td><td>'+esc(x.durationMs==null?"—":x.durationMs+" ms")+'</td><td>'+esc([x.errorText,x.blockedReason].filter(Boolean).join(" · "))+'</td></tr>').join("")||'<tr><td colspan="6">'+(attachErrors.length?'Capture error: '+esc(attachErrors[0].error):tests.length?'No requests recorded. Debugger attached: '+captured+'/'+tests.length+'. Run one new live URL test and refresh.':'No network telemetry available. Install extension v2.7.0, enable it, then run a fresh live test.')+'</td></tr>';
 }
 function render(){
  const map=latestByUrl(),counts={"Total URLs":items.length,"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
