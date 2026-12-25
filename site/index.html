@@ -78,6 +78,12 @@
     <p id="importStatus" class="muted"></p>
   </section>
 
+  <section class="panel" id="networkTrafficPanel">
+    <div class="section-heading"><div><h2>Network traffic from tested URLs</h2><p>Requests captured only from AISecure background tabs during live URL tests. Sensitive headers and request/response bodies are not stored.</p></div><span id="networkCaptureStatus" class="muted">No captured traffic yet.</span></div>
+    <div class="metrics" id="networkMetrics"><div class="metric"><strong>0</strong><span>Requests captured</span></div><div class="metric"><strong>0</strong><span>Failed requests</span></div><div class="metric"><strong>0</strong><span>HTTP errors</span></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Requested URL</th><th>Method</th><th>Status</th><th>Type</th><th>Duration</th><th>Failure / blocked reason</th></tr></thead><tbody id="networkTrafficRows"><tr><td colspan="6">Run a live browser test to capture network traffic.</td></tr></tbody></table></div>
+  </section>
+
   <section class="panel direct-test-panel">
     <div class="section-heading"><div><h2>URL-wise selection and live testing</h2><p>Enter one or more URLs/domains. The automatically connected Chrome extension opens each site, inspects its page and saves the result to Cloudflare.</p></div></div>
     <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
