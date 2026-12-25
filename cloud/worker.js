@@ -454,10 +454,11 @@ async function route(req,env){
   }
   return json({error:"Not found"},404);
 }
+// Live audit results and job progress must always read directly from D1.
+// Edge-caching these endpoints makes the dashboard show stale counters while
+// the Chrome agent is submitting results every few seconds.
 const PUBLIC_GET_CACHE_TTLS=new Map([
   ["/api/inventory",15],
-  ["/api/results",15],
-  ["/api/jobs",15],
   ["/api/categories",60],
   ["/api/compliance/posture",30],
   ["/api/compliance/assessments",60],
