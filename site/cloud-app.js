@@ -79,12 +79,14 @@ async function refreshTaxonomySourceStatus(){
  }
  try{
   const state=await api("/api/taxonomy/source-status?source="+encodeURIComponent(source));
+  const sourceNames=[...new Set(taxonomyCatalog.filter(x=>x.source===source).map(x=>x.category))];
+  const alreadyInInventory=sourceNames.filter(n=>categories.some(c=>c.toLowerCase()===n.toLowerCase())).length;
   if(state.synced){
    $("taxonomyStatus").textContent=source+" synced · "+Number(state.tracked_count||0).toLocaleString()+" tracked categories · "+(state.last_sync_at||"");
    $("taxonomyUnsyncSource").disabled=!canManage||Number(state.tracked_count||0)===0;
   }else{
-   $("taxonomyStatus").textContent=source+" is not synced. Sync will import all "+taxonomyCatalog.filter(x=>x.source===source).length+" categories from this source.";
-   $("taxonomyUnsyncSource").disabled=true;
+   $("taxonomyStatus").textContent=source+" is not source-tracked yet. "+alreadyInInventory+" matching categories already exist in inventory; Unsync can safely adopt these taxonomy labels after confirmation.";
+   $("taxonomyUnsyncSource").disabled=!canManage||alreadyInInventory===0;
   }
  }catch(e){
   $("taxonomyStatus").textContent="Taxonomy source status unavailable: "+e.message;
@@ -116,7 +118,14 @@ $("taxonomySyncSource").onclick=async()=>{
 $("taxonomyUnsyncSource").onclick=async()=>{
  const source=$("taxonomySource").value;
  if(!source)return;
- if(!window.confirm("Unsync all categories owned by "+source+"? Existing/manual categories and categories shared with another taxonomy source will remain. URLs in removed categories will be moved to Uncategorized, not deleted."))return;
+ const sourceNames=[...new Set(taxonomyCatalog.filter(x=>x.source===source).map(x=>x.category))];
+ const existingSourceNames=sourceNames.filter(n=>categories.some(c=>c.toLowerCase()===n.toLowerCase()));
+ const currentState=await api("/api/taxonomy/source-status?source="+encodeURIComponent(source)).catch(()=>({synced:false,tracked_count:0}));
+ const needsAdoption=!currentState.synced&&existingSourceNames.length>0;
+ const warning=needsAdoption
+  ?" "+existingSourceNames.length+" existing inventory categories match this source but were added before source tracking existed. They will be marked as source-managed, then removed by Unsync; their URLs move to Uncategorized. Continue?"
+  :" Unsync source-managed categories? Manually added and shared categories remain; URLs move to Uncategorized and audit history is preserved.";
+ if(!window.confirm("Unsync "+source+"?"+warning))return;
  const button=$("taxonomyUnsyncSource"),sync=$("taxonomySyncSource"),old=button.textContent;
  const stop=document.createElement("button");stop.type="button";stop.id="taxonomyUnsyncStop";stop.className="btn btn-danger";stop.textContent="Stop";stop.style.marginLeft="8px";button.insertAdjacentElement("afterend",stop);
  taxonomyUnsyncController=new AbortController();
@@ -124,6 +133,13 @@ $("taxonomyUnsyncSource").onclick=async()=>{
  button.disabled=true;sync.disabled=true;button.textContent="Unsyncing…";
  $("taxonomyStatus").textContent="Unsync running. Stop is honored between small database batches; completed batches remain safe and can be retried.";
  try{
+  if(needsAdoption){
+   for(let i=0;i<existingSourceNames.length;i+=500){
+    if(taxonomyUnsyncController.signal.aborted)throw new DOMException("Unsync stopped","AbortError");
+    await api("/api/taxonomy/sync",{method:"POST",body:JSON.stringify({source,names:existingSourceNames.slice(i,i+500)})});
+   }
+   $("taxonomyStatus").textContent="Existing "+source+" taxonomy labels are now source-tracked. Removing source-managed labels…";
+  }
   const result=await api("/api/taxonomy/unsync",{method:"POST",signal:taxonomyUnsyncController.signal,body:JSON.stringify({source})});
   await refresh({full:false});renderTaxonomyCatalog();await refreshTaxonomySourceStatus();
   $("taxonomyStatus").textContent=source+" unsync complete: "+result.deleted+" categories removed · "+result.retained_shared+" shared categories retained · "+result.retained_manual+" pre-existing/manual categories retained · "+result.moved_urls+" URLs moved to Uncategorized. No URLs or audit history deleted.";
