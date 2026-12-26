@@ -57,7 +57,7 @@ a{color:#175cd3;text-decoration:none}.notice{background:#fffaeb;border-left:4px 
 <select id="tabDuration"></select></label>
 <button id="testAll">Live test all URLs</button>
 <button id="testSelected">Live test selected</button>
-<button id="testCategory">Live test current category</button>
+
 <button class="danger" id="stop">Stop test</button>
 <button class="secondary" id="reset">Reset results</button>
 <button class="secondary" id="export">Export results CSV</button>
@@ -79,23 +79,25 @@ a{color:#175cd3;text-decoration:none}.notice{background:#fffaeb;border-left:4px 
 <p class="muted" id="importStatus"></p>
 </section>
 <section class="panel">
-<h3 style="margin:0 0 10px">URL-wise selection and live testing</h3>
-<p class="muted">Paste one or more exact URLs/domains below to test only those websites. You can also tick individual URL checkboxes in the results table and click “Live test selected”.</p>
+<h3 style="margin:0 0 10px">Filter and select websites</h3>
+<div class="controls">
+<input id="search" type="text" placeholder="Search URL, name or category" style="min-width:250px">
+<label for="categoryFilter"><b>Current category:</b></label>
+<select id="categoryFilter"><option value="">All categories</option></select>
+<button id="testCategory">Live test current category</button>
+<select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
+<button class="secondary" id="selectVisible">Select visible</button>
+<button class="secondary" id="clearSelection">Clear selection</button>
+</div>
+<div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0">
+<h4 style="margin:0 0 8px">Select URLs by address</h4>
+<p class="muted">Paste one or more URLs/domains here to select matching inventory records, or run a direct test for entered URLs. This selection area is separate from Quick Start.</p>
 <textarea id="specificUrls" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
 <div class="controls" style="margin-top:9px">
 <button id="testSpecific">Live test entered URLs</button>
 <button class="secondary" id="selectByUrl">Select matching inventory URLs</button>
 </div>
 <p class="muted" id="specificStatus"></p>
-</section>
-<section class="panel">
-<h3 style="margin:0 0 10px">Filter and select websites</h3>
-<div class="controls">
-<input id="search" type="text" placeholder="Search URL, name or category" style="min-width:250px">
-<select id="categoryFilter"><option value="">All categories</option></select>
-<select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
-<button class="secondary" id="selectVisible">Select visible</button>
-<button class="secondary" id="clearSelection">Clear selection</button>
 </div>
 <p class="muted">Categories include AI tools, Email, Online file sharing, Ads and tracking, Developer/code hosting, Social/communication, Storage/cloud, and sample suspicious/test domains. Import your own threat-intelligence URL list for current suspicious indicators.</p>
 </section>
