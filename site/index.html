@@ -105,10 +105,10 @@
     <div class="tablewrap"><table><thead><tr><th>Origin</th><th>Subject</th><th>Issuer</th><th>TLS protocol</th><th>Cipher</th><th>Valid from</th><th>Valid until</th><th>Subject alternative names</th></tr></thead><tbody id="tlsCertificateRows"><tr><td colspan="8">Run a fresh HTTPS live test to capture certificate metadata.</td></tr></tbody></table></div>
   </section>
 
-  <section class="panel direct-test-panel" data-module="access">
-    <div class="section-heading"><div><h2>URL-wise selection and live testing</h2><p>Enter one or more URLs/domains. The automatically connected Chrome extension opens each site, inspects its page and saves the result to Cloudflare.</p></div></div>
-    <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
-    <div class="toolbar"><button id="testSpecific">Start live URL check</button><button id="selectMatching" class="secondary" type="button">Select matching inventory URLs</button><span id="specificStatus" class="muted"></span></div>
+  <section class="panel live-results-panel" data-module="access" id="liveTestResultsPanel">
+    <div class="section-heading"><div><h2>Live Test Results</h2><p>Quick Start and inventory tests appear here automatically. Review access status, block-page evidence, HTTP response and test time.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
+    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="6">Start a Quick Start test to see live results.</td></tr></tbody></table></div>
+    <textarea id="specificUrls" class="visually-hidden" aria-hidden="true"></textarea><button id="testSpecific" class="visually-hidden" type="button" tabindex="-1">Run test</button><button id="selectMatching" class="visually-hidden" type="button" tabindex="-1">Select matching URLs</button><span id="specificStatus" class="visually-hidden"></span>
   </section>
 
   <section class="panel inventory-panel" data-module="reports">
