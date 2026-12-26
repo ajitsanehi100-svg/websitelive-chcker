@@ -60,31 +60,32 @@ chrome.webRequest.onErrorOccurred.addListener(details=>{
 },{urls:["http://*/*","https://*/*"]});
 chrome.debugger.onEvent.addListener((source,method,params)=>{
   const t=activeNetworkTelemetry;
-  if(!t||!t.certDebuggerAttached||source.tabId!==activeTabId||method!=="Network.responseReceived")return;
-  const response=params?.response||{},details=response.securityDetails;
-  if(!details)return;
-  const cert={
-    origin:(()=>{try{return new URL(response.url).origin}catch(_){return ""}})(),
-    subject:details.subjectName||"",
-    issuer:details.issuer||"",
-    validFrom:details.validFrom?new Date(details.validFrom*1000).toISOString():"",
-    validTo:details.validTo?new Date(details.validTo*1000).toISOString():"",
-    protocol:details.protocol||"",
-    cipher:details.cipher||"",
-    keyExchange:details.keyExchange||"",
-    sanList:Array.isArray(details.sanList)?details.sanList.slice(0,40):[],
-    certificateId:details.certificateId||"",
-    securityState:response.securityState||""
-  };
-  const key=cert.origin||response.url;
-  const existing=t.certificates.findIndex(x=>x.origin===key);
-  if(existing>=0)t.certificates[existing]=cert;else if(t.certificates.length<30)t.certificates.push(cert);
+  if(!t||source.tabId!==activeTabId)return;
+  if(method==="Network.responseReceived"&&t.certDebuggerAttached){
+    t.responseEvents=(t.responseEvents||0)+1;
+    const response=params?.response||{},details=response.securityDetails;
+    if(!details){t.responsesWithoutSecurityDetails=(t.responsesWithoutSecurityDetails||0)+1;return;}
+    const cert={
+      origin:(()=>{try{return new URL(response.url).origin}catch(_){return ""}})(),
+      subject:details.subjectName||"",issuer:details.issuer||"",
+      validFrom:details.validFrom?new Date(details.validFrom*1000).toISOString():"",
+      validTo:details.validTo?new Date(details.validTo*1000).toISOString():"",
+      protocol:details.protocol||"",cipher:details.cipher||"",
+      keyExchange:details.keyExchange||"",
+      sanList:Array.isArray(details.sanList)?details.sanList.slice(0,40):[],
+      certificateId:details.certificateId||"",securityState:response.securityState||""
+    };
+    const key=cert.origin||response.url;
+    const existing=t.certificates.findIndex(x=>x.origin===key);
+    if(existing>=0)t.certificates[existing]=cert;else if(t.certificates.length<30)t.certificates.push(cert);
+  }
 });
 async function startNetworkCapture(tabId){
-  activeNetworkTelemetry={startedAt:new Date().toISOString(),requests:[],byId:{},certificates:[],capture:"chrome-webRequest+devtools-security",attached:true,certDebuggerAttached:false,captureError:"",certificateError:""};
+  activeNetworkTelemetry={startedAt:new Date().toISOString(),requests:[],byId:{},certificates:[],capture:"chrome-webRequest+devtools-security",attached:true,certDebuggerAttached:false,captureError:"",certificateError:"",responseEvents:0,responsesWithoutSecurityDetails:0};
   try{
     await chrome.debugger.attach({tabId},"1.3");
-    await chrome.debugger.sendCommand({tabId},"Network.enable");
+    await chrome.debugger.sendCommand({tabId},"Network.enable",{maxTotalBufferSize:10485760,maxResourceBufferSize:1048576});
+    try{await chrome.debugger.sendCommand({tabId},"Security.enable");}catch(_){}
     activeNetworkTelemetry.certDebuggerAttached=true;
   }catch(e){
     activeNetworkTelemetry.certificateError=String(e?.message||e||"Certificate inspection unavailable").slice(0,300);
@@ -98,7 +99,7 @@ async function finishNetworkCapture(tabId){
     try{await chrome.debugger.detach({tabId});}catch(e){t.certificateError=t.certificateError||String(e?.message||e);}
   }
   const requests=t.requests.map(({startedAt,...r})=>r);
-  const summary={capture:t.capture,attached:!!t.attached,certDebuggerAttached:!!t.certDebuggerAttached,certificateError:t.certificateError||"",certificates:t.certificates||[],startedAt:t.startedAt,endedAt:new Date().toISOString(),requestCount:requests.length,failedCount:requests.filter(x=>x.failed).length,statusCounts:{},requests,captureError:t.captureError||""};
+  const summary={capture:t.capture,attached:!!t.attached,certDebuggerAttached:!!t.certDebuggerAttached,certificateError:t.certificateError||"",responseEvents:Number(t.responseEvents||0),responsesWithoutSecurityDetails:Number(t.responsesWithoutSecurityDetails||0),certificates:t.certificates||[],startedAt:t.startedAt,endedAt:new Date().toISOString(),requestCount:requests.length,failedCount:requests.filter(x=>x.failed).length,statusCounts:{},requests,captureError:t.captureError||""};
   for(const r of requests)if(Number.isFinite(r.status)){const k=String(r.status);summary.statusCounts[k]=(summary.statusCounts[k]||0)+1;}
   return summary;
 }
