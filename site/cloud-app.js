@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.value;
@@ -68,6 +68,65 @@ $("taxonomySelectVisible").addEventListener("change",e=>{
  });
  renderTaxonomyCatalog();
 });
+async function refreshTaxonomySourceStatus(){
+ const source=$("taxonomySource").value;
+ const canManage=["owner","admin","security_reviewer"].includes(String(userSession?.role||"").toLowerCase());
+ $("taxonomyUnsyncSource").disabled=true;
+ if(!source){
+  $("taxonomyStatus").textContent="Choose a taxonomy source to sync or unsync its global categories.";
+  return;
+ }
+ try{
+  const state=await api("/api/taxonomy/source-status?source="+encodeURIComponent(source));
+  if(state.synced){
+   $("taxonomyStatus").textContent=source+" synced · "+Number(state.tracked_count||0).toLocaleString()+" tracked categories · "+(state.last_sync_at||"");
+   $("taxonomyUnsyncSource").disabled=!canManage||Number(state.tracked_count||0)===0;
+  }else{
+   $("taxonomyStatus").textContent=source+" is not synced. Sync will import all "+taxonomyCatalog.filter(x=>x.source===source).length+" categories from this source.";
+   $("taxonomyUnsyncSource").disabled=true;
+  }
+ }catch(e){
+  $("taxonomyStatus").textContent="Taxonomy source status unavailable: "+e.message;
+  $("taxonomyUnsyncSource").disabled=true;
+ }
+}
+$("taxonomySource").addEventListener("change",()=>{taxonomyVisibleLimit=120;renderTaxonomyCatalog();refreshTaxonomySourceStatus();});
+$("taxonomySyncSource").onclick=async()=>{
+ const source=$("taxonomySource").value;
+ if(!source){$("taxonomyStatus").textContent="Select a taxonomy source first.";return;}
+ const names=[...new Set(taxonomyCatalog.filter(x=>x.source===source).map(x=>x.category))];
+ if(!names.length)return;
+ const button=$("taxonomySyncSource"),unsync=$("taxonomyUnsyncSource"),old=button.textContent;
+ button.disabled=true;unsync.disabled=true;button.textContent="Syncing…";
+ let added=0,already=0,processed=0;
+ $("taxonomyStatus").textContent="Syncing "+source+" global taxonomy categories…";
+ try{
+  for(let i=0;i<names.length;i+=500){
+   const result=await api("/api/taxonomy/sync",{method:"POST",body:JSON.stringify({source,names:names.slice(i,i+500)})});
+   added+=Number(result.added||0);already+=Number(result.already_present||0);processed+=Number(result.requested||0);
+   $("taxonomyStatus").textContent=source+": processed "+processed+" / "+names.length+" · added "+added+" · already present "+already+".";
+  }
+  await refresh({full:false});renderTaxonomyCatalog();await refreshTaxonomySourceStatus();
+  $("taxonomyStatus").textContent=source+" sync complete: "+added+" new categories added · "+already+" already existed. URLs and audit history preserved.";
+ }catch(e){
+  $("taxonomyStatus").textContent="Sync paused after "+processed+" categories: "+e.message+". Retry safely skips existing categories.";
+ }finally{button.disabled=!userSession;button.textContent=old;await refreshTaxonomySourceStatus();}
+};
+$("taxonomyUnsyncSource").onclick=async()=>{
+ const source=$("taxonomySource").value;
+ if(!source)return;
+ if(!window.confirm("Unsync all categories owned by "+source+"? Existing/manual categories and categories shared with another taxonomy source will remain. URLs in removed categories will be moved to Uncategorized, not deleted."))return;
+ const button=$("taxonomyUnsyncSource"),sync=$("taxonomySyncSource"),old=button.textContent;
+ button.disabled=true;sync.disabled=true;button.textContent="Unsyncing…";
+ try{
+  const result=await api("/api/taxonomy/unsync",{method:"POST",body:JSON.stringify({source})});
+  await refresh({full:false});renderTaxonomyCatalog();await refreshTaxonomySourceStatus();
+  $("taxonomyStatus").textContent=source+" unsync complete: "+result.deleted+" categories removed · "+result.retained_shared+" shared categories retained · "+result.retained_manual+" pre-existing/manual categories retained · "+result.moved_urls+" URLs moved to Uncategorized. No URLs or audit history deleted.";
+ }catch(e){
+  $("taxonomyStatus").textContent="Unsync failed: "+e.message;
+ }finally{sync.disabled=!userSession;button.textContent=old;await refreshTaxonomySourceStatus();}
+};
+refreshTaxonomySourceStatus();
 $("taxonomyAddSelected").onclick=async()=>{
  const names=[...taxonomySelected];if(!names.length)return;
  const button=$("taxonomyAddSelected"),old=button.textContent;button.disabled=true;button.textContent="Adding…";
@@ -571,5 +630,5 @@ function scheduleRefresh(){
  },delay);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&userSession){refresh({full:false}).then(scheduleRefresh).catch(e=>setConnected(false,"Cloud refresh failed: "+e.message));}});
-connect().then(()=>{autoConnectRetryAfter=0;autoConnectExtension();refreshGlobalFeedStatus();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
+connect().then(()=>{autoConnectRetryAfter=0;autoConnectExtension();refreshGlobalFeedStatus();refreshTaxonomySourceStatus();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
 })();
