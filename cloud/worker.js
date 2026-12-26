@@ -340,7 +340,7 @@ async function route(req,env){
   if(p==="/api/categories/bulk"&&req.method==="POST"&&!agentPaths){
     if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can add taxonomy categories"},403);
     const b=await body(req),raw=Array.isArray(b.names)?b.names.slice(0,500):[];
-    const names=[...new Map(raw.map(v=>String(v||"").trim().replace(/\\s+/g," ").slice(0,100)).filter(Boolean).map(n=>[n.toLowerCase(),n])).values()];
+    const names=[...new Map(raw.map(v=>String(v||"").trim().replace(/\s+/g," ").slice(0,100)).filter(Boolean).map(n=>[n.toLowerCase(),n])).values()];
     if(!names.length)return json({error:"Select at least one taxonomy category"},400);
     const statements=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,name));
     let created=0;
