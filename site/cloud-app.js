@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.value;
@@ -353,10 +353,32 @@ async function autoConnectExtension(){
 }
 window.addEventListener("ZTSA_EXTENSION_READY",()=>{extensionReady=true;if(apiBase&&userSession)autoConnectExtension();});
 
+async function refreshGlobalFeedStatus(){
+ const source=$("globalSyncSource").value;
+ const canManage=["owner","admin"].includes(String(userSession?.role||"").toLowerCase());
+ $("globalFeedState").textContent="Checking global source…";
+ $("unsyncGlobalInventory").disabled=true;
+ try{
+  const state=await api("/api/inventory/global-sync/status?source="+encodeURIComponent(source));
+  if(state.synced){
+   $("globalFeedState").textContent="Synced · "+Number(state.tracked_count||0).toLocaleString()+" tracked records";
+   $("unsyncGlobalInventory").disabled=!canManage||Number(state.tracked_count||0)===0;
+   $("globalSyncStatus").textContent=(state.label||source)+" last synced "+(state.last_sync_at||"")+" · "+Number(state.tracked_count||0).toLocaleString()+" source-linked records. Unsync removes only records owned by this source.";
+  }else{
+   $("globalFeedState").textContent="Not synced";
+   $("globalSyncStatus").textContent="This source has not been synced in this workspace.";
+   $("unsyncGlobalInventory").disabled=true;
+  }
+ }catch(e){
+  $("globalFeedState").textContent="Status unavailable";
+  $("unsyncGlobalInventory").disabled=true;
+ }
+}
+$("globalSyncSource").addEventListener("change",refreshGlobalFeedStatus);
 $("syncGlobalInventory").onclick=async()=>{
- const button=$("syncGlobalInventory"),source=$("globalSyncSource").value;
+ const button=$("syncGlobalInventory"),unsync=$("unsyncGlobalInventory"),source=$("globalSyncSource").value;
  if(!source)return;
- button.disabled=true;const original=button.textContent;button.textContent="Syncing…";
+ button.disabled=true;unsync.disabled=true;const original=button.textContent;button.textContent="Syncing…";
  let offset=0,added=0,processed=0,total=0,duplicates=0;
  try{
   while(true){
@@ -367,11 +389,29 @@ $("syncGlobalInventory").onclick=async()=>{
    if(!result.hasMore)break;
   }
   await refresh();
-  $("globalSyncStatus").textContent="Sync complete: "+processed.toLocaleString()+" domains checked · "+added.toLocaleString()+" new inventory records added · "+duplicates.toLocaleString()+" duplicates skipped. Existing records preserved.";
+  await refreshGlobalFeedStatus();
+  $("globalSyncStatus").textContent="Sync complete: "+processed.toLocaleString()+" domains checked · "+added.toLocaleString()+" new inventory records added · "+duplicates.toLocaleString()+" duplicates skipped. Existing/manual records preserved.";
  }catch(e){
-  $("globalSyncStatus").textContent="Sync paused at "+processed.toLocaleString()+" / "+(total||"unknown")+" domains. "+added.toLocaleString()+" new records were added. Error: "+e.message+" Click Sync again to restart; duplicates will be skipped.";
- }finally{button.disabled=!userSession;button.textContent=original;}
+  $("globalSyncStatus").textContent="Sync paused at "+processed.toLocaleString()+" / "+(total||"unknown")+" domains. "+added.toLocaleString()+" new records were added. Error: "+e.message+" Retry Sync; duplicate URLs are skipped.";
+ }finally{button.disabled=!userSession;button.textContent=original;await refreshGlobalFeedStatus();}
 };
+$("unsyncGlobalInventory").onclick=async()=>{
+ const source=$("globalSyncSource").value;
+ if(!source)return;
+ if(!window.confirm("Unsync this global source? Only domains created by this source will be removed. Manually added URLs, audit history and records shared with other active sources will be preserved."))return;
+ const button=$("unsyncGlobalInventory"),sync=$("syncGlobalInventory"),old=button.textContent;
+ button.disabled=true;sync.disabled=true;button.textContent="Unsyncing…";
+ $("globalSyncStatus").textContent="Removing source-owned domains and preserving manual inventory…";
+ try{
+  const result=await api("/api/inventory/global-sync/unsync",{method:"POST",body:JSON.stringify({source})});
+  await refresh();
+  await refreshGlobalFeedStatus();
+  $("globalSyncStatus").textContent="Unsync complete: "+Number(result.deleted||0).toLocaleString()+" source-owned URLs removed · "+Number(result.retained_shared||0).toLocaleString()+" URLs retained because another global source still uses them · "+Number(result.retained_manual||0).toLocaleString()+" manually created URLs retained. Audit history preserved.";
+ }catch(e){
+  $("globalSyncStatus").textContent="Unsync failed: "+e.message+". No manual inventory records are intentionally removed.";
+ }finally{sync.disabled=!userSession;button.textContent=old;await refreshGlobalFeedStatus();}
+};
+refreshGlobalFeedStatus();
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=raw.split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("importCategory").value||"Custom"}));else{const parsed=f.name.toLowerCase().endsWith(".tsv")?raw.split(/\r?\n/).filter(Boolean).map(line=>line.split("\t")):parseCsv(raw),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category"),p=head.findIndex(x=>/expected.?policy|policy/.test(x)),risk=head.findIndex(x=>/risk.?level|risk/.test(x)),fw=head.findIndex(x=>/framework|policy.?tag/.test(x));rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:-1]||"",category:r[c>=0?c:-1]||$("importCategory").value||"Custom",expected_policy:r[p>=0?p:-1]||"Monitor",risk_level:r[risk>=0?risk:-1]||"Medium",policy_framework:r[fw>=0?fw:-1]||""}));}const clean=rows.map(x=>({name:x.name||x.url,category:x.category||"Custom",expected_policy:["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor",risk_level:["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium",policy_framework:x.policy_framework||"",url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
 $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.url)?.status||"NOT TESTED")==="NOT TESTED");if(x)openManual(x.id);else $("progress").textContent="No untested URLs remain.";};
@@ -531,5 +571,5 @@ function scheduleRefresh(){
  },delay);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&userSession){refresh({full:false}).then(scheduleRefresh).catch(e=>setConnected(false,"Cloud refresh failed: "+e.message));}});
-connect().then(()=>{autoConnectRetryAfter=0;autoConnectExtension();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
+connect().then(()=>{autoConnectRetryAfter=0;autoConnectExtension();refreshGlobalFeedStatus();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
 })();

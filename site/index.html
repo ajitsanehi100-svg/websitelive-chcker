@@ -141,9 +141,9 @@
   </section>
 
   <section class="panel global-sync-panel" data-module="inventory">
-    <div class="section-heading"><div><h2>Global Inventory Sync</h2><p>Import free, open-source domain feeds directly into matching URL categories. Existing URLs and audit history are preserved.</p></div><span class="muted">Free community datasets</span></div>
+    <div class="section-heading"><div><h2>Global Inventory Sync</h2><p>Import free, open-source domain feeds directly into matching URL categories. Existing URLs and audit history are preserved.</p></div><span id="globalFeedState" class="muted">Global data sources</span></div>
     <div class="toolbar">
-      <label for="globalSyncSource">Open-source category feed</label>
+      <label for="globalSyncSource">Global data source</label>
       <select id="globalSyncSource">
         <optgroup label="IPFire DBL — categorized domain feeds">
           <option value="ipfire:ads">Advertising</option><option value="ipfire:dating">Dating</option><option value="ipfire:doh">DNS-over-HTTPS</option><option value="ipfire:dynamic-dns">Dynamic DNS</option><option value="ipfire:gambling">Gambling</option><option value="ipfire:games">Games</option><option value="ipfire:malware">Malware</option><option value="ipfire:phishing">Phishing</option><option value="ipfire:piracy">Piracy</option><option value="ipfire:porn">Pornography</option><option value="ipfire:shopping">Shopping</option><option value="ipfire:smart-tv">Smart TV</option><option value="ipfire:social">Social Networks</option><option value="ipfire:streaming">Streaming</option><option value="ipfire:url-shorteners">URL Shorteners</option><option value="ipfire:violence">Violence</option><option value="ipfire:vpn-proxies">VPN &amp; Proxies</option>
@@ -152,10 +152,11 @@
           <option value="opendns-top">OpenDNS Top domains — general popular domains</option><option value="opendns-random">OpenDNS Random sample — general domains</option>
         </optgroup>
       </select>
-      <button id="syncGlobalInventory" type="button">Sync Selected Category</button>
+      <button id="syncGlobalInventory" type="button">Sync</button>
+      <button id="unsyncGlobalInventory" class="danger" type="button" disabled>Unsync</button>
     </div>
-    <p id="globalSyncStatus" class="muted" role="status" aria-live="polite">Choose a category feed and sync. Imported domains are added directly to that category; duplicates are skipped.</p>
-    <p class="hint">Source: IPFire Domain Blocklist (IPFire DBL), free community-maintained category feeds. Categories indicate the source list's classification and do not independently prove a domain is malicious. OpenDNS entries remain general popular/random samples. Attribution: IPFire DBL and its upstream contributors.</p>
+    <p id="globalSyncStatus" class="muted" role="status" aria-live="polite">Choose a global source and click Sync. Use Unsync to remove only records owned by that source; manually added URLs and other feeds are retained.</p>
+    <p class="hint">Global domain sources: IPFire DBL categorized feeds and OpenDNS public domain samples. Source labels describe the upstream dataset and do not independently prove a domain is malicious. Unsync removes only feed-owned inventory records and preserves manually added URLs.</p>
   </section>
 
   <section class="panel" id="networkTrafficPanel" data-module="network">
