@@ -136,7 +136,8 @@
     <div class="section-heading"><div><h2>Audit results &amp; report history</h2><p>Review website decisions, evidence and timestamps. Export the current audit dataset for reporting and review.</p></div><div class="report-actions"><button class="secondary" id="reportExportCsv" type="button">Download CSV</button><button id="reportExportJson" type="button">Download JSON</button></div></div>
     <div class="filter-toolbar">
       <input id="search" placeholder="Search URL, name or category" aria-label="Search URL, name or category">
-      <select id="statusFilter"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
+      <select id="reportCategoryFilter" aria-label="Filter audit report by URL category"><option value="">All categories</option></select>
+      <select id="statusFilter" aria-label="Filter audit report by live result"><option value="">All results</option><option>NOT TESTED</option><option>ACCESS ALLOWED</option><option>BLOCKED</option><option>UNCONFIRMED</option></select>
       <button class="secondary" id="selectVisible">Select visible</button>
       <button class="secondary" id="clearSelection">Clear selection</button>
     </div>
