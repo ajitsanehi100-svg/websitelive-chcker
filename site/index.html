@@ -131,13 +131,13 @@
       <select id="taxonomySource" aria-label="Filter taxonomy source"><option value="">All taxonomy sources</option><option value="IAB 3.1">IAB Content Taxonomy 3.1</option><option value="Web Filtering">Web Filtering</option><option value="AISecure Security">AISecure Security</option><option value="IPFire DBL">IPFire DBL</option></select>
     </div>
     <div class="toolbar taxonomy-actions">
-      <label><input type="checkbox" id="taxonomySelectVisible"> Select visible categories</label>
+      <label><input type="checkbox" id="taxonomySelectVisible"> Select all matching categories</label>
       <span id="taxonomyCount" class="muted">Loading taxonomy…</span>
       <button id="taxonomyAddSelected" type="button" disabled>Add selected to inventory</button>
     </div>
     <div id="taxonomyCatalogList" class="taxonomy-list" role="group" aria-label="Available taxonomy categories"></div>
     <div class="toolbar"><button id="taxonomyShowMore" type="button" class="secondary">Show more categories</button><span id="taxonomyStatus" class="muted" role="status" aria-live="polite">Choose categories and add them to your inventory.</span></div>
-    <p class="hint">IAB entries follow the public IAB Tech Lab Content Taxonomy 3.1. Web-filtering labels are a taxonomy reference, not a free domain feed. Security entries are AISecure-maintained classification labels. IPFire DBL entries match the existing free community feed names. Adding a category does not automatically classify domains or apply block policies.</p>
+    <p class="hint">IAB entries follow the public IAB Tech Lab Content Taxonomy 3.1. Web-filtering labels are a taxonomy reference, not a free domain feed. Security entries are AISecure-maintained classification labels. IPFire DBL entries match the existing free community feed names. Adding a category does not automatically classify domains or apply block policies. Sources: <a href="https://github.com/InteractiveAdvertisingBureau/Taxonomies" target="_blank" rel="noopener">IAB Taxonomies</a> · <a href="https://www.websitecategorizationapi.com/filtering_categories.php" target="_blank" rel="noopener">Web Filtering taxonomy</a> · <a href="https://www.ipfire.org/dbl/" target="_blank" rel="noopener">IPFire DBL</a>.</p>
   </section>
 
   <section class="panel global-sync-panel" data-module="inventory">
