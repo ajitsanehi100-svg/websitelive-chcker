@@ -388,21 +388,23 @@ async function route(req,env){
     const countByCategory=new Map((urlCounts.results||[]).map(x=>[String(x.category).toLowerCase(),Number(x.count||0)]));
     let deleted=0,retainedShared=0,retainedManual=0,movedUrls=0;
     const mutations=[];
-    for(const row of ownedRows){
-      const name=String(row.category_name),others=(byCategory.get(name.toLowerCase())||[]).filter(x=>x.source_key!==source);
+    for(let i=0;i<ownedRows.length;i++){
+      if(req.signal.aborted)return json({ok:false,cancelled:true,partial:true,source,processed:i,total:ownedRows.length,deleted,retained_shared:retainedShared,moved_urls:movedUrls,message:"Unsync stopped between batches. Run Unsync again to finish remaining categories."},409);
+      const row=ownedRows[i],name=String(row.category_name),others=(byCategory.get(name.toLowerCase())||[]).filter(x=>x.source_key!==source);
       if(others.length){
         const next=others.find(x=>Number(x.created_by_sync)===1);
         if(next)mutations.push(env.DB.prepare("UPDATE taxonomy_source_categories SET created_by_sync=1 WHERE organization_id=? AND source_key=? AND category_name=?").bind(orgId,next.source_key,name));
         retainedShared++;
-        continue;
+      }else{
+        mutations.push(env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,"Uncategorized"));
+        mutations.push(env.DB.prepare("UPDATE website_inventory SET category='Uncategorized',updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(orgId,name));
+        mutations.push(env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name));
+        movedUrls+=countByCategory.get(name.toLowerCase())||0;
+        deleted++;
       }
-      await env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,"Uncategorized").run();
-      mutations.push(env.DB.prepare("UPDATE website_inventory SET category='Uncategorized',updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(orgId,name));
-      mutations.push(env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name));
-      movedUrls+=countByCategory.get(name.toLowerCase())||0;
-      deleted++;
+      if(mutations.length>=20||i===ownedRows.length-1)await env.DB.batch(mutations.splice(0,mutations.length));
     }
-    for(let i=0;i<mutations.length;i+=100)await env.DB.batch(mutations.slice(i,i+100));
+    if(req.signal.aborted)return json({ok:false,cancelled:true,partial:true,source,processed:ownedRows.length,total:ownedRows.length,deleted,retained_shared:retainedShared,moved_urls:movedUrls,message:"Unsync stopped before finalization. Run Unsync again to finish safely."},409);
     const manual=await env.DB.prepare("SELECT COUNT(*) count FROM taxonomy_source_categories WHERE organization_id=? AND source_key=? AND created_by_sync=0").bind(orgId,source).first();
     retainedManual=Number(manual?.count||0);
     await env.DB.batch([
