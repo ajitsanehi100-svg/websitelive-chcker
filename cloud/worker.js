@@ -351,20 +351,21 @@ async function route(req,env){
   }
   if(p==="/api/categories"&&req.method==="DELETE"&&!agentPaths){
     if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can delete categories"},403);
-    const b=await body(req),name=String(b.name||"").trim().slice(0,100),target=String(b.move_to||"").trim().slice(0,100);
-    if(!name||!target||name.toLowerCase()===target.toLowerCase())return json({error:"Select a category and a different destination category"},400);
+    const b=await body(req),name=String(b.name||"").trim().slice(0,100);
+    if(!name)return json({error:"Select a category to delete"},400);
+    if(name.toLowerCase()==="uncategorized")return json({error:"The Uncategorized system category cannot be deleted"},400);
     const source=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name).first();
     if(!source)return json({error:"Category not found"},404);
-    const destination=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,target).first();
-    if(!destination)return json({error:"Destination category not found"},400);
+    const fallbackName="Uncategorized";
     const countRow=await env.DB.prepare("SELECT COUNT(*) count FROM website_inventory WHERE organization_id=? AND category=?").bind(orgId,source.name).first();
     const moved=Number(countRow?.count||0);
     await env.DB.batch([
-      env.DB.prepare("UPDATE website_inventory SET category=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(destination.name,orgId,source.name),
+      env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,fallbackName),
+      env.DB.prepare("UPDATE website_inventory SET category=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(fallbackName,orgId,source.name),
       env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND name=?").bind(orgId,source.name),
-      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"admin",identity.role||"admin","CATEGORY_DELETED","category",source.name,JSON.stringify({name:source.name,url_count:moved}),JSON.stringify({moved_to:destination.name,moved}))
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"admin",identity.role||"admin","CATEGORY_DELETED","category",source.name,JSON.stringify({name:source.name,url_count:moved}),JSON.stringify({moved_to:fallbackName,moved}))
     ]);
-    return json({ok:true,deleted:source.name,moved,moved_to:destination.name});
+    return json({ok:true,deleted:source.name,moved,moved_to:fallbackName});
   }
   if(p==="/api/categories"&&req.method==="GET"){
     const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
