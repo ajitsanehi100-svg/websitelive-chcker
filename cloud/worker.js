@@ -427,6 +427,47 @@ async function route(req,env){
     if(items.length) await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"agent",identity.role||"agent","INVENTORY_UPSERT","inventory",JSON.stringify({submitted:items.length})).run();
     return json({ok:true,accepted:items.length});
   }
+  if(p==="/api/inventory/global-sync/status"&&req.method==="GET"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view global feed status"},403);
+    const source=String(u.searchParams.get("source")||"").slice(0,80);
+    if(!source)return json({error:"source is required"},400);
+    const state=await env.DB.prepare("SELECT s.source_key,s.source_label,s.category,s.last_sync_at,COUNT(i.inventory_id) tracked_count FROM global_feed_syncs s LEFT JOIN global_feed_items i ON i.organization_id=s.organization_id AND i.source_key=s.source_key WHERE s.organization_id=? AND s.source_key=? GROUP BY s.organization_id,s.source_key").bind(orgId,source).first();
+    return json({synced:!!state,source,label:state?.source_label||"",category:state?.category||"",last_sync_at:state?.last_sync_at||null,tracked_count:Number(state?.tracked_count||0)});
+  }
+  if(p==="/api/inventory/global-sync/unsync"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can unsync global inventory sources"},403);
+    const b=await body(req),source=String(b.source||"").slice(0,80);
+    if(!source)return json({error:"source is required"},400);
+    const state=await env.DB.prepare("SELECT source_key,source_label FROM global_feed_syncs WHERE organization_id=? AND source_key=?").bind(orgId,source).first();
+    if(!state)return json({ok:true,deleted:0,retained_shared:0,retained_manual:0,message:"This source has no tracked sync history."});
+    const owned=await env.DB.prepare("SELECT inventory_id FROM global_feed_items WHERE organization_id=? AND source_key=? AND created_by_sync=1").bind(orgId,source).all();
+    const manual=await env.DB.prepare("SELECT COUNT(*) count FROM global_feed_items WHERE organization_id=? AND source_key=? AND created_by_sync=0").bind(orgId,source).first();
+    let deleted=0,retainedShared=0;
+    const ownedIds=(owned.results||[]).map(x=>x.inventory_id);
+    for(let i=0;i<ownedIds.length;i+=100){
+      const ids=ownedIds.slice(i,i+100),marks=ids.map(()=>"?").join(",");
+      const otherRows=await env.DB.prepare("SELECT inventory_id,MIN(source_key) next_source FROM global_feed_items WHERE organization_id=? AND inventory_id IN ("+marks+") AND source_key<>? GROUP BY inventory_id").bind(orgId,...ids,source).all();
+      const nextById=new Map((otherRows.results||[]).map(x=>[x.inventory_id,x.next_source]));
+      const statements=[];
+      for(const inventoryId of ids){
+        const nextSource=nextById.get(inventoryId);
+        if(nextSource){
+          retainedShared++;
+          statements.push(env.DB.prepare("UPDATE global_feed_items SET created_by_sync=1 WHERE organization_id=? AND source_key=? AND inventory_id=?").bind(orgId,nextSource,inventoryId));
+        }else{
+          statements.push(env.DB.prepare("DELETE FROM website_inventory WHERE organization_id=? AND id=?").bind(orgId,inventoryId));
+          deleted++;
+        }
+      }
+      for(let j=0;j<statements.length;j+=100)await env.DB.batch(statements.slice(j,j+100));
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM global_feed_items WHERE organization_id=? AND source_key=?").bind(orgId,source),
+      env.DB.prepare("DELETE FROM global_feed_syncs WHERE organization_id=? AND source_key=?").bind(orgId,source),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"admin",identity.role||"admin","GLOBAL_INVENTORY_UNSYNC","inventory",source,JSON.stringify({source,deleted,retained_shared:retainedShared,retained_manual:Number(manual?.count||0)}))
+    ]);
+    return json({ok:true,source,deleted,retained_shared:retainedShared,retained_manual:Number(manual?.count||0)});
+  }
   if(p==="/api/inventory/global-sync"&&req.method==="POST"&&!agentPaths){
     if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can sync global inventory sources"},403);
     const b=await body(req),source=String(b.source||"opendns-top"),offset=Math.max(0,Math.floor(Number(b.offset)||0)),limit=Math.min(500,Math.max(1,Math.floor(Number(b.limit)||250)));
@@ -450,8 +491,22 @@ async function route(req,env){
     if(offset>=domains.length)return json({ok:true,source,label:selected.label,total:domains.length,offset,nextOffset:offset,accepted:0,hasMore:false});
     const batch=domains.slice(offset,offset+limit),nowCategory=selected.category;
     await env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,nowCategory).run();
-    const statements=batch.map(domain=>env.DB.prepare("INSERT OR IGNORE INTO website_inventory(id,organization_id,name,category,url,expected_policy,risk_level,risk_score,policy_framework) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,domain,nowCategory,"https://"+domain,"Monitor","Medium",45,"Global feed: "+selected.attribution));
-    let accepted=0;for(let i=0;i<statements.length;i+=100){const results=await env.DB.batch(statements.slice(i,i+100));accepted+=results.reduce((sum,r)=>sum+Number(r.meta?.changes||0),0);}
+    const placeholders=batch.map(()=>"?").join(",");
+    const urls=batch.map(domain=>"https://"+domain);
+    const before=await env.DB.prepare("SELECT id,url FROM website_inventory WHERE organization_id=? AND url IN ("+placeholders+")").bind(orgId,...urls).all();
+    const existingByUrl=new Map((before.results||[]).map(row=>[row.url,row.id]));
+    const missing=batch.filter(domain=>!existingByUrl.has("https://"+domain));
+    const inserts=missing.map(domain=>env.DB.prepare("INSERT OR IGNORE INTO website_inventory(id,organization_id,name,category,url,expected_policy,risk_level,risk_score,policy_framework) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,domain,nowCategory,"https://"+domain,"Monitor","Medium",45,"Global feed: "+selected.attribution));
+    let accepted=0;const createdByUrl=new Set();
+    for(let i=0;i<inserts.length;i+=100){
+      const group=inserts.slice(i,i+100),results=await env.DB.batch(group);
+      results.forEach((result,index)=>{if(Number(result.meta?.changes||0)>0){accepted++;createdByUrl.add("https://"+missing[i+index]);}});
+    }
+    const after=await env.DB.prepare("SELECT id,url FROM website_inventory WHERE organization_id=? AND url IN ("+placeholders+")").bind(orgId,...urls).all();
+    const afterByUrl=new Map((after.results||[]).map(row=>[row.url,row.id]));
+    const mappings=batch.filter(domain=>afterByUrl.has("https://"+domain)).map(domain=>env.DB.prepare("INSERT OR IGNORE INTO global_feed_items(organization_id,source_key,inventory_id,created_by_sync) VALUES(?,?,?,?)").bind(orgId,source,afterByUrl.get("https://"+domain),createdByUrl.has("https://"+domain)?1:0));
+    for(let i=0;i<mappings.length;i+=100)await env.DB.batch(mappings.slice(i,i+100));
+    await env.DB.prepare("INSERT INTO global_feed_syncs(organization_id,source_key,source_label,category,last_sync_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(organization_id,source_key) DO UPDATE SET source_label=excluded.source_label,category=excluded.category,last_sync_at=CURRENT_TIMESTAMP").bind(orgId,source,selected.label,nowCategory).run();
     await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"admin",identity.role||"admin","GLOBAL_INVENTORY_SYNC","inventory",JSON.stringify({source,label:selected.label,category:nowCategory,offset,processed:batch.length,added:accepted,attribution:selected.attribution})).run();
     const nextOffset=offset+batch.length;
     return json({ok:true,source,label:selected.label,category:nowCategory,total:domains.length,offset,nextOffset,processed:batch.length,accepted,duplicates:batch.length-accepted,hasMore:nextOffset<domains.length});
