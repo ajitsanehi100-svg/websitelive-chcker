@@ -351,10 +351,14 @@ async function route(req,env){
     const raw=Array.isArray(b.names)?b.names.slice(0,500):[];
     const names=[...new Map(raw.map(v=>String(v||"").trim().replace(/\s+/g," ").slice(0,100)).filter(Boolean).map(n=>[n.toLowerCase(),n])).values()];
     if(!names.length)return json({error:"No categories supplied for this taxonomy source"},400);
-    const existing=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name) IN ("+names.map(()=>"?").join(",")+")").bind(orgId,...names.map(n=>n.toLowerCase())).all();
-    const existingNames=new Set((existing.results||[]).map(x=>String(x.name).toLowerCase()));
-    const owned=await env.DB.prepare("SELECT DISTINCT lower(category_name) category_name FROM taxonomy_source_categories WHERE organization_id=? AND created_by_sync=1 AND lower(category_name) IN ("+names.map(()=>"?").join(",")+")").bind(orgId,...names.map(n=>n.toLowerCase())).all();
-    const sourceOwnedNames=new Set((owned.results||[]).map(x=>String(x.category_name).toLowerCase()));
+    const existingNames=new Set(),sourceOwnedNames=new Set();
+    for(let i=0;i<names.length;i+=100){
+      const group=names.slice(i,i+100),marks=group.map(()=>"?").join(",");
+      const existing=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name) IN ("+marks+")").bind(orgId,...group.map(n=>n.toLowerCase())).all();
+      (existing.results||[]).forEach(x=>existingNames.add(String(x.name).toLowerCase()));
+      const owned=await env.DB.prepare("SELECT DISTINCT lower(category_name) category_name FROM taxonomy_source_categories WHERE organization_id=? AND created_by_sync=1 AND lower(category_name) IN ("+marks+")").bind(orgId,...group.map(n=>n.toLowerCase())).all();
+      (owned.results||[]).forEach(x=>sourceOwnedNames.add(String(x.category_name).toLowerCase()));
+    }
     const categoryStatements=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,name));
     for(let i=0;i<categoryStatements.length;i+=100)await env.DB.batch(categoryStatements.slice(i,i+100));
     const ownership=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO taxonomy_source_categories(organization_id,source_key,category_name,created_by_sync) VALUES(?,?,?,?)").bind(orgId,source,name,(!existingNames.has(name.toLowerCase())||sourceOwnedNames.has(name.toLowerCase()))?1:0));
@@ -368,26 +372,33 @@ async function route(req,env){
     if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can unsync taxonomy categories"},403);
     const b=await body(req),source=String(b.source||"").slice(0,40);
     if(!["IAB 3.1","Web Filtering","AISecure Security","IPFire DBL"].includes(source))return json({error:"Unsupported taxonomy source"},400);
-    const rows=await env.DB.prepare("SELECT category_name FROM taxonomy_source_categories WHERE organization_id=? AND source_key=? AND created_by_sync=1").bind(orgId,source).all();
+    const allLinks=await env.DB.prepare("SELECT source_key,category_name,created_by_sync FROM taxonomy_source_categories WHERE organization_id=?").bind(orgId).all();
+    const byCategory=new Map();
+    for(const link of allLinks.results||[]){
+      const key=String(link.category_name).toLowerCase();
+      if(!byCategory.has(key))byCategory.set(key,[]);
+      byCategory.get(key).push(link);
+    }
+    const ownedRows=(allLinks.results||[]).filter(x=>x.source_key===source&&Number(x.created_by_sync)===1);
+    const urlCounts=await env.DB.prepare("SELECT category,COUNT(*) count FROM website_inventory WHERE organization_id=? GROUP BY category").bind(orgId).all();
+    const countByCategory=new Map((urlCounts.results||[]).map(x=>[String(x.category).toLowerCase(),Number(x.count||0)]));
     let deleted=0,retainedShared=0,retainedManual=0,movedUrls=0;
-    for(const row of rows.results||[]){
-      const name=String(row.category_name);
-      const others=await env.DB.prepare("SELECT source_key,created_by_sync FROM taxonomy_source_categories WHERE organization_id=? AND category_name=? AND source_key<>?").bind(orgId,name,source).all();
-      if((others.results||[]).length){
-        const next=(others.results||[]).find(x=>Number(x.created_by_sync)===1);
-        if(next)await env.DB.prepare("UPDATE taxonomy_source_categories SET created_by_sync=1 WHERE organization_id=? AND source_key=? AND category_name=?").bind(orgId,next.source_key,name).run();
+    const mutations=[];
+    for(const row of ownedRows){
+      const name=String(row.category_name),others=(byCategory.get(name.toLowerCase())||[]).filter(x=>x.source_key!==source);
+      if(others.length){
+        const next=others.find(x=>Number(x.created_by_sync)===1);
+        if(next)mutations.push(env.DB.prepare("UPDATE taxonomy_source_categories SET created_by_sync=1 WHERE organization_id=? AND source_key=? AND category_name=?").bind(orgId,next.source_key,name));
         retainedShared++;
         continue;
       }
       await env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,"Uncategorized").run();
-      const count=await env.DB.prepare("SELECT COUNT(*) count FROM website_inventory WHERE organization_id=? AND category=?").bind(orgId,name).first();
-      const moved=Number(count?.count||0);
-      await env.DB.batch([
-        env.DB.prepare("UPDATE website_inventory SET category='Uncategorized',updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(orgId,name),
-        env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name)
-      ]);
-      movedUrls+=moved;deleted++;
+      mutations.push(env.DB.prepare("UPDATE website_inventory SET category='Uncategorized',updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(orgId,name));
+      mutations.push(env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name));
+      movedUrls+=countByCategory.get(name.toLowerCase())||0;
+      deleted++;
     }
+    for(let i=0;i<mutations.length;i+=100)await env.DB.batch(mutations.slice(i,i+100));
     const manual=await env.DB.prepare("SELECT COUNT(*) count FROM taxonomy_source_categories WHERE organization_id=? AND source_key=? AND created_by_sync=0").bind(orgId,source).first();
     retainedManual=Number(manual?.count||0);
     await env.DB.batch([
