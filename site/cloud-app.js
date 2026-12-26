@@ -397,17 +397,28 @@ $("addCategory").onclick=async()=>{
 };
 $("deleteCategory").onclick=async()=>{
  const name=$("deleteCategorySelect").value;
- if(!name){$("categoryManageStatus").textContent="Select a category to delete.";return;}
+ const status=$("categoryManageStatus");
+ if(!name){status.textContent="Select a category to delete.";return;}
  const count=items.filter(x=>x.category===name).length;
- if(!confirm('Delete category "'+name+'"? '+count+' URL(s) will be retained under "Uncategorized". Historical audit results will be preserved.'))return;
- const button=$("deleteCategory");button.disabled=true;
+ if(!window.confirm('Delete category "'+name+'"? '+count+' URL(s) will be retained under "Uncategorized". Historical audit results will be preserved.')){
+  status.textContent="Category deletion cancelled.";
+  return;
+ }
+ const button=$("deleteCategory"),oldText=button.textContent;
+ button.disabled=true;button.textContent="Deleting...";
+ status.textContent='Deleting "'+name+'" and moving its URLs to Uncategorized...';
  try{
   const result=await api("/api/categories",{method:"DELETE",body:JSON.stringify({name})});
   selected.clear();
   await refresh({full:false});
-  $("categoryManageStatus").textContent='Category "'+name+'" deleted. '+result.moved+' URL(s) moved to "Uncategorized". Existing audit history preserved.';
- }catch(e){$("categoryManageStatus").textContent="Category delete failed: "+e.message;}
- finally{button.disabled=!userSession;}
+  status.textContent='Success: "'+name+'" deleted. '+result.moved+' URL(s) moved to Uncategorized. Audit history preserved.';
+ }catch(e){
+  status.textContent="Delete failed: "+e.message;
+  window.alert("Category delete failed: "+e.message);
+ }finally{
+  button.disabled=!userSession;
+  button.textContent=oldText;
+ }
 };
 $("moveSelectedUrls").onclick=async()=>{
  const ids=[...selected].map(String),target=$("moveSelectedUrlsTo").value;

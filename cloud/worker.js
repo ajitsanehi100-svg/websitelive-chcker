@@ -350,7 +350,7 @@ async function route(req,env){
     return json({ok:true,created:true,name},201);
   }
   if(p==="/api/categories"&&req.method==="DELETE"&&!agentPaths){
-    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can delete categories"},403);
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Your role does not permit category deletion"},403);
     const b=await body(req),name=String(b.name||"").trim().slice(0,100);
     if(!name)return json({error:"Select a category to delete"},400);
     if(name.toLowerCase()==="uncategorized")return json({error:"The Uncategorized system category cannot be deleted"},400);
