@@ -49,6 +49,8 @@ function renderNetworkTraffic(){
  $("networkCaptureStatus").textContent=records.length
   ?"Captured "+records.length+" requests · "+blocked+" possible block signals · TLS metadata for "+certs.length+" origin(s)."
   :tests.length?"No requests recorded. Agent captured "+captured+"/"+tests.length+" test(s).":"No captured traffic yet.";
+ const tlsDebug=tests.map(t=>({url:t.result.url,attached:t.net.certDebuggerAttached,error:t.net.certificateError||"",events:t.net.responseEvents||0,withoutDetails:t.net.responsesWithoutSecurityDetails||0})).filter(x=>x.attached||x.error||x.events);
+ if(tlsDebug.length&&!certs.length){const d=tlsDebug[0];$("networkCaptureStatus").textContent+=" TLS debug: debugger "+(d.attached?"attached":"not attached")+", HTTPS response events "+d.events+", responses without security details "+d.withoutDetails+(d.error?" · "+d.error:"")+"."; }
  $("networkTrafficRows").innerHTML=records.slice(0,150).map(x=>{
   const reason=networkReason(x),headers=x.responseHeaders||{};
   return '<tr><td><a href="'+esc(x.url||x.testedUrl)+'" target="_blank" rel="noopener">'+esc(x.url||x.testedUrl)+'</a><br><small>Tested: '+esc(x.testedUrl)+'</small></td><td>'+esc(x.method||"")+'</td><td>'+esc(x.failed?"FAILED":(x.status??"Pending"))+'</td><td>'+esc(x.type||"")+'</td><td>'+esc(x.durationMs==null?"—":Math.round(x.durationMs)+" ms")+'</td><td>'+esc(reason)+'<br><small>'+esc([headers.server,headers.via,headers.location].filter(Boolean).join(" · "))+'</small></td></tr>'
