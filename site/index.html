@@ -104,6 +104,22 @@
     <p id="importStatus" class="muted"></p>
   </section>
 
+  <section class="panel category-management-panel" data-module="inventory">
+    <div class="section-heading"><div><h2>Category Management</h2><p>Create and manage URL inventory categories. Deleting a category moves its URLs to another category; URLs and historical audit results are never deleted.</p></div></div>
+    <div class="toolbar">
+      <input id="newCategoryName" maxlength="100" placeholder="New category name" aria-label="New category name">
+      <button id="addCategory" type="button">Add Category</button>
+    </div>
+    <div class="toolbar">
+      <label for="deleteCategorySelect">Delete category</label>
+      <select id="deleteCategorySelect" aria-label="Category to delete"><option value="">Select category</option></select>
+      <label for="moveCategorySelect">Move its URLs to</label>
+      <select id="moveCategorySelect" aria-label="Destination category"><option value="">Select destination</option></select>
+      <button id="deleteCategory" class="danger" type="button">Delete Category</button>
+    </div>
+    <p id="categoryManageStatus" class="muted" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="panel global-sync-panel" data-module="inventory">
     <div class="section-heading"><div><h2>Global Inventory Sync</h2><p>Import public-domain global website lists into your existing inventory. New records are added without overwriting your existing URLs or categories.</p></div><span class="muted">Free public datasets</span></div>
     <div class="toolbar">
