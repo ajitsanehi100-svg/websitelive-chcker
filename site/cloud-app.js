@@ -9,9 +9,26 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory"]){const e=$(id);if(!e)continue;const v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
+ for(const id of ["newCategory","categoryFilter","importCategory"]){
+  const e=$(id);if(!e)continue;const v=e.value;
+  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";
+  categories.forEach(c=>e.add(new Option(c,c)));
+  if(v)e.value=v;
+ }
+ const source=$("deleteCategorySelect"),target=$("moveCategorySelect");
+ if(source){
+  const previous=source.value;source.innerHTML='<option value="">Select category</option>';
+  categories.forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
+  if(categories.includes(previous))source.value=previous;
+ }
+ if(target){
+  const previous=target.value,from=source?.value||"";
+  target.innerHTML='<option value="">Select destination</option>';
+  categories.filter(c=>c!==from).forEach(c=>target.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
+  if(categories.includes(previous)&&previous!==from)target.value=previous;
+ }
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
@@ -101,7 +118,7 @@ async function refresh({full=true}={}){
   api("/api/inventory"),api("/api/results?limit=2000"),api("/api/jobs")
  ]);
  items=inventoryData.items||[];results=resultData.results||[];jobs=jobsData.jobs||[];
- if(!categories.length){const categoryData=await api("/api/categories");categories=categoryData.categories||[];}
+ const categoryData=await api("/api/categories");categories=categoryData.categories||[];
  let optional=[];
  if(full){
   optional=await Promise.allSettled([
@@ -364,6 +381,35 @@ $("testSpecific").onclick=async()=>{
  catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
 };
 
+$("addCategory").onclick=async()=>{
+ const name=$("newCategoryName").value.trim();
+ if(!name){$("categoryManageStatus").textContent="Enter a category name.";return;}
+ if(categories.some(c=>c.toLowerCase()===name.toLowerCase())){$("categoryManageStatus").textContent="This category already exists.";return;}
+ const button=$("addCategory");button.disabled=true;
+ try{
+  const result=await api("/api/categories",{method:"POST",body:JSON.stringify({name})});
+  $("newCategoryName").value="";
+  await refresh({full:false});
+  $("categoryManageStatus").textContent=result.created===false?"Category already exists.":"Category added successfully: "+name;
+ }catch(e){$("categoryManageStatus").textContent="Category add failed: "+e.message;}
+ finally{button.disabled=!userSession;}
+};
+$("deleteCategorySelect").onchange=()=>fillCategories();
+$("deleteCategory").onclick=async()=>{
+ const name=$("deleteCategorySelect").value,target=$("moveCategorySelect").value;
+ if(!name){$("categoryManageStatus").textContent="Select a category to delete.";return;}
+ if(!target){$("categoryManageStatus").textContent="Select a destination category for its URLs.";return;}
+ if(target===name){$("categoryManageStatus").textContent="Source and destination categories must be different.";return;}
+ const count=items.filter(x=>x.category===name).length;
+ if(!confirm('Delete category "'+name+'"? '+count+' URL(s) will be moved to "'+target+'". URL records and historical audit results will be preserved.'))return;
+ const button=$("deleteCategory");button.disabled=true;
+ try{
+  const result=await api("/api/categories",{method:"DELETE",body:JSON.stringify({name,move_to:target})});
+  await refresh({full:false});
+  $("categoryManageStatus").textContent='Category "'+name+'" deleted. '+result.moved+' URL(s) moved to "'+target+'". Existing audit history preserved.';
+ }catch(e){$("categoryManageStatus").textContent="Category delete failed: "+e.message;}
+ finally{button.disabled=!userSession;}
+};
 $("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
 $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
 $("clearSelection").onclick=()=>{selected.clear();render();};
