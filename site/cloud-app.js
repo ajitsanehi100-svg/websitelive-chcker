@@ -11,7 +11,7 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory","quickCategory"]){const e=$(id);if(!e)continue;const v=e.value;e.innerHTML=(id==="categoryFilter"||id==="quickCategory")?'<option value="">'+(id==="quickCategory"?"Entered URLs (Quick Test)":"All categories")+"</option>":"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
+ for(const id of ["newCategory","categoryFilter","importCategory"]){const e=$(id);if(!e)continue;const v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
