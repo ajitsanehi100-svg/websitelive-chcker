@@ -337,6 +337,66 @@ async function route(req,env){
   if(p==="/api/audit-events"&&req.method==="GET"&&!agentPaths){
     const r=await env.DB.prepare("SELECT id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_events WHERE organization_id=? ORDER BY created_at DESC LIMIT 500").bind(orgId).all();return json({events:r.results});
   }
+  if(p==="/api/taxonomy/source-status"&&req.method==="GET"&&!agentPaths){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Not authorized to view taxonomy sync status"},403);
+    const source=String(u.searchParams.get("source")||"").slice(0,40);
+    if(!["IAB 3.1","Web Filtering","AISecure Security","IPFire DBL"].includes(source))return json({error:"Unsupported taxonomy source"},400);
+    const state=await env.DB.prepare("SELECT s.source_key,s.source_label,s.last_sync_at,COUNT(c.category_name) tracked_count FROM taxonomy_source_syncs s LEFT JOIN taxonomy_source_categories c ON c.organization_id=s.organization_id AND c.source_key=s.source_key WHERE s.organization_id=? AND s.source_key=? GROUP BY s.organization_id,s.source_key").bind(orgId,source).first();
+    return json({synced:!!state,source,label:state?.source_label||source,last_sync_at:state?.last_sync_at||null,tracked_count:Number(state?.tracked_count||0)});
+  }
+  if(p==="/api/taxonomy/sync"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can sync taxonomy categories"},403);
+    const b=await body(req),source=String(b.source||"").slice(0,40);
+    if(!["IAB 3.1","Web Filtering","AISecure Security","IPFire DBL"].includes(source))return json({error:"Unsupported taxonomy source"},400);
+    const raw=Array.isArray(b.names)?b.names.slice(0,500):[];
+    const names=[...new Map(raw.map(v=>String(v||"").trim().replace(/\s+/g," ").slice(0,100)).filter(Boolean).map(n=>[n.toLowerCase(),n])).values()];
+    if(!names.length)return json({error:"No categories supplied for this taxonomy source"},400);
+    const existing=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name) IN ("+names.map(()=>"?").join(",")+")").bind(orgId,...names.map(n=>n.toLowerCase())).all();
+    const existingNames=new Set((existing.results||[]).map(x=>String(x.name).toLowerCase()));
+    const owned=await env.DB.prepare("SELECT DISTINCT lower(category_name) category_name FROM taxonomy_source_categories WHERE organization_id=? AND created_by_sync=1 AND lower(category_name) IN ("+names.map(()=>"?").join(",")+")").bind(orgId,...names.map(n=>n.toLowerCase())).all();
+    const sourceOwnedNames=new Set((owned.results||[]).map(x=>String(x.category_name).toLowerCase()));
+    const categoryStatements=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,name));
+    for(let i=0;i<categoryStatements.length;i+=100)await env.DB.batch(categoryStatements.slice(i,i+100));
+    const ownership=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO taxonomy_source_categories(organization_id,source_key,category_name,created_by_sync) VALUES(?,?,?,?)").bind(orgId,source,name,(!existingNames.has(name.toLowerCase())||sourceOwnedNames.has(name.toLowerCase()))?1:0));
+    for(let i=0;i<ownership.length;i+=100)await env.DB.batch(ownership.slice(i,i+100));
+    await env.DB.prepare("INSERT INTO taxonomy_source_syncs(organization_id,source_key,source_label,last_sync_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(organization_id,source_key) DO UPDATE SET source_label=excluded.source_label,last_sync_at=CURRENT_TIMESTAMP").bind(orgId,source,source).run();
+    const added=names.filter(n=>!existingNames.has(n.toLowerCase())).length;
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"reviewer",identity.role||"reviewer","GLOBAL_TAXONOMY_SYNC","taxonomy",source,JSON.stringify({source,requested:names.length,added,already_present:names.length-added})).run();
+    return json({ok:true,source,requested:names.length,added,already_present:names.length-added});
+  }
+  if(p==="/api/taxonomy/unsync"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can unsync taxonomy categories"},403);
+    const b=await body(req),source=String(b.source||"").slice(0,40);
+    if(!["IAB 3.1","Web Filtering","AISecure Security","IPFire DBL"].includes(source))return json({error:"Unsupported taxonomy source"},400);
+    const rows=await env.DB.prepare("SELECT category_name FROM taxonomy_source_categories WHERE organization_id=? AND source_key=? AND created_by_sync=1").bind(orgId,source).all();
+    let deleted=0,retainedShared=0,retainedManual=0,movedUrls=0;
+    for(const row of rows.results||[]){
+      const name=String(row.category_name);
+      const others=await env.DB.prepare("SELECT source_key,created_by_sync FROM taxonomy_source_categories WHERE organization_id=? AND category_name=? AND source_key<>?").bind(orgId,name,source).all();
+      if((others.results||[]).length){
+        const next=(others.results||[]).find(x=>Number(x.created_by_sync)===1);
+        if(next)await env.DB.prepare("UPDATE taxonomy_source_categories SET created_by_sync=1 WHERE organization_id=? AND source_key=? AND category_name=?").bind(orgId,next.source_key,name).run();
+        retainedShared++;
+        continue;
+      }
+      await env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,"Uncategorized").run();
+      const count=await env.DB.prepare("SELECT COUNT(*) count FROM website_inventory WHERE organization_id=? AND category=?").bind(orgId,name).first();
+      const moved=Number(count?.count||0);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE website_inventory SET category='Uncategorized',updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(orgId,name),
+        env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name)
+      ]);
+      movedUrls+=moved;deleted++;
+    }
+    const manual=await env.DB.prepare("SELECT COUNT(*) count FROM taxonomy_source_categories WHERE organization_id=? AND source_key=? AND created_by_sync=0").bind(orgId,source).first();
+    retainedManual=Number(manual?.count||0);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM taxonomy_source_categories WHERE organization_id=? AND source_key=?").bind(orgId,source),
+      env.DB.prepare("DELETE FROM taxonomy_source_syncs WHERE organization_id=? AND source_key=?").bind(orgId,source),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"reviewer",identity.role||"reviewer","GLOBAL_TAXONOMY_UNSYNC","taxonomy",source,JSON.stringify({source,deleted,retained_shared:retainedShared,retained_manual:retainedManual,moved_urls:movedUrls}))
+    ]);
+    return json({ok:true,source,deleted,retained_shared:retainedShared,retained_manual:retainedManual,moved_urls:movedUrls});
+  }
   if(p==="/api/categories/bulk"&&req.method==="POST"&&!agentPaths){
     if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can add taxonomy categories"},403);
     const b=await body(req),raw=Array.isArray(b.names)?b.names.slice(0,500):[];
