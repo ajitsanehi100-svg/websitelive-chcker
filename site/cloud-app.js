@@ -32,6 +32,7 @@ function fillCategories(){
  }
  if(typeof renderTaxonomyCatalog==="function")renderTaxonomyCatalog();
 }
+let taxonomyUnsyncController=null;
 const taxonomyCatalog=JSON.parse(document.getElementById("aisecureTaxonomyData")?.textContent||"[]");
 const taxonomySelected=new Set();
 let taxonomyVisibleLimit=120,taxonomyVisibleRows=[],taxonomyFilteredRows=[];
@@ -117,14 +118,19 @@ $("taxonomyUnsyncSource").onclick=async()=>{
  if(!source)return;
  if(!window.confirm("Unsync all categories owned by "+source+"? Existing/manual categories and categories shared with another taxonomy source will remain. URLs in removed categories will be moved to Uncategorized, not deleted."))return;
  const button=$("taxonomyUnsyncSource"),sync=$("taxonomySyncSource"),old=button.textContent;
+ const stop=document.createElement("button");stop.type="button";stop.id="taxonomyUnsyncStop";stop.className="btn btn-danger";stop.textContent="Stop";stop.style.marginLeft="8px";button.insertAdjacentElement("afterend",stop);
+ taxonomyUnsyncController=new AbortController();
+ stop.onclick=()=>{if(taxonomyUnsyncController&&!taxonomyUnsyncController.signal.aborted){stop.disabled=true;stop.textContent="Stopping…";$("taxonomyStatus").textContent="Stop requested. Waiting for the current small database batch…";taxonomyUnsyncController.abort();}};
  button.disabled=true;sync.disabled=true;button.textContent="Unsyncing…";
+ $("taxonomyStatus").textContent="Unsync running. Stop is honored between small database batches; completed batches remain safe and can be retried.";
  try{
-  const result=await api("/api/taxonomy/unsync",{method:"POST",body:JSON.stringify({source})});
+  const result=await api("/api/taxonomy/unsync",{method:"POST",signal:taxonomyUnsyncController.signal,body:JSON.stringify({source})});
   await refresh({full:false});renderTaxonomyCatalog();await refreshTaxonomySourceStatus();
   $("taxonomyStatus").textContent=source+" unsync complete: "+result.deleted+" categories removed · "+result.retained_shared+" shared categories retained · "+result.retained_manual+" pre-existing/manual categories retained · "+result.moved_urls+" URLs moved to Uncategorized. No URLs or audit history deleted.";
  }catch(e){
-  $("taxonomyStatus").textContent="Unsync failed: "+e.message;
- }finally{sync.disabled=!userSession;button.textContent=old;await refreshTaxonomySourceStatus();}
+  $("taxonomyStatus").textContent=e.name==="AbortError"?"Stop requested. Some completed batches may already have moved URLs to Uncategorized. Source tracking remains, so click Unsync again to safely finish.":"Unsync failed: "+e.message+". Retry after checking the error.";
+  await refresh({full:false});renderTaxonomyCatalog();await refreshTaxonomySourceStatus();
+ }finally{taxonomyUnsyncController=null;stop.remove();sync.disabled=!userSession;button.textContent=old;await refreshTaxonomySourceStatus();}
 };
 refreshTaxonomySourceStatus();
 $("taxonomyAddSelected").onclick=async()=>{
