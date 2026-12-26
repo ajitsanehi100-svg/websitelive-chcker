@@ -117,6 +117,12 @@
       <select id="moveCategorySelect" aria-label="Destination category"><option value="">Select destination</option></select>
       <button id="deleteCategory" class="danger" type="button">Delete Category</button>
     </div>
+    <div class="toolbar">
+      <label for="moveSelectedUrlsTo">Move selected URLs to category</label>
+      <select id="moveSelectedUrlsTo" aria-label="Destination category for selected URLs"><option value="">Select destination category</option></select>
+      <button id="moveSelectedUrls" type="button" class="secondary">Move Selected URLs</button>
+      <span id="moveSelectedStatus" class="muted" role="status" aria-live="polite">Select URLs using the checkboxes in the inventory list, then choose a destination category.</span>
+    </div>
     <p id="categoryManageStatus" class="muted" role="status" aria-live="polite"></p>
   </section>
 
