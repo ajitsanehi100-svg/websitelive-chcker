@@ -283,7 +283,7 @@ async function route(req,env){
     const rawRole=String(identity.role||"viewer").toLowerCase();
     const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
     const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
-    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/policies","/api/exceptions","/api/categories"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories"];
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
@@ -369,6 +369,24 @@ async function route(req,env){
   if(p==="/api/categories"&&req.method==="GET"){
     const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
     return json({categories:r.results.map(x=>x.name)});
+  }
+  if(p==="/api/inventory/move"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can move inventory URLs"},403);
+    const b=await body(req),ids=Array.isArray(b.ids)?[...new Set(b.ids.map(x=>String(x).trim()).filter(Boolean))].slice(0,500):[],target=String(b.category||"").trim().slice(0,100);
+    if(!ids.length)return json({error:"Select at least one inventory URL"},400);
+    if(!target)return json({error:"Destination category is required"},400);
+    const destination=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,target).first();
+    if(!destination)return json({error:"Destination category not found"},404);
+    const placeholders=ids.map(()=>"?").join(",");
+    const rows=await env.DB.prepare("SELECT id,category FROM website_inventory WHERE organization_id=? AND id IN ("+placeholders+")").bind(orgId,...ids).all();
+    const found=rows.results||[];
+    if(!found.length)return json({error:"No matching inventory URLs found"},404);
+    const updates=found.filter(x=>x.category!==destination.name);
+    if(!updates.length)return json({ok:true,moved:0,category:destination.name,selected:found.length});
+    const statements=updates.map(x=>env.DB.prepare("UPDATE website_inventory SET category=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND id=?").bind(destination.name,orgId,x.id));
+    for(let i=0;i<statements.length;i+=100)await env.DB.batch(statements.slice(i,i+100));
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"reviewer",identity.role||"reviewer","INVENTORY_URLS_MOVED","inventory",JSON.stringify({ids:updates.map(x=>x.id),count:updates.length,to_category:destination.name,from_categories:[...new Set(updates.map(x=>x.category))]})).run();
+    return json({ok:true,moved:updates.length,selected:found.length,category:destination.name});
   }
   if(p==="/api/inventory"&&req.method==="GET"){
     const q=String(u.searchParams.get("q")||"").slice(0,100),cat=u.searchParams.get("category");
