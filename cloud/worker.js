@@ -337,6 +337,21 @@ async function route(req,env){
   if(p==="/api/audit-events"&&req.method==="GET"&&!agentPaths){
     const r=await env.DB.prepare("SELECT id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_events WHERE organization_id=? ORDER BY created_at DESC LIMIT 500").bind(orgId).all();return json({events:r.results});
   }
+  if(p==="/api/categories/bulk"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can add taxonomy categories"},403);
+    const b=await body(req),raw=Array.isArray(b.names)?b.names.slice(0,500):[];
+    const names=[...new Map(raw.map(v=>String(v||"").trim().replace(/\s+/g," ").slice(0,100)).filter(Boolean).map(n=>[n.toLowerCase(),n])).values()];
+    if(!names.length)return json({error:"Select at least one taxonomy category"},400);
+    const statements=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,name));
+    let created=0;
+    for(let i=0;i<statements.length;i+=100){
+      const results=await env.DB.batch(statements.slice(i,i+100));
+      created+=results.reduce((sum,r)=>sum+Number(r.meta?.changes||0),0);
+    }
+    const skipped=names.length-created;
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"reviewer",identity.role||"reviewer","TAXONOMY_CATEGORIES_IMPORTED","category",JSON.stringify({requested:names.length,created,skipped,sources:["IAB 3.1","Web Filtering","AISecure Security","IPFire DBL"]})).run();
+    return json({ok:true,requested:names.length,created,skipped});
+  }
   if(p==="/api/categories"&&req.method==="POST"&&!agentPaths){
     if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can add categories"},403);
     const b=await body(req),name=String(b.name||"").trim().replace(/\s+/g," ").slice(0,100);

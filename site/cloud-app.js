@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.value;
@@ -30,7 +30,63 @@ function fillCategories(){
   categories.filter(c=>c.toLowerCase()!=="uncategorized").forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
   if(categories.includes(previous)&&previous.toLowerCase()!=="uncategorized")source.value=previous;
  }
+ if(typeof renderTaxonomyCatalog==="function")renderTaxonomyCatalog();
 }
+const taxonomyCatalog=JSON.parse(document.getElementById("aisecureTaxonomyData")?.textContent||"[]");
+const taxonomySelected=new Set();
+let taxonomyVisibleLimit=120,taxonomyVisibleRows=[],taxonomyFilteredRows=[];
+function renderTaxonomyCatalog(){
+ const query=String($("taxonomySearch")?.value||"").trim().toLowerCase(),source=$("taxonomySource")?.value||"";
+ const matches=taxonomyCatalog.map((item,index)=>({item,index})).filter(({item})=>(!source||item.source===source)&&(!query||(item.display+" "+item.group+" "+item.category+" "+item.source).toLowerCase().includes(query)));
+ taxonomyFilteredRows=matches;
+ taxonomyVisibleRows=matches.slice(0,taxonomyVisibleLimit);
+ $("taxonomyCatalogList").innerHTML=taxonomyVisibleRows.map(({item,index})=>{
+  const exists=categories.some(c=>c.toLowerCase()===item.category.toLowerCase()),checked=taxonomySelected.has(item.category);
+  return '<label class="taxonomy-row'+(exists?' taxonomy-added':'')+'"><input type="checkbox" data-taxonomy-index="'+index+'" '+(checked?'checked ':'')+(exists?'disabled':'')+'><span class="taxonomy-row-copy"><strong>'+esc(item.display)+'</strong><small>'+esc(item.source)+' · '+esc(item.group)+'</small></span>'+(exists?'<span class="taxonomy-added-label">In inventory</span>':'')+'</label>';
+ }).join("")||'<p class="muted">No matching taxonomy categories found.</p>';
+ const remaining=matches.length-taxonomyVisibleRows.length;
+ $("taxonomyShowMore").hidden=remaining<=0;
+ $("taxonomyShowMore").textContent=remaining>0?"Show "+Math.min(120,remaining)+" more ("+remaining+" remaining)":"All matching categories shown";
+ $("taxonomyCount").textContent=matches.length.toLocaleString()+" taxonomy entries · "+categories.length.toLocaleString()+" inventory categories · "+taxonomySelected.size+" selected";
+ $("taxonomySelectVisible").checked=taxonomyVisibleRows.length>0&&taxonomyVisibleRows.every(({item})=>taxonomySelected.has(item.category)||categories.some(c=>c.toLowerCase()===item.category.toLowerCase()));
+ $("taxonomyAddSelected").disabled=!userSession||taxonomySelected.size===0;
+}
+$("taxonomySearch").addEventListener("input",()=>{taxonomyVisibleLimit=120;renderTaxonomyCatalog();});
+$("taxonomySource").addEventListener("change",()=>{taxonomyVisibleLimit=120;renderTaxonomyCatalog();});
+$("taxonomyShowMore").addEventListener("click",()=>{taxonomyVisibleLimit+=120;renderTaxonomyCatalog();});
+$("taxonomyCatalogList").addEventListener("change",e=>{
+ const box=e.target.closest("input[data-taxonomy-index]");if(!box)return;
+ const item=taxonomyCatalog[Number(box.dataset.taxonomyIndex)];if(!item)return;
+ if(box.checked)taxonomySelected.add(item.category);else taxonomySelected.delete(item.category);
+ renderTaxonomyCatalog();
+});
+$("taxonomySelectVisible").addEventListener("change",e=>{
+ taxonomyFilteredRows.forEach(({item})=>{
+  const exists=categories.some(c=>c.toLowerCase()===item.category.toLowerCase());
+  if(exists)return;
+  if(e.target.checked)taxonomySelected.add(item.category);else taxonomySelected.delete(item.category);
+ });
+ renderTaxonomyCatalog();
+});
+$("taxonomyAddSelected").onclick=async()=>{
+ const names=[...taxonomySelected];if(!names.length)return;
+ const button=$("taxonomyAddSelected"),old=button.textContent;button.disabled=true;button.textContent="Adding…";
+ $("taxonomyStatus").textContent="Adding "+names.length+" taxonomy categories. Existing inventory records will not be modified…";
+ let created=0,skipped=0;
+ try{
+  for(let i=0;i<names.length;i+=500){
+   const result=await api("/api/categories/bulk",{method:"POST",body:JSON.stringify({names:names.slice(i,i+500)})});
+   created+=Number(result.created||0);skipped+=Number(result.skipped||0);
+  }
+  taxonomySelected.clear();
+  await refresh({full:false});
+  renderTaxonomyCatalog();
+  $("taxonomyStatus").textContent="Complete: "+created+" categories added · "+skipped+" already existed. Existing URLs and audit history preserved.";
+ }catch(e){
+  $("taxonomyStatus").textContent="Category import stopped: "+e.message+". Successfully added "+created+" categories so far; retry safely skips existing categories.";
+ }finally{button.textContent=old;renderTaxonomyCatalog();}
+}
+renderTaxonomyCatalog();
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("reportCategoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
 function networkReason(x){
