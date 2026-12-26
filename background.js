@@ -192,21 +192,32 @@ async function inspectActive() {
   try {
     const out = await chrome.scripting.executeScript({
       target:{tabId:activeTabId},
-      func:() => ({
-        title:document.title || "",
-        body:document.body ? (document.body.innerText || document.body.textContent || "") : "",
-        url:location.href
-      })
+      func:() => {
+        const body=document.body;
+        const text=[
+          document.title||"",
+          body?.innerText||"",
+          body?.textContent||"",
+          document.documentElement?.innerText||"",
+          document.querySelector("main")?.innerText||"",
+          document.querySelector("[role=main]")?.innerText||""
+        ].filter(Boolean).join("\\n");
+        return {title:document.title||"",body:text.slice(0,120000),url:location.href};
+      }
     });
     const page = out && out[0] ? out[0].result : null;
     if (!page) throw new Error("No readable page");
     activeItem.page_title=page.title||"";
     activeItem.final_url=page.url||activeItem.url;
     const txt = ((page.title || "") + "\n" + (page.body || "")).slice(0,70000);
-    if (BLOCK_PATTERNS.some(rx => rx.test(txt))) {
-      await saveResult("BLOCKED","Recognized web-filter/block-page text detected. Verify against your organization's ZTSA block page.");
-    } else if ((page.body || "").trim().length > 30) {
-      await saveResult("ACCESS ALLOWED","Page content loaded and no configured block-page phrase was detected. This is a best-effort result, not a gateway policy log.");
+    const blockEvidence =
+      BLOCK_PATTERNS.some(rx => rx.test(txt)) ||
+      (/access\\s+to\\s+the\\s+website\\s+is\\s+restricted/i.test(txt) &&
+       /(organization'?s\\s+security\\s+polic|zero\\s+trust\\s+secure\\s+access|rule\\s+name|event\\s+details)/i.test(txt)) ||
+      (/zero\\s+trust\\s+secure\\s+access\\s+rule\\s+block/i.test(txt)) ||
+      (/RBL\\s+FINSERVE\\s+LTD/i.test(txt) && /website\\s+is\\s+restricted/i.test(txt));
+    if (blockEvidence) {
+      await saveResult("BLOCKED","Recognized organization ZTSA block page: website access restricted / Zero Trust Secure Access rule block.");
     } else if (activeInspectAttempts < 3) {
       activeInspectAttempts++;
       // Modern SPA sites often render their body after the initial load event.
@@ -214,6 +225,8 @@ async function inspectActive() {
       inspectTimer = setTimeout(() => {
         if (activeTabId && activeItem && !resultSavedForActive) void inspectActive();
       }, 2500);
+    } else if ((page.body || "").trim().length > 30) {
+      await saveResult("ACCESS ALLOWED","Readable page content loaded and no recognized ZTSA block evidence was found. This is a best-effort browser result, not a gateway policy verdict.");
     } else {
       await saveResult("UNCONFIRMED","Page remained unreadable after multiple inspection attempts. It may require JavaScript, sign-in, or additional load time; this is not proof of a block.");
     }
