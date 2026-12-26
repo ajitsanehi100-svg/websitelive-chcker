@@ -9,9 +9,18 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;$("createPairCode").disabled=!ok;["add","fileImport","openNext","startAll","startSelected","startCategory","runCategoryQuickTest","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter"]){const e=$(id),v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
+ const quick=$("quickTestCategories");
+ if(quick){
+  const previouslySelected=new Set([...quick.selectedOptions].map(o=>o.value));
+  quick.replaceChildren();
+  categories.forEach(c=>{const option=new Option(c,c);option.selected=previouslySelected.has(c);quick.add(option);});
+  $("quickCategoryStatus").textContent=categories.length
+   ? categories.length+" inventory categories available · "+items.length+" URLs loaded."
+   : "No categories found in Inventory.";
+ }
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
@@ -55,7 +64,7 @@ async function addItems(list){
 function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
 async function startAudit(list=null,category=""){
- const payload=list?{items:list.map(x=>({name:x.name,category:x.category,url:x.url}))}:{category};
+ const payload=list?{category,items:list.map(x=>({inventory_id:x.inventory_id??x.id,name:x.name,category:x.category,url:x.url}))}:{category};
  const r=await api("/api/jobs",{method:"POST",body:JSON.stringify(payload)});
  $("progress").textContent="Cloud audit job "+r.job_id+" queued for "+r.total+" URL(s). Keep a paired Chrome agent online.";
  await refresh();
@@ -125,6 +134,24 @@ $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.ur
 $("startAll").onclick=()=>startAudit();
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list);else $("progress").textContent="Select at least one URL.";};
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat);};
+$("runCategoryQuickTest").onclick=async()=>{
+ const chosen=[...$("quickTestCategories").selectedOptions].map(o=>o.value);
+ if(!chosen.length){$("quickCategoryStatus").textContent="Select at least one category.";return;}
+ const chosenSet=new Set(chosen);
+ const list=items.filter(x=>chosenSet.has(String(x.category||"")));
+ if(!list.length){$("quickCategoryStatus").textContent="No inventory URLs found for the selected categories.";return;}
+ const button=$("runCategoryQuickTest");
+ button.disabled=true;
+ $("quickCategoryStatus").textContent="Queueing "+list.length+" inventory URL(s) across "+chosen.length+" category/categories…";
+ try{
+  await startAudit(list,chosen.join(", "));
+  $("quickCategoryStatus").textContent="Live test queued: "+list.length+" URL(s) from "+chosen.join(", ")+". Results will update from the paired Chrome agent.";
+ }catch(e){
+  $("quickCategoryStatus").textContent="Could not queue category test: "+e.message;
+ }finally{
+  button.disabled=!userSession;
+ }
+};
 $("cancelQueued").onclick=async()=>{const jobId=$("jobToCancel").value;if(!jobId)return;try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});$("progress").textContent="Queued audit cancelled.";await refresh();}catch(e){$("progress").textContent="Could not cancel audit: "+e.message;}};
 
 const duration=$("tabDuration");
