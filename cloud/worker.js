@@ -45,6 +45,44 @@ async function auth(req, env, kind="org") {
   return await env.DB.prepare("SELECT id,name,'bootstrap' AS role FROM organizations WHERE api_token_hash=?").bind(await hash(value)).first();
 }
 function validUrl(s){try{const u=new URL(s);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password&&u.hostname.includes(".")}catch{return false}}
+function compactTelemetry(value){
+  const source=value&&typeof value==="object"?value:{};
+  const network=source.network&&typeof source.network==="object"?source.network:{};
+  const compactRequest=r=>({
+    url:String(r?.url||"").slice(0,900),
+    method:String(r?.method||"").slice(0,12),
+    type:String(r?.type||"").slice(0,32),
+    status:Number.isFinite(Number(r?.status))?Number(r.status):null,
+    durationMs:Number.isFinite(Number(r?.durationMs))?Math.round(Number(r.durationMs)):null,
+    failed:!!r?.failed,
+    errorText:String(r?.errorText||"").slice(0,180),
+    redirect:!!r?.redirect,
+    redirectUrl:String(r?.redirectUrl||"").slice(0,900),
+    responseHeaders:Object.fromEntries(Object.entries(r?.responseHeaders||{}).filter(([k])=>["content-type","server","via","location","cf-ray","x-cache","x-request-id"].includes(k)).map(([k,v])=>[k,String(v).slice(0,120)]))
+  });
+  const out={network:{
+    capture:String(network.capture||"").slice(0,80),
+    attached:!!network.attached,
+    certDebuggerAttached:!!network.certDebuggerAttached,
+    captureError:String(network.captureError||"").slice(0,250),
+    certificateError:String(network.certificateError||"").slice(0,250),
+    startedAt:String(network.startedAt||"").slice(0,40),
+    endedAt:String(network.endedAt||"").slice(0,40),
+    requestCount:Number(network.requestCount||0),
+    failedCount:Number(network.failedCount||0),
+    requests:(network.requests||[]).slice(0,20).map(compactRequest),
+    certificates:(network.certificates||[]).slice(0,10).map(c=>({
+      origin:String(c?.origin||"").slice(0,250),subject:String(c?.subject||"").slice(0,250),
+      issuer:String(c?.issuer||"").slice(0,250),validFrom:String(c?.validFrom||"").slice(0,40),
+      validTo:String(c?.validTo||"").slice(0,40),protocol:String(c?.protocol||"").slice(0,40),
+      cipher:String(c?.cipher||"").slice(0,100),sanList:(c?.sanList||[]).slice(0,20).map(x=>String(x).slice(0,250))
+    }))
+  }};
+  let encoded=JSON.stringify(out);
+  while(encoded.length>7600&&out.network.requests.length>1){out.network.requests.pop();encoded=JSON.stringify(out);}
+  if(encoded.length>7900){out.network.certificates=[];out.network.requests=out.network.requests.slice(0,5);encoded=JSON.stringify(out);}
+  return encoded;
+}
 async function route(req,env){
   const u=new URL(req.url),p=u.pathname;
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
@@ -387,7 +425,7 @@ async function route(req,env){
     const duplicate=await env.DB.prepare("SELECT id FROM audit_results WHERE id=? AND organization_id=?").bind(resultId,orgId).first();
     if(duplicate) return json({ok:true,duplicate:true,result_id:resultId});
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO audit_results(id,organization_id,job_id,job_item_id,agent_id,inventory_id,name,category,url,status,detail,page_title,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,jobItem.job_id,jobItem.id,identity.id,jobItem.inventory_id,jobItem.name,jobItem.category,jobItem.url,status,String(b.detail||"").slice(0,2000),String(b.page_title||"").slice(0,300),String(b.final_url||jobItem.url).slice(0,2000),testedAt,Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),String(b.notes||"").slice(0,2000),"chrome-agent",JSON.stringify(b.telemetry||{}).slice(0,8000)),
+      env.DB.prepare("INSERT INTO audit_results(id,organization_id,job_id,job_item_id,agent_id,inventory_id,name,category,url,status,detail,page_title,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,jobItem.job_id,jobItem.id,identity.id,jobItem.inventory_id,jobItem.name,jobItem.category,jobItem.url,status,String(b.detail||"").slice(0,2000),String(b.page_title||"").slice(0,300),String(b.final_url||jobItem.url).slice(0,2000),testedAt,Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),String(b.notes||"").slice(0,2000),"chrome-agent",compactTelemetry(b.telemetry)),
       env.DB.prepare("INSERT INTO audit_evidence(id,organization_id,result_id,final_url,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,resultId,String(b.final_url||jobItem.url).slice(0,2000),Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),String(b.notes||"").slice(0,2000),"chrome-agent",JSON.stringify(b.telemetry||{}).slice(0,8000)),
       env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id,identity.name,"chrome-agent","AGENT_RESULT_RECORDED","audit_result",resultId,JSON.stringify({status,url:jobItem.url})),
       env.DB.prepare("UPDATE audit_job_items SET status=? WHERE id=?").bind(status,jobItem.id),
