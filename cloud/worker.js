@@ -343,7 +343,7 @@ async function route(req,env){
   }
   if(p==="/api/inventory"&&req.method==="GET"){
     const q=String(u.searchParams.get("q")||"").slice(0,100),cat=u.searchParams.get("category");
-    const r=await env.DB.prepare("SELECT id,name,category,url,enabled FROM website_inventory WHERE organization_id=? AND (?='' OR category=?) AND (?='' OR name LIKE '%'||?||'%' OR url LIKE '%'||?||'%') ORDER BY category,name LIMIT 2000").bind(orgId,cat||"",cat||"",q,q,q).all();
+    const r=await env.DB.prepare("SELECT id,name,category,url,enabled FROM website_inventory WHERE organization_id=? AND (?='' OR category=?) AND (?='' OR name LIKE '%'||?||'%' OR url LIKE '%'||?||'%') ORDER BY category,name LIMIT 5000").bind(orgId,cat||"",cat||"",q,q,q).all();
     return json({items:r.results});
   }
   if(p==="/api/inventory/import"&&req.method==="POST"){
@@ -375,7 +375,7 @@ async function route(req,env){
     let response;try{response=await fetch(selected.url,{headers:{"Accept":"text/plain","User-Agent":"AISecure-Global-Inventory-Sync/1.0"},cf:{cacheTtl:3600,cacheEverything:true}});}catch(e){return json({error:"Global source unavailable: "+String(e.message||e)},502);}
     if(!response.ok)return json({error:"Global source returned HTTP "+response.status},502);
     const raw=await response.text();
-    const domains=[...new Set(raw.replace(/^\uFEFF/,"").split(/\r?\n/).map(line=>line.trim().toLowerCase()).filter(line=>line&&!line.startsWith("#")&&!line.startsWith(";")).map(line=>line.split(/[\s,]+/).pop()).filter(domain=>/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)))];
+    const domains=[...new Set(raw.replace(/^\uFEFF/,"").split(/\r?\n/).map(line=>line.trim().toLowerCase()).filter(line=>line&&!line.startsWith("#")&&!line.startsWith(";")).map(line=>line.split(/[\s,]+/).pop()).filter(domain=>/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)))].slice(0,2000);
     if(offset>=domains.length)return json({ok:true,source,label:selected.label,total:domains.length,offset,nextOffset:offset,accepted:0,hasMore:false});
     const batch=domains.slice(offset,offset+limit),nowCategory=selected.category;
     await env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,nowCategory).run();
@@ -413,7 +413,7 @@ async function route(req,env){
     return json({jobs:r.results});
   }
   if(p==="/api/agent/inventory"&&req.method==="GET"){
-    const r=await env.DB.prepare("SELECT id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 ORDER BY category,name LIMIT 2000").bind(orgId).all();
+    const r=await env.DB.prepare("SELECT id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 ORDER BY category,name LIMIT 5000").bind(orgId).all();
     return json({items:r.results});
   }
   if(p==="/api/agent/jobs"&&req.method==="POST"){
