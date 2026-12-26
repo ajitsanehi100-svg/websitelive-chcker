@@ -85,7 +85,12 @@ const BLOCK_PATTERNS = [
   /this\s+site\s+is\s+blocked/i, /category\s+is\s+blocked/i,
   /trend\s+micro.{0,100}(blocked|denied)/i, /vision\s+one.{0,100}(blocked|denied)/i,
   /web\s+reputation.{0,80}(blocked|denied)/i, /ztsa.{0,80}(blocked|denied)/i,
-  /internet\s+access\s+is\s+restricted/i, /you\s+are\s+not\s+authorized\s+to\s+access/i
+  /internet\s+access\s+is\s+restricted/i,
+  /access\s+to\s+the\s+(website|site|page)\s+(is\s+)?(blocked|denied|restricted)/i,
+  /zero\s+trust\s+secure\s+access.{0,120}(rule\s+)?block/i,
+  /reason\s*:\s*zero\s+trust\s+secure\s+access\s+rule\s+block/i,
+  /rule\s+name\s*:\s*[^\n]{0,160}block\s+policy/i,
+  /you\s+are\s+not\s+authorized\s+to\s+access/i
 ];
 
 
