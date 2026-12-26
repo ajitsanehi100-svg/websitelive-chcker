@@ -49,17 +49,19 @@ function compactTelemetry(value){
   const source=value&&typeof value==="object"?value:{};
   const network=source.network&&typeof source.network==="object"?source.network:{};
   const compactRequest=r=>({
-    url:String(r?.url||"").slice(0,900),
+    url:String(r?.url||"").slice(0,500),
     method:String(r?.method||"").slice(0,12),
     type:String(r?.type||"").slice(0,32),
     status:Number.isFinite(Number(r?.status))?Number(r.status):null,
     durationMs:Number.isFinite(Number(r?.durationMs))?Math.round(Number(r.durationMs)):null,
     failed:!!r?.failed,
-    errorText:String(r?.errorText||"").slice(0,180),
+    errorText:String(r?.errorText||"").slice(0,120),
     redirect:!!r?.redirect,
-    redirectUrl:String(r?.redirectUrl||"").slice(0,900),
-    responseHeaders:Object.fromEntries(Object.entries(r?.responseHeaders||{}).filter(([k])=>["content-type","server","via","location","cf-ray","x-cache","x-request-id"].includes(k)).map(([k,v])=>[k,String(v).slice(0,120)]))
+    redirectUrl:String(r?.redirectUrl||"").slice(0,500),
+    responseHeaders:Object.fromEntries(Object.entries(r?.responseHeaders||{}).filter(([k])=>["content-type","server","via","location","cf-ray","x-cache","x-request-id"].includes(k)).map(([k,v])=>[k,String(v).slice(0,100)]))
   });
+  // TLS certificate metadata is the primary payload for the SSL/TLS Inspector.
+  // Trim request telemetry first; never discard certificates just to fit the D1 column.
   const out={network:{
     capture:String(network.capture||"").slice(0,80),
     attached:!!network.attached,
@@ -74,15 +76,22 @@ function compactTelemetry(value){
     failedCount:Number(network.failedCount||0),
     requests:(network.requests||[]).slice(0,20).map(compactRequest),
     certificates:(network.certificates||[]).slice(0,10).map(c=>({
-      origin:String(c?.origin||"").slice(0,250),subject:String(c?.subject||"").slice(0,250),
-      issuer:String(c?.issuer||"").slice(0,250),validFrom:String(c?.validFrom||"").slice(0,40),
-      validTo:String(c?.validTo||"").slice(0,40),protocol:String(c?.protocol||"").slice(0,40),
-      cipher:String(c?.cipher||"").slice(0,100),sanList:(c?.sanList||[]).slice(0,20).map(x=>String(x).slice(0,250))
+      origin:String(c?.origin||"").slice(0,200),
+      subject:String(c?.subject||"").slice(0,200),
+      issuer:String(c?.issuer||"").slice(0,200),
+      validFrom:String(c?.validFrom||"").slice(0,40),
+      validTo:String(c?.validTo||"").slice(0,40),
+      protocol:String(c?.protocol||"").slice(0,40),
+      cipher:String(c?.cipher||"").slice(0,80),
+      sanList:(c?.sanList||[]).slice(0,12).map(x=>String(x).slice(0,160))
     }))
   }};
   let encoded=JSON.stringify(out);
-  while(encoded.length>7600&&out.network.requests.length>1){out.network.requests.pop();encoded=JSON.stringify(out);}
-  if(encoded.length>7900){out.network.certificates=[];out.network.requests=out.network.requests.slice(0,5);encoded=JSON.stringify(out);}
+  while(encoded.length>7600&&out.network.requests.length){out.network.requests.pop();encoded=JSON.stringify(out);}
+  if(encoded.length>7900){
+    out.network.certificates=out.network.certificates.map(c=>({...c,sanList:c.sanList.slice(0,3)}));
+    encoded=JSON.stringify(out);
+  }
   return encoded;
 }
 async function route(req,env){
