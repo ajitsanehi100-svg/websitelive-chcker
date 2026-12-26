@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ZTSA Live Website Access Auditor",
-  "version": "2.7.4",
+  "version": "2.7.5",
   "description": "Cloud-controlled AISecure browser execution agent. URL inventory, audit controls and reporting are managed by the AISecure website.",
   "permissions": [
     "tabs",
