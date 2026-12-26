@@ -283,7 +283,7 @@ async function route(req,env){
     const rawRole=String(identity.role||"viewer").toLowerCase();
     const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
     const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
-    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/policies","/api/exceptions"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/policies","/api/exceptions","/api/categories"];
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
@@ -336,6 +336,35 @@ async function route(req,env){
   }
   if(p==="/api/audit-events"&&req.method==="GET"&&!agentPaths){
     const r=await env.DB.prepare("SELECT id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_events WHERE organization_id=? ORDER BY created_at DESC LIMIT 500").bind(orgId).all();return json({events:r.results});
+  }
+  if(p==="/api/categories"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin or Security Reviewer can add categories"},403);
+    const b=await body(req),name=String(b.name||"").trim().replace(/\s+/g," ").slice(0,100);
+    if(!name)return json({error:"Category name is required"},400);
+    const existing=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name).first();
+    if(existing)return json({ok:true,created:false,name:existing.name});
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,name),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"reviewer",identity.role||"reviewer","CATEGORY_CREATED","category",JSON.stringify({name}))
+    ]);
+    return json({ok:true,created:true,name},201);
+  }
+  if(p==="/api/categories"&&req.method==="DELETE"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can delete categories"},403);
+    const b=await body(req),name=String(b.name||"").trim().slice(0,100),target=String(b.move_to||"").trim().slice(0,100);
+    if(!name||!target||name.toLowerCase()===target.toLowerCase())return json({error:"Select a category and a different destination category"},400);
+    const source=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,name).first();
+    if(!source)return json({error:"Category not found"},404);
+    const destination=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? AND lower(name)=lower(?)").bind(orgId,target).first();
+    if(!destination)return json({error:"Destination category not found"},400);
+    const countRow=await env.DB.prepare("SELECT COUNT(*) count FROM website_inventory WHERE organization_id=? AND category=?").bind(orgId,source.name).first();
+    const moved=Number(countRow?.count||0);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE website_inventory SET category=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND category=?").bind(destination.name,orgId,source.name),
+      env.DB.prepare("DELETE FROM categories WHERE organization_id=? AND name=?").bind(orgId,source.name),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"admin",identity.role||"admin","CATEGORY_DELETED","category",source.name,JSON.stringify({name:source.name,url_count:moved}),JSON.stringify({moved_to:destination.name,moved}))
+    ]);
+    return json({ok:true,deleted:source.name,moved,moved_to:destination.name});
   }
   if(p==="/api/categories"&&req.method==="GET"){
     const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
