@@ -15,30 +15,45 @@ function fillCategories(){
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
+function networkReason(x){
+ const e=String(x.errorText||x.blockedReason||"");
+ if(/ERR_BLOCKED_BY_ORB/i.test(e))return "Chrome ORB blocked response (check MIME/CORS/response headers; not proof of ZTSA block)";
+ if(/ERR_BLOCKED_BY_CLIENT/i.test(e))return "Browser/client extension blocked request";
+ if(/ERR_NAME_NOT_RESOLVED|ERR_DNS/i.test(e))return "DNS resolution failure";
+ if(/ERR_CERT|CERT_AUTHORITY|SSL|TLS/i.test(e))return "TLS/certificate error";
+ if(/ERR_TIMED_OUT|TIMED_OUT/i.test(e))return "Connection timeout";
+ if(/ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/i.test(e))return "Connection refused/reset";
+ if(Number(x.status)===407)return "Proxy authentication required";
+ if(Number(x.status)===403)return "HTTP 403 Forbidden (identify source via gateway/server evidence)";
+ if(Number(x.status)===451)return "HTTP 451 legal restriction";
+ return e||x.blockedReason||"";
+}
 function renderNetworkTraffic(){
  const tests=results.map(r=>{
   let telemetry=r.telemetry_json||r.telemetry||{};
-  if(typeof telemetry==="string"){try{telemetry=JSON.parse(telemetry);}catch(_){telemetry={};}}
+  if(typeof telemetry==="string"){try{telemetry=JSON.parse(telemetry)}catch(_){telemetry={}}}
   const net=telemetry.network||{};
   return {result:r,net};
  });
  const records=[];
  for(const t of tests)for(const req of (t.net.requests||[]))records.push({...req,testedUrl:t.result.url,testedAt:t.result.tested_at||"",captureAttached:!!t.net.attached});
  records.sort((a,b)=>String(b.testedAt).localeCompare(String(a.testedAt)));
+ const certs=tests.flatMap(t=>(t.net.certificates||[]).map(c=>({...c,testedUrl:t.result.url,testedAt:t.result.tested_at||""})));
  const failed=records.filter(x=>x.failed).length,errors=records.filter(x=>Number(x.status)>=400).length;
+ const blocked=records.filter(x=>/ERR_BLOCKED_BY_CLIENT|ERR_BLOCKED_BY_ORB/i.test(String(x.errorText||""))||[403,407,451].includes(Number(x.status))).length;
+ const main=records.filter(x=>x.type==="main_frame");
+ const certFailures=records.filter(x=>/ERR_CERT|SSL|TLS/i.test(String(x.errorText||""))).length;
  const captured=tests.filter(t=>t.net.attached).length;
- const attachErrors=tests.filter(t=>t.net.captureError).map(t=>({url:t.result.url,error:t.net.captureError}));
- $("networkMetrics").innerHTML=[[records.length,"Requests captured"],[failed,"Failed requests"],[errors,"HTTP errors"]].map(([n,l])=>'<div class="metric"><strong>'+n+'</strong><span>'+l+'</span></div>').join("");
- if(records.length){
-  $("networkCaptureStatus").textContent="Captured "+records.length+" request(s) across "+new Set(records.map(x=>x.testedUrl)).size+" tested URL(s) · debugger attached for "+captured+" test(s).";
- }else if(attachErrors.length){
-  $("networkCaptureStatus").textContent="Debugger attach failed: "+attachErrors[0].error;
- }else if(tests.length){
-  $("networkCaptureStatus").textContent="No requests recorded. Debugger attached for "+captured+" of "+tests.length+" test(s); run a fresh live test.";
- }else{
-  $("networkCaptureStatus").textContent="No captured traffic yet.";
- }
- $("networkTrafficRows").innerHTML=records.slice(0,100).map(x=>'<tr><td><a href="'+esc(x.url||x.testedUrl)+'" target="_blank" rel="noopener">'+esc(x.url||x.testedUrl)+'</a><br><small>Tested: '+esc(x.testedUrl)+'</small></td><td>'+esc(x.method||"")+'</td><td>'+esc(x.failed?"FAILED":(x.status??"Pending"))+'</td><td>'+esc(x.type||"")+'</td><td>'+esc(x.durationMs==null?"—":x.durationMs+" ms")+'</td><td>'+esc([x.errorText,x.blockedReason].filter(Boolean).join(" · "))+'</td></tr>').join("")||'<tr><td colspan="6">'+(attachErrors.length?'Capture error: '+esc(attachErrors[0].error):tests.length?'No requests recorded. Debugger attached: '+captured+'/'+tests.length+'. Run one new live URL test and refresh.':'No network telemetry available. Install extension v2.7.0, enable it, then run a fresh live test.')+'</td></tr>';
+ const certErrors=tests.map(t=>t.net.certificateError).filter(Boolean);
+ $("networkMetrics").innerHTML=[[records.length,"Requests captured"],[failed,"Failed requests"],[errors,"HTTP errors"],[blocked,"Possible blocks"],[certs.length,"TLS certificates"],[certFailures,"TLS errors"]].map(([n,l])=>'<div class="metric"><strong>'+n+'</strong><span>'+l+'</span></div>').join("");
+ $("networkCaptureStatus").textContent=records.length
+  ?"Captured "+records.length+" requests · "+blocked+" possible block signals · TLS metadata for "+certs.length+" origin(s)."
+  :tests.length?"No requests recorded. Agent captured "+captured+"/"+tests.length+" test(s).":"No captured traffic yet.";
+ $("networkTrafficRows").innerHTML=records.slice(0,150).map(x=>{
+  const reason=networkReason(x),headers=x.responseHeaders||{};
+  return '<tr><td><a href="'+esc(x.url||x.testedUrl)+'" target="_blank" rel="noopener">'+esc(x.url||x.testedUrl)+'</a><br><small>Tested: '+esc(x.testedUrl)+'</small></td><td>'+esc(x.method||"")+'</td><td>'+esc(x.failed?"FAILED":(x.status??"Pending"))+'</td><td>'+esc(x.type||"")+'</td><td>'+esc(x.durationMs==null?"—":Math.round(x.durationMs)+" ms")+'</td><td>'+esc(reason)+'<br><small>'+esc([headers.server,headers.via,headers.location].filter(Boolean).join(" · "))+'</small></td></tr>'
+ }).join("")||'<tr><td colspan="6">No requests recorded. Run a fresh live URL test.</td></tr>';
+ $("tlsCertificateRows").innerHTML=certs.slice(0,100).map(c=>'<tr><td>'+esc(c.origin)+'</td><td>'+esc(c.subject||"—")+'</td><td>'+esc(c.issuer||"—")+'</td><td>'+esc(c.protocol||"—")+'</td><td>'+esc(c.cipher||"—")+'</td><td>'+esc(c.validFrom||"—")+'</td><td>'+esc(c.validTo||"—")+'</td><td>'+esc((c.sanList||[]).slice(0,8).join(", ")||"—")+'</td></tr>').join("")||'<tr><td colspan="8">'+(certErrors.length?"TLS certificate metadata unavailable: "+esc(certErrors[0]):"No TLS certificate metadata captured yet. Run a fresh HTTPS test.")+'</td></tr>';
 }
 function render(){
  const map=latestByUrl(),counts={"Total URLs":items.length,"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
