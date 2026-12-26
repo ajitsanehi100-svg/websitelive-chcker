@@ -23,16 +23,15 @@
   <div class="pair-tools"><strong id="pairCodeDisplay">Chrome extension auto-connect: waiting for detection</strong></div>
 </section>
 
-<div id="appWorkspace">
-<main class="page">
-  <section class="panel direct-cloud-panel">
+<div id="appWorkspace" class="app-shell"><aside class="module-sidebar" aria-label="Main modules"><div class="sidebar-caption">WORKSPACE</div><button class="module-link active" type="button" data-module-target="overview"><span>▦</span> Overview</button><button class="module-link" type="button" data-module-target="cloud"><span>☁</span> Cloud URL Test</button><button class="module-link" type="button" data-module-target="live"><span>◉</span> Live Browser Audit</button><button class="module-link" type="button" data-module-target="inventory"><span>▤</span> URL Inventory</button><button class="module-link" type="button" data-module-target="network"><span>⌁</span> Network &amp; SSL</button><div class="sidebar-caption sidebar-caption-spaced">GOVERNANCE</div><button class="module-link" type="button" data-module-target="admin"><span>▣</span> Compliance &amp; Admin</button><div class="sidebar-foot"><span class="sidebar-dot"></span> Cloud workspace</div></aside><main class="page"><div class="module-page-heading"><div><span class="eyebrow">AISecure WORKSPACE</span><h2 id="modulePageTitle">Overview</h2><p id="modulePageDescription">Live status and recent audit controls.</p></div><span class="module-tip">Choose a module from the left menu</span></div>
+  <section class="panel direct-cloud-panel" data-module="cloud">
     <div class="section-heading"><div><h2>Cloud URL availability test</h2><p>Test public website reachability directly from AISecure Cloud. No Chrome extension required.</p></div><span class="badge">Extension not required</span></div>
     <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
     <div class="toolbar"><button id="runCloudTest" type="button">Test URLs from Cloud</button><a class="button secondary" href="/diagnostics.html" target="_blank" rel="noopener">URL Troubleshoot ↗</a><span id="cloudTestStatus" class="muted" role="status">Checks public HTTP/HTTPS reachability from Cloudflare, not your corporate ZTSA policy.</span></div>
     <div class="tablewrap"><table><thead><tr><th>URL</th><th>Cloud result</th><th>HTTP status</th><th>Response / error</th><th>Tested at</th></tr></thead><tbody id="cloudTestRows"></tbody></table></div>
   </section>
 
-  <section class="panel browser-panel">
+  <section class="panel browser-panel" data-module="overview">
     <div class="browser-heading"><div><h2>Browser testing setup</h2><p>The Chrome extension is a lightweight background agent only. Manage URLs, categories, tests, results and reports from this website.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
     <div class="browser-controls">
       <span id="extensionCommandStatus" class="muted">Install and reload the Chrome extension to enable live browser testing.</span>
@@ -40,9 +39,9 @@
     <details class="install-help"><summary>How to install the Chrome extension</summary><p id="installHelp">Download the extension-only ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted extension folder, then keep it enabled. Open or reload this AISecure website; it will detect the extension and securely pair it with the cloud workspace automatically. You do not need to open the extension dashboard or enter a pairing code.</p><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></details>
   </section>
 
-  <div class="notice"><strong>Automatic tab handling:</strong> The website queues selected URLs in Cloudflare. The Chrome agent opens each assigned website in a background tab, inspects it, submits the result and closes the tab after the selected 0–60 seconds. At 0 seconds, it closes immediately after result capture. <strong>Important:</strong> Browser results inspect loaded page text for recognizable block-page messages. ACCESS ALLOWED means content loaded without a detected block phrase; BLOCKED means a configured block phrase was detected. This is not a direct gateway policy-log verdict.</div>
+  <div class="notice" data-module="overview"><strong>Automatic tab handling:</strong> The website queues selected URLs in Cloudflare. The Chrome agent opens each assigned website in a background tab, inspects it, submits the result and closes the tab after the selected 0–60 seconds. At 0 seconds, it closes immediately after result capture. <strong>Important:</strong> Browser results inspect loaded page text for recognizable block-page messages. ACCESS ALLOWED means content loaded without a detected block phrase; BLOCKED means a configured block phrase was detected. This is not a direct gateway policy-log verdict.</div>
 
-  <section class="panel overview-panel">
+  <section class="panel overview-panel" data-module="overview">
     <div class="metrics" id="metrics"></div>
     <div class="run-meta-row"><label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span></div>
     <div class="audit-toolbar reference-toolbar">
@@ -60,7 +59,7 @@
     <p id="progress" class="muted status-line">Connecting to cloud inventory…</p>
   </section>
 
-  <section class="panel import-panel">
+  <section class="panel import-panel" data-module="inventory">
     <div class="section-heading"><div><h2>Import URLs / add website</h2></div></div>
     <div class="import-first-row">
       <label class="file-control">Import CSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label>
@@ -78,20 +77,20 @@
     <p id="importStatus" class="muted"></p>
   </section>
 
-  <section class="panel" id="networkTrafficPanel">
+  <section class="panel" id="networkTrafficPanel" data-module="network">
     <div class="section-heading"><div><h2>Network traffic from tested URLs</h2><p>Live request telemetry from AISecure background tabs. Sensitive headers, cookies and request/response bodies are not stored. HTTP errors and browser-side failures are classified separately from confirmed policy blocks.</p></div><span id="networkCaptureStatus" class="muted">No captured traffic yet.</span></div>
     <div class="metrics" id="networkMetrics"><div class="metric"><strong>0</strong><span>Requests captured</span></div><div class="metric"><strong>0</strong><span>Failed requests</span></div><div class="metric"><strong>0</strong><span>HTTP errors</span></div><div class="metric"><strong>0</strong><span>Possible blocks</span></div><div class="metric"><strong>0</strong><span>TLS certificates</span></div><div class="metric"><strong>0</strong><span>TLS errors</span></div></div>
     <h3>Request-level diagnostics</h3><div class="tablewrap"><table><thead><tr><th>Requested URL</th><th>Method</th><th>Status</th><th>Type</th><th>Duration</th><th>Failure / blocked reason and response hints</th></tr></thead><tbody id="networkTrafficRows"><tr><td colspan="6">Run a live browser test to capture network traffic.</td></tr></tbody></table></div>
     <h3>TLS / SSL certificate details</h3><p class="muted">Certificate subject, issuer, protocol, cipher, validity dates and SANs reported by Chrome for HTTPS responses.</p><div class="tablewrap"><table><thead><tr><th>Origin</th><th>Subject</th><th>Issuer</th><th>TLS protocol</th><th>Cipher</th><th>Valid from</th><th>Valid until</th><th>Subject alternative names</th></tr></thead><tbody id="tlsCertificateRows"><tr><td colspan="8">Run a fresh HTTPS live test to capture certificate metadata.</td></tr></tbody></table></div>
   </section>
 
-  <section class="panel direct-test-panel">
+  <section class="panel direct-test-panel" data-module="live">
     <div class="section-heading"><div><h2>URL-wise selection and live testing</h2><p>Enter one or more URLs/domains. The automatically connected Chrome extension opens each site, inspects its page and saves the result to Cloudflare.</p></div></div>
     <textarea id="specificUrls" rows="3" placeholder="https://chat.openai.com&#10;https://mail.google.com&#10;https://dropbox.com"></textarea>
     <div class="toolbar"><button id="testSpecific">Start live URL check</button><button id="selectMatching" class="secondary" type="button">Select matching inventory URLs</button><span id="specificStatus" class="muted"></span></div>
   </section>
 
-  <section class="panel inventory-panel">
+  <section class="panel inventory-panel" data-module="inventory">
     <div class="section-heading"><div><h2>Filter and select websites</h2><p>Filter the inventory, select URLs and review the latest test outcome.</p></div></div>
     <div class="filter-toolbar">
       <input id="search" placeholder="Search URL, name or category" aria-label="Search URL, name or category">
@@ -103,7 +102,7 @@
     <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Select all visible"></th><th>#</th><th>Website</th><th>Category</th><th>Live result</th><th>Details / timestamp</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
 
-  <details class="advanced-panel"><summary>Advanced compliance, policy and administration</summary>
+  <details class="advanced-panel" data-module="admin"><summary>Advanced compliance, policy and administration</summary>
     <section class="panel"><h2>Compliance assessment register</h2><p class="muted">Cloud-stored reviewer assessments for NIST CSF 2.0, ISO/IEC 27001:2022, CIS Controls v8, PCI DSS 4.0.1 and RBI reference prompts. These are review prompts, not automated certification.</p><div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div><div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div></section>
     <section class="panel"><h2>Manual review evidence</h2><p class="muted">Record browser and gateway diagnostic evidence before submitting a manual result.</p><div class="toolbar"><input id="evidenceFinalUrl" placeholder="Final resolved URL"><input id="evidenceHttpStatus" type="number" placeholder="HTTP status"><input id="evidenceError" placeholder="Error reason"><input id="evidenceGateway" placeholder="Gateway: firewall / proxy / DNS / ZTNA"><input id="evidenceTls" placeholder="TLS / certificate summary"><input id="evidenceScreenshot" placeholder="Private R2 screenshot object key"><textarea id="evidenceRedirects" placeholder="Redirect chain (one URL per line)" rows="2"></textarea><textarea id="evidenceNotes" placeholder="Reviewer diagnostic notes" rows="2"></textarea></div></section>
     <section class="panel"><h2>Policy posture & drift</h2><div id="complianceSummary" class="metrics"></div><div class="tablewrap"><table><thead><tr><th>Website</th><th>Expected</th><th>Risk</th><th>Framework</th><th>Observed</th><th>Posture</th><th>Update policy</th></tr></thead><tbody id="policyRows"></tbody></table></div><div class="toolbar"><button id="savePolicies" disabled>Save policy changes</button><span id="policyStatus" class="muted"></span></div></section>
@@ -115,5 +114,5 @@
   <footer class="site-footer"><span>AISecure · Live Website Access Auditor</span><span>Developed by Ajit Pal</span></footer>
 </main>
 </div>
-<script src="extension-bridge.js"></script><script src="cloud-app.js"></script>
+<script>(()=>{const labels={overview:["Overview","Live status and audit controls."],cloud:["Cloud URL Test","Check public website reachability from AISecure Cloud."],live:["Live Browser Audit","Run browser-based tests through your connected Chrome agent."],inventory:["URL Inventory","Import, organize, filter and select websites for testing."],network:["Network & SSL","Inspect captured requests, failures, redirects and TLS certificates."],admin:["Compliance & Admin","Review compliance evidence, policy posture, exceptions and access."]};const links=[...document.querySelectorAll("[data-module-target]")],panels=[...document.querySelectorAll("[data-module]")];function show(name){panels.forEach(p=>p.hidden=p.dataset.module!==name);links.forEach(b=>{const active=b.dataset.moduleTarget===name;b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false")});const data=labels[name]||labels.overview;document.getElementById("modulePageTitle").textContent=data[0];document.getElementById("modulePageDescription").textContent=data[1];if(name==="admin")document.querySelector(".advanced-panel").open=true;window.scrollTo({top:0,behavior:"smooth"})}links.forEach(b=>b.addEventListener("click",()=>show(b.dataset.moduleTarget)));show("overview")})();</script><script src="extension-bridge.js"></script><script src="cloud-app.js"></script>
 </body></html>
