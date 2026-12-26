@@ -95,7 +95,7 @@ async function startTest(list){
 $("testAll").onclick=()=>startTest(items);
 $("testSelected").onclick=()=>startTest(items.filter(x=>selected.has(x.id)));
 function readSpecificUrls(){
- return $("specificUrls").value.split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean).map((raw,i)=>{
+ return $("specificUrls").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map((raw,i)=>{
   const url=normalizeUrl(raw);
   return url?{id:"manual-"+Date.now()+"-"+i,name:hostOf(url),category:"Custom",url,status:"NOT TESTED",detail:"Entered manually for URL-wise test",timestamp:""}:null;
  }).filter(Boolean);
