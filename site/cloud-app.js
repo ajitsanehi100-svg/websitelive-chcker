@@ -9,7 +9,7 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.value;
@@ -531,5 +531,5 @@ function scheduleRefresh(){
  },delay);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&userSession){refresh({full:false}).then(scheduleRefresh).catch(e=>setConnected(false,"Cloud refresh failed: "+e.message));}});
-connect().then(()=>{autoConnectRetryAfter=0;autoConnectExtension();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
+connect().then(()=>{autoConnectRetryAfter=0;autoConnectExtension();refreshGlobalFeedStatus();scheduleRefresh();}).catch(e=>{setConnected(false,"Cloud connection failed: "+e.message);$("progress").textContent="Cloud database connection failed: "+e.message;});
 })();
