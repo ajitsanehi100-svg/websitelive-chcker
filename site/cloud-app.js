@@ -68,6 +68,14 @@ function render(){
  $("rows").querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>{e.checked?selected.add(e.dataset.id):selected.delete(e.dataset.id);$("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";});
  $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openManual(e.dataset.open));
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
+ const live=[...results].sort((a,b)=>String(b.tested_at||"").localeCompare(String(a.tested_at||"")));
+ $("liveResultsSummary").textContent=live.length+" saved result(s)";
+ $("liveTestRows").innerHTML=live.slice(0,250).map(r=>{
+  const status=String(r.status||"UNCONFIRMED"),cls=status==="ACCESS ALLOWED"?"allowed":status==="BLOCKED"?"blocked":"unknown";
+  const details=[r.detail,r.error_reason,r.reviewer_notes].filter(Boolean).join(" · ");
+  const gateway=[r.gateway_classification,r.http_status?"HTTP "+r.http_status:""].filter(Boolean).join(" · ");
+  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td>'+esc(r.http_status??"—")+'</td><td>'+esc(details||"No additional block-page details reported.")+'</td><td>'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
+ }).join("")||'<tr><td colspan="6">No live test results yet. Enter URLs in Quick Start and select Start Testing.</td></tr>';
  renderNetworkTraffic();
 }
 async function refresh({full=true}={}){
