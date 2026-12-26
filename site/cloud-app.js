@@ -11,20 +11,10 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
-  const e=$(id);if(!e)continue;const v=e.value;
-  e.innerHTML=(id==="categoryFilter"||id==="reportCategoryFilter")?'<option value="">All categories</option>':"";
-  categories.forEach(category=>{
-   if(id==="reportCategoryFilter"){
-    const count=items.filter(item=>(item.category||"Uncategorized")===category).length;
-    e.add(new Option(category+" ("+count.toLocaleString()+" URLs)",category));
-   }else e.add(new Option(category,category));
-  });
-  if(v)e.value=v;
- }
+ for(const id of ["newCategory","categoryFilter","importCategory"]){const e=$(id);if(!e)continue;const v=e.value;e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";categories.forEach(c=>e.add(new Option(c,c)));if(v)e.value=v;}
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
-function filtered(){const q=$("search").value.toLowerCase(),c=$("reportCategoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||(x.category||"Uncategorized")===c)&&(!s||status===s)});}
+function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
 function networkReason(x){
  const e=String(x.errorText||x.blockedReason||"");
  if(/ERR_BLOCKED_BY_ORB/i.test(e))return "Chrome ORB blocked response (check MIME/CORS/response headers; not proof of ZTSA block)";
@@ -87,18 +77,12 @@ function renderDashboard(){
  $("metrics").innerHTML=Object.entries(counts).map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString()+'</strong><span>'+label+'</span></div>').join("");
 }
 function render(){
+ const map=latestByUrl();
  renderDashboard();
  $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";
  $("selectAllTop").checked=items.length>0&&selected.size===items.length;
  $("all").checked=items.length>0&&filtered().length===selected.size;
- $("rows").innerHTML=filtered().map((x,i)=>{
-  const rawUrl=x.url||x.website_url||x.domain||x.website||x.link||(normalize(x.name)?x.name:"");
-  const displayUrl=normalize(rawUrl)||String(rawUrl||"");
-  const displayName=x.name||displayUrl||"Unnamed website";
-  const r=map.get(displayUrl)||map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";
-  const urlCell=displayUrl?'<a href="'+esc(displayUrl)+'" target="_blank" rel="noopener">'+esc(displayUrl)+'</a>':'<span class="muted">URL unavailable in inventory record</span>';
-  return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+esc(x.id)+'</td><td><b>'+esc(displayName)+'</b><br>'+urlCell+'</td><td>'+esc(x.category||"Uncategorized")+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span></td><td>'+esc(r?.detail||"")+'<br><small>'+esc(r?.tested_at||"Not tested yet")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'" '+(!displayUrl?"disabled":"")+'>Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>';
- }).join("");
+ $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span></td><td>'+esc(r?.detail||"")+'<br><small>'+esc(r?.tested_at||"Not tested yet")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
  $("rows").querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>{e.checked?selected.add(e.dataset.id):selected.delete(e.dataset.id);$("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";});
  $("rows").querySelectorAll("[data-open]").forEach(e=>e.onclick=()=>openManual(e.dataset.open));
  $("rows").querySelectorAll("[data-result]").forEach(e=>e.onclick=()=>recordManual(e.dataset.id,e.dataset.result));
@@ -144,8 +128,7 @@ async function refresh({full=true}={}){
     (optional.some(x=>x.status==="rejected")?" Some optional compliance panels are temporarily unavailable.":"");
 }
 async function connect(){
- $("statusFilter").value="";
-apiBase="https://api.aisecureclouds.com";
+ apiBase="https://api.aisecureclouds.com";
  let h,health;
  try{
   h=await fetch(apiBase+"/api/health",{method:"GET",mode:"cors",cache:"no-store"});
@@ -249,7 +232,7 @@ $("saveCompliance").onclick=async()=>{
   $("complianceStatus").textContent="Saved "+r.saved+" cloud compliance assessments.";await refresh();
  }catch(e){$("complianceStatus").textContent="Save failed: "+e.message;}
 };
-function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;const url=normalize(x.url||x.website_url||x.domain||x.website||x.link||(normalize(x.name)?x.name:""));if(!url){$("progress").textContent="This inventory record has no valid URL. Please correct it in URL Inventory.";return;}window.open(url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+url+". Use the result buttons after manual review.";}
+function openManual(id){const x=items.find(i=>String(i.id)===String(id));if(!x)return;window.open(x.url,"_blank","noopener");activeManual=x.id;$("progress").textContent="Opened "+x.url+". Use the result buttons after manual review.";}
 $("savePolicies").disabled=true;
 $("bootstrapWorkspace")?.remove();
 $("loadStarterInventory").onclick=async()=>{
@@ -381,7 +364,7 @@ $("testSpecific").onclick=async()=>{
  catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
 };
 
-$("search").oninput=render;$("categoryFilter").onchange=render;$("reportCategoryFilter").onchange=render;$("statusFilter").onchange=render;
+$("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
 $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
 $("clearSelection").onclick=()=>{selected.clear();render();};
 $("dashboardCategory").onchange=renderDashboard;
