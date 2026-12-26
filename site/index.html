@@ -105,16 +105,14 @@
   </section>
 
   <section class="panel category-management-panel" data-module="inventory">
-    <div class="section-heading"><div><h2>Category Management</h2><p>Create and manage URL inventory categories. Deleting a category moves its URLs to another category; URLs and historical audit results are never deleted.</p></div></div>
+    <div class="section-heading"><div><h2>Category Management</h2><p>Create and manage URL inventory categories. Select a category and click Delete Category. Its URLs will be retained under Uncategorized; historical audit results are preserved.</p></div></div>
     <div class="toolbar">
       <input id="newCategoryName" maxlength="100" placeholder="New category name" aria-label="New category name">
       <button id="addCategory" type="button">Add Category</button>
     </div>
     <div class="toolbar">
-      <label for="deleteCategorySelect">Delete category</label>
+      <label for="deleteCategorySelect">Select category to delete</label>
       <select id="deleteCategorySelect" aria-label="Category to delete"><option value="">Select category</option></select>
-      <label for="moveCategorySelect">Move its URLs to</label>
-      <select id="moveCategorySelect" aria-label="Destination category"><option value="">Select destination</option></select>
       <button id="deleteCategory" class="danger" type="button">Delete Category</button>
     </div>
     <div class="toolbar">

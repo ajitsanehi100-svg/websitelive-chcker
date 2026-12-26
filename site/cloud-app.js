@@ -24,17 +24,11 @@ function fillCategories(){
   categories.forEach(c=>moveTarget.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
   if(categories.includes(previous))moveTarget.value=previous;
  }
- const source=$("deleteCategorySelect"),target=$("moveCategorySelect");
+ const source=$("deleteCategorySelect");
  if(source){
   const previous=source.value;source.innerHTML='<option value="">Select category</option>';
-  categories.forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
-  if(categories.includes(previous))source.value=previous;
- }
- if(target){
-  const previous=target.value,from=source?.value||"";
-  target.innerHTML='<option value="">Select destination</option>';
-  categories.filter(c=>c!==from).forEach(c=>target.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
-  if(categories.includes(previous)&&previous!==from)target.value=previous;
+  categories.filter(c=>c.toLowerCase()!=="uncategorized").forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
+  if(categories.includes(previous)&&previous.toLowerCase()!=="uncategorized")source.value=previous;
  }
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
@@ -401,19 +395,17 @@ $("addCategory").onclick=async()=>{
  }catch(e){$("categoryManageStatus").textContent="Category add failed: "+e.message;}
  finally{button.disabled=!userSession;}
 };
-$("deleteCategorySelect").onchange=()=>fillCategories();
 $("deleteCategory").onclick=async()=>{
- const name=$("deleteCategorySelect").value,target=$("moveCategorySelect").value;
+ const name=$("deleteCategorySelect").value;
  if(!name){$("categoryManageStatus").textContent="Select a category to delete.";return;}
- if(!target){$("categoryManageStatus").textContent="Select a destination category for its URLs.";return;}
- if(target===name){$("categoryManageStatus").textContent="Source and destination categories must be different.";return;}
  const count=items.filter(x=>x.category===name).length;
- if(!confirm('Delete category "'+name+'"? '+count+' URL(s) will be moved to "'+target+'". URL records and historical audit results will be preserved.'))return;
+ if(!confirm('Delete category "'+name+'"? '+count+' URL(s) will be retained under "Uncategorized". Historical audit results will be preserved.'))return;
  const button=$("deleteCategory");button.disabled=true;
  try{
-  const result=await api("/api/categories",{method:"DELETE",body:JSON.stringify({name,move_to:target})});
+  const result=await api("/api/categories",{method:"DELETE",body:JSON.stringify({name})});
+  selected.clear();
   await refresh({full:false});
-  $("categoryManageStatus").textContent='Category "'+name+'" deleted. '+result.moved+' URL(s) moved to "'+target+'". Existing audit history preserved.';
+  $("categoryManageStatus").textContent='Category "'+name+'" deleted. '+result.moved+' URL(s) moved to "Uncategorized". Existing audit history preserved.';
  }catch(e){$("categoryManageStatus").textContent="Category delete failed: "+e.message;}
  finally{button.disabled=!userSession;}
 };
