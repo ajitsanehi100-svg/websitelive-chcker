@@ -64,7 +64,7 @@ async function addItems(list){
 function normalize(raw){let s=String(raw||"").trim();if(!s)return "";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function parseCsv(text){const out=[];let row=[],field="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(field);field="";}else if(c==="\n"){row.push(field);out.push(row);row=[];field="";}else if(c!=="\r")field+=c;}if(field||row.length){row.push(field);out.push(row);}return out;}
 async function startAudit(list=null,category=""){
- const payload=list?{items:list.map(x=>({name:x.name,category:x.category,url:x.url}))}:{category};
+ const payload=list?{category,items:list.map(x=>({inventory_id:x.inventory_id??x.id,name:x.name,category:x.category,url:x.url}))}:{category};
  const r=await api("/api/jobs",{method:"POST",body:JSON.stringify(payload)});
  $("progress").textContent="Cloud audit job "+r.job_id+" queued for "+r.total+" URL(s). Keep a paired Chrome agent online.";
  await refresh();
@@ -144,7 +144,7 @@ $("runCategoryQuickTest").onclick=async()=>{
  button.disabled=true;
  $("quickCategoryStatus").textContent="Queueing "+list.length+" inventory URL(s) across "+chosen.length+" category/categories…";
  try{
-  await startAudit(list);
+  await startAudit(list,chosen.join(", "));
   $("quickCategoryStatus").textContent="Live test queued: "+list.length+" URL(s) from "+chosen.join(", ")+". Results will update from the paired Chrome agent.";
  }catch(e){
   $("quickCategoryStatus").textContent="Could not queue category test: "+e.message;
