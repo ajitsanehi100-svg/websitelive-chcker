@@ -11,7 +11,7 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory"]){
+ for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.value;
   e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";
   categories.forEach(c=>e.add(new Option(c,c)));
@@ -31,7 +31,7 @@ function fillCategories(){
  }
 }
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
-function filtered(){const q=$("search").value.toLowerCase(),c=$("categoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
+function filtered(){const q=$("search").value.toLowerCase(),c=$("reportCategoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
 function networkReason(x){
  const e=String(x.errorText||x.blockedReason||"");
  if(/ERR_BLOCKED_BY_ORB/i.test(e))return "Chrome ORB blocked response (check MIME/CORS/response headers; not proof of ZTSA block)";
@@ -410,7 +410,7 @@ $("deleteCategory").onclick=async()=>{
  }catch(e){$("categoryManageStatus").textContent="Category delete failed: "+e.message;}
  finally{button.disabled=!userSession;}
 };
-$("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
+$("search").oninput=render;$("reportCategoryFilter").onchange=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
 $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
 $("clearSelection").onclick=()=>{selected.clear();render();};
 $("dashboardCategory").onchange=renderDashboard;
