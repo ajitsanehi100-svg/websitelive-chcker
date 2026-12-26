@@ -1,3 +1,6 @@
-name = "ztsa-live-access-auditor"
-pages_build_output_dir = "."
-compatibility_date = "2026-11-29"
+name = "websitelive-chcker"
+compatibility_date = "2026-12-09"
+
+[assets]
+directory = "./site"
+not_found_handling = "404-page"

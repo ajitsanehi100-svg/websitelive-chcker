@@ -1,0 +1,548 @@
+const cors = {
+  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret",
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Max-Age": "86400"
+};
+const COOKIE="__Host-ztsa_session";
+const SESSION_SECONDS=43200;
+const json = (data, status=200, extra={}) => new Response(JSON.stringify(data), {status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...extra}});
+const id = () => crypto.randomUUID();
+const token = (n=32) => { const b=new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x=>x.toString(16).padStart(2,"0")).join(""); };
+const hash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const body = async req => { try{return await req.json()}catch{return {}} };
+function cookieValue(req,name){const raw=req.headers.get("Cookie")||"";for(const part of raw.split(";")){const i=part.indexOf("=");if(i>0&&part.slice(0,i).trim()===name)return decodeURIComponent(part.slice(i+1).trim());}return "";}
+function cookieHeader(value,maxAge=SESSION_SECONDS){return `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;}
+function safeEqual(a,b){if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
+async function passwordHash(password,saltHex){
+  const salt=saltHex?Uint8Array.from(saltHex.match(/../g).map(x=>parseInt(x,16))):crypto.getRandomValues(new Uint8Array(16));
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);
+  const derived=[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  return {salt:[...salt].map(x=>x.toString(16).padStart(2,"0")).join(""),hash:derived};
+}
+async function createSession(env,user,req){
+  const raw=token(32),expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
+  await env.DB.prepare("INSERT INTO user_sessions(id,user_id,organization_id,token_hash,expires_at) VALUES(?,?,?,?,?)").bind(id(),user.id,user.organization_id,await hash(raw),expires).run();
+  return json({ok:true,user:{id:user.id,email:user.email,role:user.role,organization_id:user.organization_id}},200,{"Set-Cookie":cookieHeader(raw)});
+}
+async function auth(req, env, kind="org") {
+  if(kind==="agent"){
+    const value=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+    if(!value)return null;
+    return await env.DB.prepare("SELECT id,organization_id,name FROM agents WHERE token_hash=?").bind(await hash(value)).first();
+  }
+  const session=cookieValue(req,COOKIE);
+  if(session){
+    const origin=req.headers.get("Origin");
+    const allowed=String(env.ALLOWED_ORIGINS||"https://websitelive.aisecureclouds.com").split(",").map(x=>x.trim()).filter(Boolean);
+    if(origin&&!allowed.includes(origin)) return null;
+    const found=await env.DB.prepare("SELECT u.id,u.email,u.role,s.organization_id FROM user_sessions s JOIN org_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0").bind(await hash(session),Math.floor(Date.now()/1000)).first();
+    if(found)return found;
+  }
+  const value=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+  if(!value)return null;
+  return await env.DB.prepare("SELECT id,name,'bootstrap' AS role FROM organizations WHERE api_token_hash=?").bind(await hash(value)).first();
+}
+function validUrl(s){try{const u=new URL(s);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password&&u.hostname.includes(".")}catch{return false}}
+function compactTelemetry(value){
+  const source=value&&typeof value==="object"?value:{};
+  const network=source.network&&typeof source.network==="object"?source.network:{};
+  const compactRequest=r=>({
+    url:String(r?.url||"").slice(0,900),
+    method:String(r?.method||"").slice(0,12),
+    type:String(r?.type||"").slice(0,32),
+    status:Number.isFinite(Number(r?.status))?Number(r.status):null,
+    durationMs:Number.isFinite(Number(r?.durationMs))?Math.round(Number(r.durationMs)):null,
+    failed:!!r?.failed,
+    errorText:String(r?.errorText||"").slice(0,180),
+    redirect:!!r?.redirect,
+    redirectUrl:String(r?.redirectUrl||"").slice(0,900),
+    responseHeaders:Object.fromEntries(Object.entries(r?.responseHeaders||{}).filter(([k])=>["content-type","server","via","location","cf-ray","x-cache","x-request-id"].includes(k)).map(([k,v])=>[k,String(v).slice(0,120)]))
+  });
+  const out={network:{
+    capture:String(network.capture||"").slice(0,80),
+    attached:!!network.attached,
+    certDebuggerAttached:!!network.certDebuggerAttached,
+    captureError:String(network.captureError||"").slice(0,250),
+    certificateError:String(network.certificateError||"").slice(0,250),
+    startedAt:String(network.startedAt||"").slice(0,40),
+    endedAt:String(network.endedAt||"").slice(0,40),
+    requestCount:Number(network.requestCount||0),
+    failedCount:Number(network.failedCount||0),
+    requests:(network.requests||[]).slice(0,20).map(compactRequest),
+    certificates:(network.certificates||[]).slice(0,10).map(c=>({
+      origin:String(c?.origin||"").slice(0,250),subject:String(c?.subject||"").slice(0,250),
+      issuer:String(c?.issuer||"").slice(0,250),validFrom:String(c?.validFrom||"").slice(0,40),
+      validTo:String(c?.validTo||"").slice(0,40),protocol:String(c?.protocol||"").slice(0,40),
+      cipher:String(c?.cipher||"").slice(0,100),sanList:(c?.sanList||[]).slice(0,20).map(x=>String(x).slice(0,250))
+    }))
+  }};
+  let encoded=JSON.stringify(out);
+  while(encoded.length>7600&&out.network.requests.length>1){out.network.requests.pop();encoded=JSON.stringify(out);}
+  if(encoded.length>7900){out.network.certificates=[];out.network.requests=out.network.requests.slice(0,5);encoded=JSON.stringify(out);}
+  return encoded;
+}
+async function route(req,env){
+  const u=new URL(req.url),p=u.pathname;
+  if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
+  if(p==="/"&&req.method==="GET") return json({ok:true,service:"ztsa-auditor-api",message:"API endpoint only. Use /api/health for health checks.",health:"/api/health"});
+  if(p==="/api/health"&&req.method==="GET"){
+    let probe;
+    try{
+      probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
+    }catch(e){
+      console.error("ZTSA D1 connection probe failed",e?.stack||e);
+      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.2",database:"unavailable",error:"The Worker cannot query its configured D1 database. Verify the DB binding and database availability."},503);
+    }
+    let pairingTables="ready",enrollmentSchema="ready";
+    try{
+      await env.DB.prepare("SELECT code_hash FROM agent_pair_codes LIMIT 1").all();
+      await env.DB.prepare("SELECT id,install_id FROM agents LIMIT 1").all();
+      await env.DB.prepare("SELECT ip_hash,window_started_at,attempts FROM agent_enrollment_limits LIMIT 1").all();
+    }catch(e){
+      enrollmentSchema="missing_or_incomplete";
+      console.error("ZTSA agent enrollment schema probe failed",e?.stack||e);
+    }
+    try{
+      await env.DB.prepare("SELECT code_hash FROM agent_pair_codes LIMIT 1").all();
+      await env.DB.prepare("SELECT id FROM agents LIMIT 1").all();
+    }catch(e){
+      pairingTables="missing_or_incomplete";
+      console.error("ZTSA agent pairing schema probe failed",e?.stack||e);
+    }
+    return json({ok:true,service:"ztsa-auditor-api",version:"0.1.3",database:"connected",pairing_tables:pairingTables,enrollment_schema:enrollmentSchema,workspace_initialized:(probe?.count||0)>0});
+  }
+  if(p==="/api/url-check"&&req.method==="POST"){
+    const b=await body(req),urls=Array.isArray(b.urls)?b.urls.slice(0,20):[];
+    if(!urls.length)return json({error:"Provide between 1 and 20 HTTP/HTTPS URLs"},400);
+    const isPublicHost=host=>{
+      const h=String(host||"").toLowerCase().replace(/^\[|\]$/g,"");
+      if(!h||h==="localhost"||h.endsWith(".localhost")||h.endsWith(".local")||h.endsWith(".internal")||h.endsWith(".test"))return false;
+      if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)){
+        const n=h.split(".").map(Number);if(n.some(x=>x>255))return false;
+        return !(n[0]===10||n[0]===127||n[0]===0||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168));
+      }
+      if(h.includes(":"))return false;
+      return h.includes(".")&&!h.startsWith(".")&&!h.endsWith(".");
+    };
+    const headerNames=["content-type","content-length","server","date","location","cache-control","strict-transport-security","content-security-policy","x-content-type-options","x-frame-options","x-powered-by","via","alt-svc","cf-ray","retry-after"];
+    const diagnose=async raw=>{
+      const testedAt=new Date().toISOString(),started=Date.now(),redirects=[],seen=new Set();
+      let target;
+      try{target=new URL(String(raw));}catch{return {url:String(raw).slice(0,2000),reachable:false,http_status:null,detail:"Invalid URL format",error_type:"INVALID_URL",redirects, tested_at:testedAt};}
+      if(!["http:","https:"].includes(target.protocol)||target.username||target.password||!isPublicHost(target.hostname))
+        return {url:target.href,final_url:target.href,reachable:false,http_status:null,detail:"Only public HTTP/HTTPS URLs with public hostnames are allowed",error_type:"UNSAFE_OR_UNSUPPORTED_URL",redirects,tested_at:testedAt};
+      let response=null,error=null,hop=0;
+      while(hop<10){
+        if(seen.has(target.href)){error="Redirect loop detected";break;}
+        seen.add(target.href);
+        if(!isPublicHost(target.hostname)||!["http:","https:"].includes(target.protocol)){error="Redirect target is not a permitted public HTTP/HTTPS URL";break;}
+        const hopStarted=Date.now();
+        try{
+          const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+          try{response=await fetch(target.href,{method:"GET",redirect:"manual",signal:controller.signal,headers:{"Range":"bytes=0-0","User-Agent":"AISecure-Cloud-Diagnostics/1.0"}});}
+          finally{clearTimeout(timer);}
+        }catch(e){
+          error=e?.name==="AbortError"?"Connection timed out after 8 seconds":(e?.message||"Network, DNS, TCP or TLS connection failed");
+          redirects.push({url:target.href,status:null,elapsed_ms:Date.now()-hopStarted,error});
+          break;
+        }
+        const status=response.status,location=response.headers.get("location");
+        const headers={};for(const name of headerNames){const value=response.headers.get(name);if(value!==null)headers[name]=value;}
+        redirects.push({url:target.href,status,status_text:response.statusText||"",location:location||null,elapsed_ms:Date.now()-hopStarted,headers});
+        if(!(status>=300&&status<400)||!location)break;
+        try{await response.body?.cancel();}catch{}
+        let next;try{next=new URL(location,target);}catch{error="Server returned an invalid redirect Location header";break;}
+        if(target.protocol==="https:"&&next.protocol==="http:"){redirects[redirects.length-1].security_note="HTTPS to HTTP downgrade redirect"; }
+        target=next;hop++;
+      }
+      if(hop>=10&&response&&response.status>=300&&response.status<400)error="Redirect limit exceeded (10 hops)";
+      const finalHeaders={};if(response)for(const name of headerNames){const value=response.headers.get(name);if(value!==null)finalHeaders[name]=value;}
+      const tls=response&&target.protocol==="https:"?{connection:"HTTPS request completed; certificate validation passed for this fetch",certificate_details:"Not exposed by Cloudflare Workers fetch API",negotiated_protocol:"Not exposed by Cloudflare Workers fetch API"}:{connection:target.protocol==="https:"?"HTTPS connection not confirmed":"Not applicable (HTTP)"};
+      const status=response?.status??null;
+      if(response?.body){try{await response.body.cancel();}catch{}}
+      return {url:String(raw),final_url:target.href,reachable:!!response&&status>0&&status<600&&!error,http_status:status,detail:error||(response?(response.statusText||"HTTP response received"):"Connection failed"),error_type:error?(error.includes("timed out")?"TIMEOUT":error.includes("Redirect")?"REDIRECT_ERROR":"NETWORK_OR_TLS_ERROR"):null,redirects,redirect_count:Math.max(0,redirects.length-1),elapsed_ms:Date.now()-started,protocol:target.protocol.replace(":","").toUpperCase(),hostname:target.hostname,port:target.port||(target.protocol==="https:"?"443":"80"),tls,headers:finalHeaders,tested_at:testedAt};
+    };
+    const results=await Promise.all(urls.map(diagnose));
+    return json({ok:true,source:"cloudflare-worker",classification:"public-url-diagnostics-not-corporate-policy",results});
+  }
+  if(p==="/api/auth/login"&&req.method==="POST"){
+    const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<1||password.length>256) return json({error:"Enter a valid email and password (maximum 256 characters)"},400);
+    const now=Math.floor(Date.now()/1000),attempts=await env.DB.prepare("SELECT COUNT(*) n FROM auth_login_attempts WHERE email=? AND attempted_at>?").bind(email,now-900).first();
+    if((attempts?.n||0)>=10) return json({error:"Too many login attempts. Try again in 15 minutes."},429);
+    const user=await env.DB.prepare("SELECT id,organization_id,email,password_hash,password_salt,role,disabled FROM org_users WHERE email=? ORDER BY created_at LIMIT 1").bind(email).first();
+    await env.DB.prepare("INSERT INTO auth_login_attempts(email,attempted_at) VALUES(?,?)").bind(email,now).run();
+    if(!user||user.disabled) return json({error:"Invalid email or password"},401);
+    const computed=await passwordHash(password,user.password_salt);
+    if(!safeEqual(computed.hash,user.password_hash)) return json({error:"Invalid email or password"},401);
+    await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempted_at<?").bind(now-86400).run();
+    return createSession(env,user,req);
+  }
+  if(p==="/api/auth/me"&&req.method==="GET"){
+    const user=await auth(req,env,"org");
+    if(!user||!user.email) return json({authenticated:false},401);
+    return json({authenticated:true,user:{id:user.id,email:user.email,role:user.role,organization_id:user.organization_id}});
+  }
+  if(p==="/api/auth/logout"&&req.method==="POST"){
+    const raw=cookieValue(req,COOKIE);
+    if(raw) await env.DB.prepare("DELETE FROM user_sessions WHERE token_hash=?").bind(await hash(raw)).run();
+    return json({ok:true},200,{"Set-Cookie":cookieHeader("",0)});
+  }
+  if(p==="/api/auth/provision-owner"&&req.method==="POST"){
+    if(!env.BOOTSTRAP_SECRET||req.headers.get("X-Bootstrap-Secret")!==env.BOOTSTRAP_SECRET) return json({error:"Provisioning authorization failed"},401);
+    const b=await body(req),orgId=String(b.organization_id||""),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");
+    if(!orgId||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>256) return json({error:"Organization ID, valid email and password of 12–256 characters are required"},400);
+    const org=await env.DB.prepare("SELECT id FROM organizations WHERE id=?").bind(orgId).first();
+    if(!org) return json({error:"Organization not found"},404);
+    const count=await env.DB.prepare("SELECT COUNT(*) n FROM org_users WHERE organization_id=?").bind(orgId).first();
+    if(count.n>0) return json({error:"An organization owner has already been provisioned"},409);
+    const ph=await passwordHash(password);
+    await env.DB.prepare("INSERT INTO org_users(id,organization_id,email,password_hash,password_salt,role) VALUES(?,?,?,?,?,'owner')").bind(id(),orgId,email,ph.hash,ph.salt).run();
+    return json({ok:true,email,role:"owner"},201);
+  }
+  if(p==="/api/bootstrap"&&req.method==="POST"){
+    if(!env.BOOTSTRAP_SECRET || req.headers.get("X-Bootstrap-Secret")!==env.BOOTSTRAP_SECRET) return json({error:"Bootstrap authorization failed"},401);
+    const count=await env.DB.prepare("SELECT COUNT(*) n FROM organizations").first();
+    if(count.n>0) return json({error:"Bootstrap already completed"},409);
+    const b=await body(req),orgId=id(),apiToken=token(32),orgName=String(b.organization_name||"ZTSA Organization").slice(0,120);
+    await env.DB.prepare("INSERT INTO organizations(id,name,api_token_hash) VALUES(?,?,?)").bind(orgId,orgName,await hash(apiToken)).run();
+    if(b.owner_email&&b.owner_password){
+      const email=String(b.owner_email).trim().toLowerCase(),password=String(b.owner_password);
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>256) return json({error:"Owner email or password is invalid; password must be 12–256 characters"},400);
+      const ph=await passwordHash(password);
+      await env.DB.prepare("INSERT INTO org_users(id,organization_id,email,password_hash,password_salt,role) VALUES(?,?,?,?,?,'owner')").bind(id(),orgId,email,ph.hash,ph.salt).run();
+    }
+    const defaults=Array.isArray(b.categories)?b.categories:[];
+    const categoryStatements=defaults.slice(0,100).map(c=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,String(c).slice(0,100)));
+    if(categoryStatements.length) await env.DB.batch(categoryStatements);
+    return json({organization_id:orgId,organization_name:orgName,api_token:apiToken,warning:"Store this token securely. It is shown only once."},201);
+  }
+  if(p==="/api/agents/enroll"&&req.method==="POST"){
+    if(env.PUBLIC_ACCESS_ENABLED!=="true") return json({error:"Public extension enrollment is disabled"},403);
+    const origin=req.headers.get("Origin");
+    if(origin!=="https://websitelive.aisecureclouds.com") return json({error:"Enrollment is allowed only from the AISecure website"},403);
+    const b=await body(req),installId=String(b.install_id||""),version=String(b.version||"").slice(0,40);
+    if(!/^[0-9a-f-]{36}$/i.test(installId)) return json({error:"A valid extension install ID is required"},400);
+    const ip=req.headers.get("CF-Connecting-IP")||"unknown",ipHash=await hash(ip),now=Math.floor(Date.now()/1000);
+    const limit=await env.DB.prepare("SELECT window_started_at,attempts FROM agent_enrollment_limits WHERE ip_hash=?").bind(ipHash).first();
+    if(limit&&limit.window_started_at>now-3600&&limit.attempts>=10) return json({error:"Too many extension enrollments from this network. Try again later."},429);
+    await env.DB.prepare("INSERT INTO agent_enrollment_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=CASE WHEN agent_enrollment_limits.window_started_at<=? THEN excluded.window_started_at ELSE agent_enrollment_limits.window_started_at END,attempts=CASE WHEN agent_enrollment_limits.window_started_at<=? THEN 1 ELSE agent_enrollment_limits.attempts+1 END").bind(ipHash,now,now-3600,now-3600).run();
+    const org=await env.DB.prepare("SELECT id FROM organizations ORDER BY created_at LIMIT 1").first();
+    if(!org) return json({error:"Public workspace is not initialized"},503);
+    let agent=await env.DB.prepare("SELECT id FROM agents WHERE install_id=?").bind(installId).first();
+    if(!agent){
+      const count=await env.DB.prepare("SELECT COUNT(*) n FROM agents WHERE organization_id=?").bind(org.id).first();
+      if((count?.n||0)>=100) return json({error:"Public extension enrollment capacity has been reached"},429);
+    }
+    const agentId=agent?.id||id(),agentToken=token(32),tokenHash=await hash(agentToken);
+    if(agent){
+      await env.DB.prepare("UPDATE agents SET token_hash=?,version=?,status='online',last_seen_at=CURRENT_TIMESTAMP WHERE id=?").bind(tokenHash,version,agentId).run();
+    }else{
+      await env.DB.prepare("INSERT INTO agents(id,organization_id,name,token_hash,version,status,last_seen_at,install_id) VALUES(?,?,?,?,?,'online',CURRENT_TIMESTAMP,?)").bind(agentId,org.id,"AISecure Chrome Extension",tokenHash,version,installId).run();
+    }
+    return json({agent_id:agentId,agent_token:agentToken,organization_id:org.id},201);
+  }
+  if(p==="/api/agents/pair"&&req.method==="POST"){
+    const b=await body(req),code=String(b.code||"").trim(),codeHash=await hash(code);
+    const pair=await env.DB.prepare("SELECT organization_id FROM agent_pair_codes WHERE code_hash=? AND used_at IS NULL AND expires_at>?").bind(codeHash,Math.floor(Date.now()/1000)).first();
+    if(!pair) return json({error:"Pairing code invalid or expired"},401);
+    const agentId=id(),agentToken=token(32),name=String(b.agent_name||"Chrome agent").slice(0,100);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE agent_pair_codes SET used_at=CURRENT_TIMESTAMP WHERE code_hash=?").bind(codeHash),
+      env.DB.prepare("INSERT INTO agents(id,organization_id,name,token_hash,status,last_seen_at) VALUES(?,?,?,?, 'online',CURRENT_TIMESTAMP)").bind(agentId,pair.organization_id,name,await hash(agentToken))
+    ]);
+    return json({agent_id:agentId,agent_token:agentToken,organization_id:pair.organization_id},201);
+  }
+  const agentPaths=p.startsWith("/api/agent/");
+  let identity;
+  if(agentPaths){
+    identity=await auth(req,env,"agent");
+  }else if(env.PUBLIC_ACCESS_ENABLED==="true"){
+    const publicOrg=await env.DB.prepare("SELECT id,name FROM organizations ORDER BY created_at LIMIT 1").first();
+    if(!publicOrg) return json({error:"Public workspace is not initialized. Run the one-time organization bootstrap first."},503);
+    identity={id:publicOrg.id,organization_id:publicOrg.id,name:publicOrg.name,role:"owner",public:true};
+  }else{
+    identity=await auth(req,env,"org");
+  }
+  if(!identity) return json({error:"Unauthorized"},401);
+  if(identity.role==="bootstrap"&&!(p==="/api/inventory/import"&&req.method==="POST")) return json({error:"Legacy bootstrap token is restricted to inventory import"},403);
+  if(identity.email&&req.method!=="GET"&&req.method!=="HEAD"&&req.method!=="OPTIONS"){
+    const rawRole=String(identity.role||"viewer").toLowerCase();
+    const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
+    const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/policies","/api/exceptions"];
+    if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
+  }
+  const orgId=identity.organization_id||identity.id;
+  if(p==="/api/users"&&req.method==="GET"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view organization users"},403);
+    const r=await env.DB.prepare("SELECT id,email,role,disabled,created_at FROM org_users WHERE organization_id=? ORDER BY created_at").bind(orgId).all();return json({users:r.results});
+  }
+  if(p==="/api/users"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can provision organization users"},403);
+    const b=await body(req),email=String(b.email||"").trim().toLowerCase(),password=String(b.password||""),role=String(b.role||"viewer").toLowerCase();
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length<12||password.length>256||!["admin","security_reviewer","auditor","viewer"].includes(role))return json({error:"Valid email, 12–256 character password and role Admin/Security Reviewer/Auditor/Viewer are required"},400);
+    const exists=await env.DB.prepare("SELECT id FROM org_users WHERE organization_id=? AND email=?").bind(orgId,email).first();if(exists)return json({error:"This email already has an organization account"},409);
+    const ph=await passwordHash(password),userId=id();await env.DB.prepare("INSERT INTO org_users(id,organization_id,email,password_hash,password_salt,role) VALUES(?,?,?,?,?,?)").bind(userId,orgId,email,ph.hash,ph.salt,role).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id,identity.email,identity.role,"USER_PROVISIONED","user",userId,JSON.stringify({email,role})).run();
+    return json({ok:true,user:{id:userId,email,role}},201);
+  }
+  if(p==="/api/compliance/posture"&&req.method==="GET"&&!agentPaths){
+    const inv=await env.DB.prepare("SELECT w.id,w.name,w.category,w.url,w.expected_policy,w.risk_level,w.risk_score,w.policy_framework,r.status observed_result,r.tested_at,r.detail,r.final_url,r.http_status,r.error_reason,r.gateway_classification,(SELECT e.exception_id FROM policy_exceptions e WHERE e.organization_id=w.organization_id AND e.inventory_id=w.id AND e.status='active' AND e.expires_at>=date('now') ORDER BY e.created_at DESC LIMIT 1) exception_id FROM website_inventory w LEFT JOIN audit_results r ON r.id=(SELECT rr.id FROM audit_results rr WHERE rr.organization_id=w.organization_id AND (rr.inventory_id=w.id OR rr.url=w.url) ORDER BY rr.tested_at DESC LIMIT 1) WHERE w.organization_id=? ORDER BY w.category,w.name LIMIT 2000").bind(orgId).all();
+    const items=inv.results.map(x=>{const observed=x.observed_result||"NOT TESTED";let drift="NOT TESTED";if(x.exception_id)drift="APPROVED EXCEPTION";else if(x.expected_policy==="Monitor")drift="MONITOR";else if(x.expected_policy==="Conditional")drift="CONDITIONAL REVIEW";else if(observed==="UNCONFIRMED"||observed==="NOT TESTED")drift=observed;else if((x.expected_policy==="Allow"&&observed==="ACCESS ALLOWED")||(x.expected_policy==="Block"&&observed==="BLOCKED"))drift="POLICY MATCH";else drift="DRIFT / VIOLATION";return {...x,observed_result:observed,drift_status:drift};});
+    return json({items,summary:{total:items.length,allowed:items.filter(x=>x.observed_result==="ACCESS ALLOWED").length,blocked:items.filter(x=>x.observed_result==="BLOCKED").length,unconfirmed:items.filter(x=>x.observed_result==="UNCONFIRMED").length,not_tested:items.filter(x=>x.observed_result==="NOT TESTED").length,drift:items.filter(x=>x.drift_status==="DRIFT / VIOLATION").length,exceptions:items.filter(x=>x.drift_status==="APPROVED EXCEPTION").length}});
+  }
+  if(p==="/api/policies"&&req.method==="PUT"&&!agentPaths){
+    const b=await body(req),entries=Array.isArray(b.items)?b.items.slice(0,500):[];let saved=0;
+    for(const x of entries){const policy=String(x.expected_policy||"Monitor"),risk=String(x.risk_level||"Medium"),framework=String(x.policy_framework||"").slice(0,120);if(!["Allow","Block","Monitor","Conditional"].includes(policy)||!["Low","Medium","High","Critical"].includes(risk))continue;
+      const before=await env.DB.prepare("SELECT expected_policy,risk_level,policy_framework FROM website_inventory WHERE id=? AND organization_id=?").bind(String(x.id),orgId).first();if(!before)continue;
+      await env.DB.batch([
+        env.DB.prepare("UPDATE website_inventory SET expected_policy=?,risk_level=?,risk_score=?,policy_framework=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND organization_id=?").bind(policy,risk,({Low:20,Medium:45,High:75,Critical:95})[risk],framework,String(x.id),orgId),
+        env.DB.prepare("INSERT INTO inventory_policy_history(id,organization_id,inventory_id,expected_policy,risk_level,policy_framework,changed_by) VALUES(?,?,?,?,?,?,?)").bind(id(),orgId,String(x.id),policy,risk,framework,identity.email||identity.name||"agent"),
+        env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"browser-agent",identity.role||"agent","POLICY_UPDATED","inventory",String(x.id),JSON.stringify(before),JSON.stringify({expected_policy:policy,risk_level:risk,policy_framework:framework}))
+      ]);saved++;
+    }
+    return json({ok:true,saved});
+  }
+  if(p==="/api/exceptions"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT e.*,w.name,w.url,w.category FROM policy_exceptions e JOIN website_inventory w ON w.id=e.inventory_id WHERE e.organization_id=? ORDER BY e.expires_at DESC LIMIT 500").bind(orgId).all();return json({exceptions:r.results});
+  }
+  if(p==="/api/exceptions"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),inventoryId=String(b.inventory_id||""),exceptionId=String(b.exception_id||"").trim(),approver=String(b.approver||"").trim(),reason=String(b.reason||"").trim(),expires=String(b.expires_at||"");
+    if(!inventoryId||!exceptionId||!approver||!reason||!/^d{4}-d{2}-d{2}$/.test(expires)||expires<new Date().toISOString().slice(0,10))return json({error:"Inventory, exception ID, approver, reason and a future expiry date are required"},400);
+    const item=await env.DB.prepare("SELECT id FROM website_inventory WHERE id=? AND organization_id=?").bind(inventoryId,orgId).first();if(!item)return json({error:"Inventory item not found"},404);
+    const exceptionRowId=id();await env.DB.prepare("INSERT INTO policy_exceptions(id,organization_id,inventory_id,exception_id,ticket_reference,approver,reason,expires_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(exceptionRowId,orgId,inventoryId,exceptionId,String(b.ticket_reference||"").slice(0,120),approver,reason,expires,identity.email||"reviewer").run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"reviewer",identity.role||"reviewer","EXCEPTION_CREATED","exception",exceptionRowId,JSON.stringify({exception_id:exceptionId,inventory_id:inventoryId,expires_at:expires})).run();
+    return json({ok:true,id:exceptionRowId},201);
+  }
+  if(p==="/api/compliance/changes"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT r.inventory_id,r.url,r.name,r.category,r.status,r.tested_at,(SELECT w.expected_policy FROM website_inventory w WHERE w.organization_id=r.organization_id AND (w.id=r.inventory_id OR w.url=r.url) LIMIT 1) expected_policy FROM audit_results r WHERE r.organization_id=? ORDER BY r.tested_at DESC LIMIT 4000").bind(orgId).all();
+    const grouped=new Map();for(const row of r.results){const key=row.inventory_id||row.url;if(!grouped.has(key))grouped.set(key,[]);if(grouped.get(key).length<2)grouped.get(key).push(row);}
+    const changes=[];for(const [key,history] of grouped){if(history.length<2)continue;const latest=history[0],previous=history[1];if(latest.status===previous.status)continue;let change="STATUS CHANGED";if(latest.status==="ACCESS ALLOWED"&&previous.status!=="ACCESS ALLOWED")change="NEWLY ALLOWED";else if(latest.status==="BLOCKED"&&previous.status!=="BLOCKED")change="NEWLY BLOCKED";if(latest.expected_policy&&((latest.expected_policy==="Block"&&latest.status==="ACCESS ALLOWED")||(latest.expected_policy==="Allow"&&latest.status==="BLOCKED")))change="NEW POLICY DRIFT";changes.push({name:latest.name,url:latest.url,category:latest.category,change,previous_result:previous.status,current_result:latest.status,previous_tested_at:previous.tested_at,current_tested_at:latest.tested_at});}
+    return json({changes:changes.slice(0,500)});
+  }
+  if(p==="/api/audit-events"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT id,actor_email,actor_role,action,entity_type,entity_id,before_json,after_json,created_at FROM audit_events WHERE organization_id=? ORDER BY created_at DESC LIMIT 500").bind(orgId).all();return json({events:r.results});
+  }
+  if(p==="/api/categories"&&req.method==="GET"){
+    const r=await env.DB.prepare("SELECT name FROM categories WHERE organization_id=? ORDER BY name").bind(orgId).all();
+    return json({categories:r.results.map(x=>x.name)});
+  }
+  if(p==="/api/inventory"&&req.method==="GET"){
+    const q=String(u.searchParams.get("q")||"").slice(0,100),cat=u.searchParams.get("category");
+    const r=await env.DB.prepare("SELECT id,name,category,url,enabled FROM website_inventory WHERE organization_id=? AND (?='' OR category=?) AND (?='' OR name LIKE '%'||?||'%' OR url LIKE '%'||?||'%') ORDER BY category,name LIMIT 2000").bind(orgId,cat||"",cat||"",q,q,q).all();
+    return json({items:r.results});
+  }
+  if(p==="/api/inventory/import"&&req.method==="POST"){
+    if(agentPaths) return json({error:"Forbidden"},403);
+    const b=await body(req),items=Array.isArray(b.items)?b.items.slice(0,500):[];
+    const stmts=[];
+    for(const x of items){
+      if(!validUrl(x.url)) continue;
+      const cat=String(x.category||"Custom").slice(0,100),name=String(x.name||x.url).slice(0,200);
+      const policy=["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor";
+      const risk=["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium";
+      const riskScore=({Low:20,Medium:45,High:75,Critical:95})[risk];
+      const framework=String(x.policy_framework||"").slice(0,120);
+      stmts.push(env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,cat));
+      stmts.push(env.DB.prepare("INSERT INTO website_inventory(id,organization_id,name,category,url,expected_policy,risk_level,risk_score,policy_framework) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(organization_id,url) DO UPDATE SET name=excluded.name,category=excluded.category,expected_policy=excluded.expected_policy,risk_level=excluded.risk_level,risk_score=excluded.risk_score,policy_framework=excluded.policy_framework,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,name,cat,x.url,policy,risk,riskScore,framework));
+    }
+    for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
+    if(items.length) await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"agent",identity.role||"agent","INVENTORY_UPSERT","inventory",JSON.stringify({submitted:items.length})).run();
+    return json({ok:true,accepted:items.length});
+  }
+  if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
+    const rnd=new Uint32Array(1);crypto.getRandomValues(rnd);const code=String(100000+(rnd[0]%900000)),expires=Math.floor(Date.now()/1000)+300;
+    try{
+      await env.DB.prepare("INSERT INTO agent_pair_codes(code_hash,organization_id,expires_at) VALUES(?,?,?)").bind(await hash(code),orgId,expires).run();
+      return json({code,expires_in_seconds:300});
+    }catch(e){
+      console.error("ZTSA pairing-code insert failed",e?.stack||e);
+      return json({error:"Extension pairing storage is unavailable. Apply cloud/migrations/0005_ensure_agent_pairing.sql to the production D1 database.",code:"PAIRING_STORAGE_NOT_READY"},503);
+    }
+  }
+  if(p==="/api/jobs"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),category=String(b.category||"").slice(0,100),items=Array.isArray(b.items)?b.items:null;
+    let source=[];
+    if(items) source=items.filter(x=>validUrl(x.url)).slice(0,500);
+    else {
+      const r=await env.DB.prepare("SELECT id inventory_id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 AND (?='' OR category=?) ORDER BY category,name LIMIT 500").bind(orgId,category,category).all();
+      source=r.results;
+    }
+    const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"website",category,source.length)];
+    for(const x of source) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id||null,String(x.name||x.url).slice(0,200),String(x.category||"Custom").slice(0,100),x.url));
+    for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
+    return json({job_id:jobId,total:source.length,status:"queued"},201);
+  }
+  if(p==="/api/jobs"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT * FROM audit_jobs WHERE organization_id=? ORDER BY created_at DESC LIMIT 100").bind(orgId).all();
+    return json({jobs:r.results});
+  }
+  if(p==="/api/agent/inventory"&&req.method==="GET"){
+    const r=await env.DB.prepare("SELECT id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 ORDER BY category,name LIMIT 2000").bind(orgId).all();
+    return json({items:r.results});
+  }
+  if(p==="/api/agent/jobs"&&req.method==="POST"){
+    const b=await body(req),category=String(b.category||"").slice(0,100);
+    let source=[];
+    if(Array.isArray(b.items)) source=b.items.filter(x=>validUrl(x.url)).slice(0,500);
+    else {const r=await env.DB.prepare("SELECT id inventory_id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 AND (?='' OR category=?) ORDER BY category,name LIMIT 500").bind(orgId,category,category).all();source=r.results;}
+    const jobId=id(),stmts=[env.DB.prepare("INSERT INTO audit_jobs(id,organization_id,created_by,category,status,total_count) VALUES(?,?,? ,?,'queued',?)").bind(jobId,orgId,"extension",category,source.length)];
+    for(const x of source) stmts.push(env.DB.prepare("INSERT INTO audit_job_items(id,job_id,organization_id,inventory_id,name,category,url) VALUES(?,?,?,?,?,?,?)").bind(id(),jobId,orgId,x.inventory_id||null,String(x.name||x.url).slice(0,200),String(x.category||"Custom").slice(0,100),x.url));
+    if(stmts.length>1) await env.DB.batch(stmts);
+    return json({job_id:jobId,total:source.length,status:"queued"},201);
+  }
+  if(p==="/api/agent/results"&&req.method==="GET"){
+    const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
+    const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
+    return json({results:r.results});
+  }
+  if(p==="/api/agent/heartbeat"&&req.method==="POST"){
+    const b=await body(req);await env.DB.prepare("UPDATE agents SET status='online',last_seen_at=CURRENT_TIMESTAMP,version=? WHERE id=?").bind(String(b.version||"").slice(0,40),identity.id).run();
+    return json({ok:true});
+  }
+  if(p==="/api/agent/jobs/next"&&req.method==="GET"){
+    const jobId=String(u.searchParams.get("job_id")||"").slice(0,80);
+    if(!jobId) return json({error:"job_id is required"},400);
+    const job=await env.DB.prepare("SELECT id,status FROM audit_jobs WHERE id=? AND organization_id=?").bind(jobId,orgId).first();
+    if(!job) return json({item:null,completed:true});
+    if(job.status==="cancelled"||job.status==="completed") return json({item:null,completed:job.status==="completed",cancelled:job.status==="cancelled"});
+    const next=await env.DB.prepare("SELECT i.id,i.job_id,i.name,i.category,i.url FROM audit_job_items i JOIN audit_jobs j ON j.id=i.job_id WHERE i.organization_id=? AND i.job_id=? AND j.status IN ('queued','running') AND (i.status='queued' OR (i.status='running' AND i.claimed_by=? AND COALESCE(i.claimed_at,i.created_at)<=datetime('now','-5 minutes'))) ORDER BY CASE WHEN i.status='queued' THEN 0 ELSE 1 END,i.created_at LIMIT 1").bind(orgId,jobId,identity.id).first();
+    if(!next) return json({item:null,completed:false});
+    const changed=await env.DB.prepare("UPDATE audit_job_items SET status='running',claimed_by=?,claimed_at=CURRENT_TIMESTAMP WHERE id=? AND job_id=? AND (status='queued' OR (status='running' AND claimed_by=? AND COALESCE(claimed_at,created_at)<=datetime('now','-5 minutes'))) AND EXISTS(SELECT 1 FROM audit_jobs WHERE id=audit_job_items.job_id AND status IN ('queued','running'))").bind(identity.id,next.id,jobId,identity.id).run();
+    if(!changed.meta.changes) return json({item:null,completed:false});
+    await env.DB.prepare("UPDATE audit_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=?").bind(jobId).run();
+    return json({item:next});
+  }
+  if(p==="/api/agent/results"&&req.method==="POST"){
+    const b=await body(req),item=b.item||{},status=String(b.status||"UNCONFIRMED");
+    if(!["ACCESS ALLOWED","BLOCKED","UNCONFIRMED"].includes(status)||!validUrl(item.url)) return json({error:"Invalid result payload"},400);
+    const jobItem=await env.DB.prepare("SELECT * FROM audit_job_items WHERE id=? AND organization_id=? AND claimed_by=?").bind(item.id,orgId,identity.id).first();
+    if(!jobItem) return json({error:"Job item not assigned to this agent"},404);
+    const resultId=String(b.result_id||id()).slice(0,80),testedAt=new Date().toISOString();
+    const duplicate=await env.DB.prepare("SELECT id FROM audit_results WHERE id=? AND organization_id=?").bind(resultId,orgId).first();
+    if(duplicate) return json({ok:true,duplicate:true,result_id:resultId});
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO audit_results(id,organization_id,job_id,job_item_id,agent_id,inventory_id,name,category,url,status,detail,page_title,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,jobItem.job_id,jobItem.id,identity.id,jobItem.inventory_id,jobItem.name,jobItem.category,jobItem.url,status,String(b.detail||"").slice(0,2000),String(b.page_title||"").slice(0,300),String(b.final_url||jobItem.url).slice(0,2000),testedAt,Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),String(b.notes||"").slice(0,2000),"chrome-agent",compactTelemetry(b.telemetry)),
+      env.DB.prepare("INSERT INTO audit_evidence(id,organization_id,result_id,final_url,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,resultId,String(b.final_url||jobItem.url).slice(0,2000),Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),String(b.notes||"").slice(0,2000),"chrome-agent",JSON.stringify(b.telemetry||{}).slice(0,8000)),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id,identity.name,"chrome-agent","AGENT_RESULT_RECORDED","audit_result",resultId,JSON.stringify({status,url:jobItem.url})),
+      env.DB.prepare("UPDATE audit_job_items SET status=? WHERE id=?").bind(status,jobItem.id),
+      env.DB.prepare("UPDATE audit_jobs SET completed_count=completed_count+1,status=CASE WHEN status='cancelled' THEN 'cancelled' WHEN completed_count+1>=total_count THEN 'completed' ELSE 'running' END,completed_at=CASE WHEN status='cancelled' THEN completed_at WHEN completed_count+1>=total_count THEN CURRENT_TIMESTAMP ELSE completed_at END WHERE id=?").bind(jobItem.job_id)
+    ]);
+    return json({ok:true,result_id:resultId});
+  }
+  if(p==="/api/compliance/assessments"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT c.id control_id,f.name framework,f.version,c.control_code,c.title,c.description,a.status,a.evidence,a.reviewer,a.updated_at FROM compliance_controls c JOIN compliance_frameworks f ON f.id=c.framework_id LEFT JOIN compliance_assessments a ON a.control_id=c.id AND a.organization_id=? ORDER BY f.name,c.control_code").bind(orgId).all();
+    return json({assessments:r.results});
+  }
+  if(p==="/api/compliance/assessments"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),entries=Array.isArray(b.assessments)?b.assessments.slice(0,300):[],stmts=[];
+    for(const a of entries){
+      const controlId=String(a.control_id||"").slice(0,100),status=String(a.status||"Not assessed");
+      if(!["Not assessed","Compliant","Partially compliant","Non-compliant","Not applicable"].includes(status)) continue;
+      stmts.push(env.DB.prepare("INSERT INTO compliance_assessments(id,organization_id,control_id,status,evidence,reviewer,updated_at) SELECT ?,?,?,?,?,?,CURRENT_TIMESTAMP WHERE EXISTS(SELECT 1 FROM compliance_controls WHERE id=?) ON CONFLICT(organization_id,control_id) DO UPDATE SET status=excluded.status,evidence=excluded.evidence,reviewer=excluded.reviewer,updated_at=CURRENT_TIMESTAMP").bind(id(),orgId,controlId,status,String(a.evidence||"").slice(0,4000),String(a.reviewer||"").slice(0,120),controlId));
+    }
+    for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
+    return json({ok:true,saved:stmts.length});
+  }
+  if(p==="/api/results"&&req.method==="GET"&&!agentPaths){
+    const limit=Math.max(1,Math.min(2000,Number(u.searchParams.get("limit")||500)));
+    const r=await env.DB.prepare("SELECT id,job_id,name,category,url,status,detail,page_title,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json FROM audit_results WHERE organization_id=? ORDER BY tested_at DESC LIMIT ?").bind(orgId,limit).all();
+    return json({results:r.results});
+  }
+  if(p==="/api/jobs/stop"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),jobId=String(b.job_id||"").slice(0,80);
+    if(!jobId) return json({error:"job_id is required"},400);
+    const job=await env.DB.prepare("SELECT id,status FROM audit_jobs WHERE id=? AND organization_id=?").bind(jobId,orgId).first();
+    if(!job) return json({error:"Audit job not found"},404);
+    if(job.status==="completed"||job.status==="cancelled") return json({ok:true,status:job.status});
+    await env.DB.batch([
+      env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE job_id=? AND organization_id=? AND status IN ('queued','running')").bind(jobId,orgId),
+      env.DB.prepare("UPDATE audit_jobs SET status='cancelled',completed_at=CURRENT_TIMESTAMP WHERE id=? AND organization_id=?").bind(jobId,orgId)
+    ]);
+    return json({ok:true,status:"cancelled"});
+  }
+  if(p==="/api/results/reset"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin"].includes(identity.role||"")) return json({error:"Only organization owners/admins can reset audit results"},403);
+    // Reset must also cancel queued/running work; otherwise an old agent job
+    // can repopulate the results immediately after the user clears the screen.
+    const cancelled=await env.DB.prepare("UPDATE audit_job_items SET status='cancelled' WHERE organization_id=? AND status IN ('queued','running')").bind(orgId).run();
+    await env.DB.prepare("UPDATE audit_jobs SET status='cancelled',completed_at=CURRENT_TIMESTAMP WHERE organization_id=? AND status IN ('queued','running')").bind(orgId).run();
+    const r=await env.DB.prepare("DELETE FROM audit_results WHERE organization_id=?").bind(orgId).run();
+    return json({ok:true,deleted:r.meta.changes||0,cancelled_items:cancelled.meta.changes||0});
+  }
+  if(p==="/api/results/manual"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),status=String(b.status||"UNCONFIRMED"),item=b.item||{};
+    if(!["ACCESS ALLOWED","BLOCKED","UNCONFIRMED"].includes(status)||!validUrl(item.url)) return json({error:"Invalid manual result"},400);
+    const resultId=id();
+    const testedAt=new Date().toISOString(),resultName=String(item.name||item.url).slice(0,200),resultCategory=String(item.category||"Custom").slice(0,100),notes=String(b.notes||b.detail||"Manually recorded by reviewer").slice(0,2000);
+    await env.DB.prepare("INSERT INTO audit_results(id,organization_id,inventory_id,name,category,url,status,detail,final_url,tested_at,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,reviewer_notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(resultId,orgId,item.id||null,resultName,resultCategory,item.url,status,notes,String(b.final_url||item.url).slice(0,2000),testedAt,Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),notes,"manual",JSON.stringify(b.telemetry||{}).slice(0,8000)).run();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO audit_evidence(id,organization_id,result_id,final_url,http_status,error_reason,redirect_chain,tls_summary,gateway_classification,screenshot_ref,notes,source_type,telemetry_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id(),orgId,resultId,String(b.final_url||item.url).slice(0,2000),Number.isInteger(b.http_status)?b.http_status:null,String(b.error_reason||"").slice(0,500),JSON.stringify(Array.isArray(b.redirect_chain)?b.redirect_chain.slice(0,30):[]),String(b.tls_summary||"").slice(0,1000),String(b.gateway_classification||"").slice(0,100),String(b.screenshot_ref||"").slice(0,500),notes,"manual",JSON.stringify(b.telemetry||{}).slice(0,8000)),
+      env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"manual reviewer",identity.role||"reviewer","MANUAL_RESULT_RECORDED","audit_result",resultId,JSON.stringify({status,url:item.url}))
+    ]);
+    return json({ok:true,result_id:resultId},201);
+  }
+  if(p==="/api/reports/summary"&&req.method==="GET"&&!agentPaths){
+    const r=await env.DB.prepare("SELECT status,COUNT(*) count FROM audit_results WHERE organization_id=? GROUP BY status").bind(orgId).all();
+    const jobs=await env.DB.prepare("SELECT COUNT(*) count FROM audit_jobs WHERE organization_id=?").bind(orgId).first();
+    return json({results:r.results,jobs:jobs.count});
+  }
+  return json({error:"Not found"},404);
+}
+// Live audit results and job progress must always read directly from D1.
+// Edge-caching these endpoints makes the dashboard show stale counters while
+// the Chrome agent is submitting results every few seconds.
+const PUBLIC_GET_CACHE_TTLS=new Map([
+  ["/api/inventory",15],
+  ["/api/categories",60],
+  ["/api/compliance/posture",30],
+  ["/api/compliance/assessments",60],
+  ["/api/exceptions",30],
+  ["/api/compliance/changes",30],
+  ["/api/audit-events",30]
+]);
+function applyOriginPolicy(response,req,env){
+  const headers=new Headers(response.headers);
+  headers.delete("Access-Control-Allow-Origin");
+  const origin=req.headers.get("Origin");
+  const allowed=String(env.ALLOWED_ORIGINS||"https://websitelive.aisecureclouds.com").split(",").map(x=>x.trim()).filter(Boolean);
+  if(origin&&allowed.includes(origin)) headers.set("Access-Control-Allow-Origin",origin);
+  headers.set("Vary","Origin");
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+async function handleRequest(req,env){
+  const url=new URL(req.url);
+  const cacheTtl=PUBLIC_GET_CACHE_TTLS.get(url.pathname);
+  const cacheable=req.method==="GET"&&env.PUBLIC_ACCESS_ENABLED==="true"&&cacheTtl&&!req.headers.has("Authorization")&&!req.headers.has("Cookie");
+  if(!cacheable)return applyOriginPolicy(await route(req,env),req,env);
+  let cache,key;
+  try{
+    cache=caches.default;
+    key=new Request(url.toString(),{method:"GET"});
+    const hit=await cache.match(key);
+    if(hit)return applyOriginPolicy(hit,req,env);
+  }catch(e){
+    console.warn("ZTSA edge cache lookup unavailable; using D1 route",e?.message||e);
+    return applyOriginPolicy(await route(req,env),req,env);
+  }
+  const response=await route(req,env);
+  if(response.status===200){
+    try{
+      const headers=new Headers(response.headers);
+      headers.set("Cache-Control","public, max-age=0, s-maxage="+cacheTtl);
+      headers.delete("Set-Cookie");
+      const cached=new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers});
+      await cache.put(key,cached);
+    }catch(e){
+      console.warn("ZTSA edge cache write unavailable",e?.message||e);
+    }
+  }
+  return applyOriginPolicy(response,req,env);
+}
+export default { async fetch(req,env){
+  try{return await handleRequest(req,env)}
+  catch(e){console.error("ZTSA Worker request failed",e?.stack||e);return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
+} };
