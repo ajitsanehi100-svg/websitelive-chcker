@@ -4,6 +4,7 @@ let running = false;
 let runGeneration = 0;
 let activeTabId = null;
 let activeItem = null;
+let activeInspectAttempts = 0;
 let inspectTimer = null;
 let resultSavedForActive = false;
 let closeTimer = null;
@@ -206,8 +207,15 @@ async function inspectActive() {
       await saveResult("BLOCKED","Recognized web-filter/block-page text detected. Verify against your organization's ZTSA block page.");
     } else if ((page.body || "").trim().length > 30) {
       await saveResult("ACCESS ALLOWED","Page content loaded and no configured block-page phrase was detected. This is a best-effort result, not a gateway policy log.");
+    } else if (activeInspectAttempts < 3) {
+      activeInspectAttempts++;
+      // Modern SPA sites often render their body after the initial load event.
+      // Retry before returning UNCONFIRMED; do not mistake an early empty shell for a block.
+      inspectTimer = setTimeout(() => {
+        if (activeTabId && activeItem && !resultSavedForActive) void inspectActive();
+      }, 2500);
     } else {
-      await saveResult("UNCONFIRMED","Page loaded without enough readable content to determine access.");
+      await saveResult("UNCONFIRMED","Page remained unreadable after multiple inspection attempts. It may require JavaScript, sign-in, or additional load time; this is not proof of a block.");
     }
   } catch(e) {
     await saveResult("UNCONFIRMED","Chrome could not inspect page content (browser error, DNS/TLS/network failure, CAPTCHA or restricted page). Not proof of a policy block.");
@@ -223,6 +231,7 @@ async function closeActiveTabAndContinue() {
   await chrome.alarms.clear(CLOSE_ALARM);
   activeTabId = null;
   activeItem = null;
+  activeInspectAttempts = 0;
   resultSavedForActive = false;
   if (tabId !== null) {
     try { await chrome.tabs.remove(tabId); } catch(e) {}
@@ -250,6 +259,7 @@ async function testNext() {
     return;
   }
   activeItem = item;
+  activeInspectAttempts = 0;
   resultSavedForActive = false;
   const url = /^https?:\/\//i.test(item.url) ? item.url : "https://" + item.url;
   try {
