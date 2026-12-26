@@ -46,7 +46,15 @@
     <div class="tablewrap"><table><thead><tr><th>URL</th><th>Cloud result</th><th>HTTP status</th><th>Response / error</th><th>Tested at</th></tr></thead><tbody id="cloudTestRows"></tbody></table></div>
   </section>
 
-  <section class="panel" data-module="overview"><div class="section-heading"><div><h2>Security posture dashboard</h2><p>Summary of website access test activity and current audit results.</p></div></div><div class="metrics" id="metrics"></div></section>
+  <section class="panel" data-module="overview">
+    <div class="section-heading"><div><h2>Security posture dashboard</h2><p>Audit result summary by URL category. Select a category to view its live audit counts.</p></div></div>
+    <div class="toolbar dashboard-category-toolbar">
+      <label for="dashboardCategory">URL category</label>
+      <select id="dashboardCategory" aria-label="Filter dashboard audit results by URL category"><option value="">All categories</option></select>
+      <span id="dashboardCategoryCount" class="muted" aria-live="polite">Showing all categories</span>
+    </div>
+    <div class="metrics" id="metrics"></div>
+  </section>
 
   <section class="panel browser-panel" data-module="access">
     <div class="browser-heading"><div><h2>Browser testing setup</h2><p>The Chrome extension is a lightweight background agent only. Manage URLs, categories, tests, results and reports from this website.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
