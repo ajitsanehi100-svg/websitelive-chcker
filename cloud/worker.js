@@ -66,6 +66,8 @@ function compactTelemetry(value){
     certDebuggerAttached:!!network.certDebuggerAttached,
     captureError:String(network.captureError||"").slice(0,250),
     certificateError:String(network.certificateError||"").slice(0,250),
+    responseEvents:Number(network.responseEvents||0),
+    responsesWithoutSecurityDetails:Number(network.responsesWithoutSecurityDetails||0),
     startedAt:String(network.startedAt||"").slice(0,40),
     endedAt:String(network.endedAt||"").slice(0,40),
     requestCount:Number(network.requestCount||0),
