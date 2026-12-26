@@ -361,7 +361,11 @@ async function route(req,env){
     }
     const categoryStatements=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO categories(organization_id,name) VALUES(?,?)").bind(orgId,name));
     for(let i=0;i<categoryStatements.length;i+=100)await env.DB.batch(categoryStatements.slice(i,i+100));
-    const ownership=names.map(name=>env.DB.prepare("INSERT OR IGNORE INTO taxonomy_source_categories(organization_id,source_key,category_name,created_by_sync) VALUES(?,?,?,?)").bind(orgId,source,name,(!existingNames.has(name.toLowerCase())||sourceOwnedNames.has(name.toLowerCase()))?1:0));
+    // A successful explicit source sync claims the selected taxonomy labels even
+    // when the labels were previously added with "Add selected to inventory".
+    // This makes a later Unsync reverse the source import instead of silently
+    // retaining every pre-existing taxonomy label as an unremovable manual category.
+    const ownership=names.map(name=>env.DB.prepare("INSERT INTO taxonomy_source_categories(organization_id,source_key,category_name,created_by_sync) VALUES(?,?,?,1) ON CONFLICT(organization_id,source_key,category_name) DO UPDATE SET created_by_sync=1").bind(orgId,source,name));
     for(let i=0;i<ownership.length;i+=100)await env.DB.batch(ownership.slice(i,i+100));
     await env.DB.prepare("INSERT INTO taxonomy_source_syncs(organization_id,source_key,source_label,last_sync_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(organization_id,source_key) DO UPDATE SET source_label=excluded.source_label,last_sync_at=CURRENT_TIMESTAMP").bind(orgId,source,source).run();
     const added=names.filter(n=>!existingNames.has(n.toLowerCase())).length;
