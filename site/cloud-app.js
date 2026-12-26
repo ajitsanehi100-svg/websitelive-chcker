@@ -30,13 +30,15 @@ function fillCategories(){
   categories.filter(c=>c.toLowerCase()!=="uncategorized").forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
   if(categories.includes(previous)&&previous.toLowerCase()!=="uncategorized")source.value=previous;
  }
+ if(typeof renderTaxonomyCatalog==="function")renderTaxonomyCatalog();
 }
 const taxonomyCatalog=JSON.parse(document.getElementById("aisecureTaxonomyData")?.textContent||"[]");
 const taxonomySelected=new Set();
-let taxonomyVisibleLimit=120,taxonomyVisibleRows=[];
+let taxonomyVisibleLimit=120,taxonomyVisibleRows=[],taxonomyFilteredRows=[];
 function renderTaxonomyCatalog(){
  const query=String($("taxonomySearch")?.value||"").trim().toLowerCase(),source=$("taxonomySource")?.value||"";
  const matches=taxonomyCatalog.map((item,index)=>({item,index})).filter(({item})=>(!source||item.source===source)&&(!query||(item.display+" "+item.group+" "+item.category+" "+item.source).toLowerCase().includes(query)));
+ taxonomyFilteredRows=matches;
  taxonomyVisibleRows=matches.slice(0,taxonomyVisibleLimit);
  $("taxonomyCatalogList").innerHTML=taxonomyVisibleRows.map(({item,index})=>{
   const exists=categories.some(c=>c.toLowerCase()===item.category.toLowerCase()),checked=taxonomySelected.has(item.category);
@@ -59,7 +61,7 @@ $("taxonomyCatalogList").addEventListener("change",e=>{
  renderTaxonomyCatalog();
 });
 $("taxonomySelectVisible").addEventListener("change",e=>{
- taxonomyVisibleRows.forEach(({item})=>{
+ taxonomyFilteredRows.forEach(({item})=>{
   const exists=categories.some(c=>c.toLowerCase()===item.category.toLowerCase());
   if(exists)return;
   if(e.target.checked)taxonomySelected.add(item.category);else taxonomySelected.delete(item.category);
