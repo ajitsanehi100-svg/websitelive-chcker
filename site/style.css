@@ -248,3 +248,8 @@ tbody tr:last-child td{border-bottom:0}
 .taxonomy-added{opacity:.65;cursor:default}
 .taxonomy-added-label{white-space:nowrap}
 @media(max-width:700px){.taxonomy-actions{align-items:flex-start;flex-wrap:wrap}.taxonomy-toolbar select{flex:1 1 100%}.taxonomy-list{max-height:320px}}
+
+/* Global feed sync state */
+#globalFeedState{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:4px 10px;border-radius:999px;background:#eef3f8;color:#36516c;font-size:11px;font-weight:600}
+#unsyncGlobalInventory{white-space:nowrap}
+#unsyncGlobalInventory:disabled{opacity:.5;cursor:not-allowed}
