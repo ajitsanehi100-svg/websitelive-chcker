@@ -343,7 +343,7 @@ async function route(req,env){
   }
   if(p==="/api/inventory"&&req.method==="GET"){
     const q=String(u.searchParams.get("q")||"").slice(0,100),cat=u.searchParams.get("category");
-    const r=await env.DB.prepare("SELECT id,name,category,url,enabled FROM website_inventory WHERE organization_id=? AND (?='' OR category=?) AND (?='' OR name LIKE '%'||?||'%' OR url LIKE '%'||?||'%') ORDER BY category,name LIMIT 2000").bind(orgId,cat||"",cat||"",q,q,q).all();
+    const r=await env.DB.prepare("SELECT id,name,category,url,enabled FROM website_inventory WHERE organization_id=? AND (?='' OR category=?) AND (?='' OR name LIKE '%'||?||'%' OR url LIKE '%'||?||'%') ORDER BY category,name LIMIT 5000").bind(orgId,cat||"",cat||"",q,q,q).all();
     return json({items:r.results});
   }
   if(p==="/api/inventory/import"&&req.method==="POST"){
@@ -363,6 +363,27 @@ async function route(req,env){
     for(let i=0;i<stmts.length;i+=100) await env.DB.batch(stmts.slice(i,i+100));
     if(items.length) await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"agent",identity.role||"agent","INVENTORY_UPSERT","inventory",JSON.stringify({submitted:items.length})).run();
     return json({ok:true,accepted:items.length});
+  }
+  if(p==="/api/inventory/global-sync"&&req.method==="POST"&&!agentPaths){
+    if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can sync global inventory sources"},403);
+    const b=await body(req),source=String(b.source||"opendns-top"),offset=Math.max(0,Math.floor(Number(b.offset)||0)),limit=Math.min(500,Math.max(1,Math.floor(Number(b.limit)||250)));
+    const sources={
+      "opendns-top":{url:"https://raw.githubusercontent.com/opendns/public-domain-lists/master/opendns-top-domains.txt",category:"Global Popular Domains",label:"OpenDNS Top Domains"},
+      "opendns-random":{url:"https://raw.githubusercontent.com/opendns/public-domain-lists/master/opendns-random-domains.txt",category:"Global Random Domains",label:"OpenDNS Random Domains"}
+    };
+    const selected=sources[source];if(!selected)return json({error:"Unsupported global inventory source"},400);
+    let response;try{response=await fetch(selected.url,{headers:{"Accept":"text/plain","User-Agent":"AISecure-Global-Inventory-Sync/1.0"},cf:{cacheTtl:3600,cacheEverything:true}});}catch(e){return json({error:"Global source unavailable: "+String(e.message||e)},502);}
+    if(!response.ok)return json({error:"Global source returned HTTP "+response.status},502);
+    const raw=await response.text();
+    const domains=[...new Set(raw.replace(/^\uFEFF/,"").split(/\r?\n/).map(line=>line.trim().toLowerCase()).filter(line=>line&&!line.startsWith("#")&&!line.startsWith(";")).map(line=>line.split(/[\s,]+/).pop()).filter(domain=>/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)))].slice(0,2000);
+    if(offset>=domains.length)return json({ok:true,source,label:selected.label,total:domains.length,offset,nextOffset:offset,accepted:0,hasMore:false});
+    const batch=domains.slice(offset,offset+limit),nowCategory=selected.category;
+    await env.DB.prepare("INSERT INTO categories(organization_id,name) VALUES(?,?) ON CONFLICT(organization_id,name) DO NOTHING").bind(orgId,nowCategory).run();
+    const statements=batch.map(domain=>env.DB.prepare("INSERT OR IGNORE INTO website_inventory(id,organization_id,name,category,url,expected_policy,risk_level,risk_score,policy_framework) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,domain,nowCategory,"https://"+domain,"Monitor","Medium",45,"Global feed: OpenDNS public-domain list"));
+    let accepted=0;for(let i=0;i<statements.length;i+=100){const results=await env.DB.batch(statements.slice(i,i+100));accepted+=results.reduce((sum,r)=>sum+Number(r.meta?.changes||0),0);}
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"admin",identity.role||"admin","GLOBAL_INVENTORY_SYNC","inventory",JSON.stringify({source,label:selected.label,category:nowCategory,offset,processed:batch.length,added:accepted})).run();
+    const nextOffset=offset+batch.length;
+    return json({ok:true,source,label:selected.label,category:nowCategory,total:domains.length,offset,nextOffset,processed:batch.length,accepted,duplicates:batch.length-accepted,hasMore:nextOffset<domains.length});
   }
   if(p==="/api/agents/pair-code"&&req.method==="POST"&&!agentPaths){
     const rnd=new Uint32Array(1);crypto.getRandomValues(rnd);const code=String(100000+(rnd[0]%900000)),expires=Math.floor(Date.now()/1000)+300;
@@ -392,7 +413,7 @@ async function route(req,env){
     return json({jobs:r.results});
   }
   if(p==="/api/agent/inventory"&&req.method==="GET"){
-    const r=await env.DB.prepare("SELECT id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 ORDER BY category,name LIMIT 2000").bind(orgId).all();
+    const r=await env.DB.prepare("SELECT id,name,category,url FROM website_inventory WHERE organization_id=? AND enabled=1 ORDER BY category,name LIMIT 5000").bind(orgId).all();
     return json({items:r.results});
   }
   if(p==="/api/agent/jobs"&&req.method==="POST"){
