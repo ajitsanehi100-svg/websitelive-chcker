@@ -232,3 +232,19 @@ tbody tr:last-child td{border-bottom:0}
 #networkSection,#tlsSection,#specificUrls{scroll-margin-top:20px}
 @media(max-width:900px){.app-shell{grid-template-columns:220px minmax(0,1fr);gap:12px}.module-link{gap:8px}.module-link .nav-copy{font-size:11px}}
 @media(max-width:700px){.app-shell{display:block;padding:0 9px 18px}.module-sidebar{position:sticky;top:0;z-index:10;min-height:0;display:flex;flex-direction:row;align-items:center;gap:4px;overflow-x:auto;padding:7px;border-radius:0 0 10px 10px}.sidebar-brand,.sidebar-caption,.sidebar-foot{display:none}.module-link{flex:0 0 auto;width:auto;min-height:36px;padding:7px 9px;margin:0;gap:6px}.module-link .nav-icon{flex-basis:22px;width:22px;height:22px;font-size:13px}.module-link .nav-copy{font-size:11px;white-space:nowrap}.module-link .nav-copy small{display:none}}
+
+/* Enterprise taxonomy catalogue */
+.taxonomy-toolbar input[type="search"]{flex:1 1 320px;min-width:220px}
+.taxonomy-toolbar select{flex:0 1 260px;min-width:210px}
+.taxonomy-actions{align-items:center;justify-content:space-between;gap:10px}
+.taxonomy-actions label,.taxonomy-row{display:flex;align-items:center;gap:10px}
+.taxonomy-list{max-height:390px;overflow:auto;border:1px solid var(--line,#dbe3ed);border-radius:10px;background:var(--surface,#fff);padding:6px}
+.taxonomy-row{padding:9px 10px;border-bottom:1px solid var(--line,#edf1f5);cursor:pointer;min-height:42px}
+.taxonomy-row:last-child{border-bottom:0}
+.taxonomy-row input{flex:0 0 auto;width:16px;height:16px}
+.taxonomy-row-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.taxonomy-row-copy strong{font-size:12px;overflow-wrap:anywhere}
+.taxonomy-row-copy small,.taxonomy-added-label{font-size:10px;color:var(--muted,#64748b)}
+.taxonomy-added{opacity:.65;cursor:default}
+.taxonomy-added-label{white-space:nowrap}
+@media(max-width:700px){.taxonomy-actions{align-items:flex-start;flex-wrap:wrap}.taxonomy-toolbar select{flex:1 1 100%}.taxonomy-list{max-height:320px}}
