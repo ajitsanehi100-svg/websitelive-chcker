@@ -57,10 +57,27 @@ function renderNetworkTraffic(){
  }).join("")||'<tr><td colspan="6">No requests recorded. Run a fresh live URL test.</td></tr>';
  $("tlsCertificateRows").innerHTML=certs.slice(0,100).map(c=>'<tr><td>'+esc(c.origin)+'</td><td>'+esc(c.subject||"—")+'</td><td>'+esc(c.issuer||"—")+'</td><td>'+esc(c.protocol||"—")+'</td><td>'+esc(c.cipher||"—")+'</td><td>'+esc(c.validFrom||"—")+'</td><td>'+esc(c.validTo||"—")+'</td><td>'+esc((c.sanList||[]).slice(0,8).join(", ")||"—")+'</td></tr>').join("")||'<tr><td colspan="8">'+(certErrors.length?"TLS certificate metadata unavailable: "+esc(certErrors[0]):"No TLS certificate metadata captured yet. Run a fresh HTTPS test.")+'</td></tr>';
 }
+function renderDashboard(){
+ const select=$("dashboardCategory"),previous=select.value;
+ const countsByCategory=new Map();
+ items.forEach(item=>countsByCategory.set(item.category||"Uncategorized",(countsByCategory.get(item.category||"Uncategorized")||0)+1));
+ select.innerHTML='<option value="">All categories ('+items.length.toLocaleString()+' URLs)</option>'+
+  [...countsByCategory.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([category,count])=>'<option value="'+esc(category)+'">'+esc(category)+' ('+count.toLocaleString()+' URLs)</option>').join("");
+ if(previous&&countsByCategory.has(previous))select.value=previous;
+ const category=select.value;
+ const scopedItems=category?items.filter(item=>(item.category||"Uncategorized")===category):items;
+ const counts={"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
+ const map=latestByUrl();
+ scopedItems.forEach(item=>{
+  const status=map.get(item.url)?.status||"NOT TESTED";
+  if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;
+  else counts["UNCONFIRMED"]++;
+ });
+ $("dashboardCategoryCount").textContent=(category?category+": ":"All categories: ")+scopedItems.length.toLocaleString()+" URL(s)";
+ $("metrics").innerHTML=Object.entries(counts).map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString()+'</strong><span>'+label+'</span></div>').join("");
+}
 function render(){
- const map=latestByUrl(),counts={"Total URLs":items.length,"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
- items.forEach(x=>{const s=map.get(x.url)?.status||"NOT TESTED";if(Object.prototype.hasOwnProperty.call(counts,s))counts[s]++;else counts["UNCONFIRMED"]++;});
- $("metrics").innerHTML=Object.entries(counts).map(([k,v])=>'<div class="metric"><strong>'+v+'</strong><span>'+k+'</span></div>').join("");
+ renderDashboard();
  $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";
  $("selectAllTop").checked=items.length>0&&selected.size===items.length;
  $("all").checked=items.length>0&&filtered().length===selected.size;
@@ -349,6 +366,7 @@ $("testSpecific").onclick=async()=>{
 $("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
 $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
 $("clearSelection").onclick=()=>{selected.clear();render();};
+$("dashboardCategory").onchange=renderDashboard;
 $("all").onchange=e=>{filtered().forEach(x=>e.target.checked?selected.add(x.id):selected.delete(x.id));$("selectAllTop").checked=e.target.checked;render();};
 $("selectAllTop").onchange=e=>{items.forEach(x=>e.target.checked?selected.add(x.id):selected.delete(x.id));$("all").checked=e.target.checked;render();};
 function reportRows(){const map=latestByUrl();return items.map(x=>{const r=map.get(x.url)||{},p=posture.find(y=>String(y.id)===String(x.id))||{};return {url:x.url,name:x.name,category:x.category,policy_framework:p.policy_framework||"",expected_state:p.expected_policy||"Monitor",observed_result:r.status||"NOT TESTED",drift_status:p.drift_status||"NOT TESTED",risk_level:p.risk_level||"Medium",exception_id:p.exception_id||"",final_resolved_url:r.final_url||"",http_status:r.http_status||"",error_reason:r.error_reason||"",redirect_chain:r.redirect_chain||"[]",tls_summary:r.tls_summary||"",gateway_classification:r.gateway_classification||"",screenshot_ref:r.screenshot_ref||"",tested_timestamp:r.tested_at||"",diagnostic_notes:r.reviewer_notes||r.detail||"",source_type:r.source_type||""};});}
