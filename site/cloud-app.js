@@ -9,13 +9,20 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.value;
   e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";
   categories.forEach(c=>e.add(new Option(c,c)));
   if(v)e.value=v;
+ }
+ const moveTarget=$("moveSelectedUrlsTo");
+ if(moveTarget){
+  const previous=moveTarget.value;
+  moveTarget.innerHTML='<option value="">Select destination category</option>';
+  categories.forEach(c=>moveTarget.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
+  if(categories.includes(previous))moveTarget.value=previous;
  }
  const source=$("deleteCategorySelect"),target=$("moveCategorySelect");
  if(source){
@@ -408,6 +415,19 @@ $("deleteCategory").onclick=async()=>{
   await refresh({full:false});
   $("categoryManageStatus").textContent='Category "'+name+'" deleted. '+result.moved+' URL(s) moved to "'+target+'". Existing audit history preserved.';
  }catch(e){$("categoryManageStatus").textContent="Category delete failed: "+e.message;}
+ finally{button.disabled=!userSession;}
+};
+$("moveSelectedUrls").onclick=async()=>{
+ const ids=[...selected].map(String),target=$("moveSelectedUrlsTo").value;
+ if(!ids.length){$("moveSelectedStatus").textContent="Select at least one URL using the inventory table checkboxes.";return;}
+ if(!target){$("moveSelectedStatus").textContent="Choose a destination category.";return;}
+ const button=$("moveSelectedUrls");button.disabled=true;
+ try{
+  const result=await api("/api/inventory/move",{method:"POST",body:JSON.stringify({ids,category:target})});
+  selected.clear();
+  await refresh({full:false});
+  $("moveSelectedStatus").textContent=result.moved+" URL(s) moved to "+result.category+". Audit results and history were preserved.";
+ }catch(e){$("moveSelectedStatus").textContent="Move failed: "+e.message;}
  finally{button.disabled=!userSession;}
 };
 $("search").oninput=render;$("reportCategoryFilter").onchange=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
