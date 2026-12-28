@@ -568,7 +568,9 @@ async function runQuickAudit(raw){
  if($("progress"))$("progress").textContent=message;
  try{
   await startAudit(list);
-  const done="LIVE TEST STARTED · "+list.length+" URL(s) queued. Chrome will open each URL in a background tab; results will appear in Live Test Results.";
+  const resultsPanel=$("liveTestResultsPanel");
+  if(resultsPanel)resultsPanel.scrollIntoView({behavior:"smooth",block:"start"});
+  const done="LIVE TEST STARTED · "+list.length+" URL(s) queued. Chrome will open each URL in a background tab; results will appear below on this page.";
   if(status)status.textContent=done;
   if($("progress"))$("progress").textContent=done;
  }catch(e){
