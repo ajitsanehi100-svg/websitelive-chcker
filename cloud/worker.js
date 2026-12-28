@@ -131,6 +131,37 @@ async function route(req,env){
     }
     return json({ok:true,service:"ztsa-auditor-api",version:"0.1.3",database:"connected",pairing_tables:pairingTables,enrollment_schema:enrollmentSchema,workspace_initialized:(probe?.count||0)>0});
   }
+  if(p==="/api/reputation-check"&&req.method==="POST"){
+    if(!env.VIRUSTOTAL_API_KEY)return json({error:"VirusTotal API is not configured. Add VIRUSTOTAL_API_KEY as a Cloudflare Worker secret."},503);
+    const b=await body(req),raw=String(b.url||"").trim();
+    if(!raw||raw.length>2048)return json({error:"Provide one URL up to 2048 characters."},400);
+    let target;
+    try{target=new URL(raw);}catch{return json({error:"Invalid URL format."},400);}
+    const host=target.hostname.toLowerCase().replace(/^\[|\]$/g,"");
+    const privateName=host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||host.endsWith(".internal")||host.endsWith(".test");
+    const ipv4=/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+    let privateIp=false;
+    if(ipv4){
+      const n=host.split(".").map(Number);
+      privateIp=n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);
+    }
+    if(!["http:","https:"].includes(target.protocol)||target.username||target.password||!host.includes(".")||privateName||privateIp||host.includes(":"))
+      return json({error:"Only public HTTP/HTTPS URLs are supported. Private, local, IP-literal and credential-bearing URLs are rejected."},400);
+    const urlId=btoa(unescape(encodeURIComponent(target.href))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    let upstream;
+    try{
+      upstream=await fetch("https://www.virustotal.com/api/v3/urls/"+urlId,{headers:{"x-apikey":env.VIRUSTOTAL_API_KEY,"Accept":"application/json"}});
+    }catch(e){return json({error:"Could not reach VirusTotal. Retry later."},502);}
+    if(upstream.status===404)return json({error:"VirusTotal has no existing analysis for this exact URL. No new scan was submitted.",code:"NO_EXISTING_REPORT",permalink:"https://www.virustotal.com/gui/home/url"},404);
+    if(upstream.status===429)return json({error:"VirusTotal API quota or rate limit reached. Try again later.",code:"PROVIDER_RATE_LIMIT"},429);
+    if(upstream.status===401||upstream.status===403)return json({error:"VirusTotal rejected the configured API key. Verify the Worker secret and API plan."},502);
+    if(!upstream.ok)return json({error:"VirusTotal returned HTTP "+upstream.status+"."},502);
+    const payload=await upstream.json(),data=payload?.data?.attributes||{},analysis=data.last_analysis_stats||{},results=data.last_analysis_results||{};
+    const rank={malicious:0,suspicious:1,harmless:2};
+    const vendors=Object.entries(results).map(([engine,value])=>({engine,category:String(value?.category||"unknown"),result:String(value?.result||"")})).filter(x=>Object.prototype.hasOwnProperty.call(rank,x.category)).sort((a,b)=>rank[a.category]-rank[b.category]).slice(0,100);
+    const timestamp=Number(data.last_analysis_date||0);
+    return json({ok:true,url:target.href,stats:{malicious:Number(analysis.malicious||0),suspicious:Number(analysis.suspicious||0),harmless:Number(analysis.harmless||0),undetected:Number(analysis.undetected||0)},reputation:Number.isFinite(Number(data.reputation))?Number(data.reputation):null,analysis_date:timestamp?new Date(timestamp*1000).toISOString():"",permalink:"https://www.virustotal.com/gui/url/"+urlId,vendors,cached:true,provider:"VirusTotal"});
+  }
   if(p==="/api/url-check"&&req.method==="POST"){
     const b=await body(req),urls=Array.isArray(b.urls)?b.urls.slice(0,20):[];
     if(!urls.length)return json({error:"Provide between 1 and 20 HTTP/HTTPS URLs"},400);

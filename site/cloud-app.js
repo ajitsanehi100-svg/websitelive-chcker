@@ -296,7 +296,31 @@ async function refreshLive(){
 }
 
 async function connect(){
- apiBase="https://api.aisecureclouds.com";
+ 
+$("runReputationCheck")?.addEventListener("click",async()=>{
+ const input=$("reputationUrl"),status=$("reputationStatus"),button=$("runReputationCheck"),panel=$("reputationResults");
+ const raw=String(input?.value||"").trim();
+ let target;
+ try{target=new URL(/^https?:\/\//i.test(raw)?raw:"https://"+raw);}catch{status.textContent="Enter a valid URL.";return;}
+ const host=target.hostname.toLowerCase();
+ if(!["http:","https:"].includes(target.protocol)||target.username||target.password||!host.includes(".")||host==="localhost"||host.endsWith(".local")||host.endsWith(".internal")||host.endsWith(".test")||/^(10\.|127\.|192\.168\.|169\.254\.)/.test(host)){status.textContent="Only public HTTP/HTTPS URLs are supported. Private, local and credential-bearing URLs are not allowed.";return;}
+ button.disabled=true;panel.hidden=true;status.textContent="Querying VirusTotal reputation…";
+ try{
+  const data=await api("/api/reputation-check",{method:"POST",body:JSON.stringify({url:target.href})});
+  const stats=data.stats||{},malicious=Number(stats.malicious||0),suspicious=Number(stats.suspicious||0),harmless=Number(stats.harmless||0),undetected=Number(stats.undetected||0);
+  const verdict=malicious>0?"MALICIOUS":suspicious>0?"SUSPICIOUS":"NO DETECTIONS";
+  const cls=malicious>0?"blocked":suspicious>0?"unknown":"allowed";
+  $("reputationSummary").innerHTML='<span class="badge '+cls+'">'+verdict+'</span><strong>'+esc(data.url||target.href)+'</strong><span class="muted">Source: VirusTotal · '+esc(data.analysis_date||"Analysis date unavailable")+'</span>';
+  $("reputationMetrics").innerHTML=[["Malicious",malicious],["Suspicious",suspicious],["Harmless",harmless],["Undetected",undetected]].map(([k,v])=>'<div class="metric"><strong>'+v+'</strong><span>'+k+'</span></div>').join("");
+  $("reputationMeta").innerHTML='<span><b>Community reputation:</b> '+esc(data.reputation??"Not available")+'</span><span><b>Last analysis:</b> '+esc(data.analysis_date||"Not available")+'</span><span><b>Permalink:</b> <a href="'+esc(data.permalink||"https://www.virustotal.com/")+'" target="_blank" rel="noopener noreferrer">Open VirusTotal report ↗</a></span>';
+  const vendors=Array.isArray(data.vendors)?data.vendors:[];
+  $("reputationVendorRows").innerHTML=vendors.length?vendors.map(v=>'<tr><td>'+esc(v.engine)+'</td><td>'+esc(v.category)+'</td><td>'+esc(v.result||"—")+'</td></tr>').join(""):'<tr><td colspan="3">No vendor details were returned.</td></tr>';
+  panel.hidden=false;status.textContent="Reputation lookup completed. No scan history was written to D1.";
+ }catch(e){status.textContent="Reputation lookup unavailable: "+e.message;}
+ finally{button.disabled=false;}
+});
+
+apiBase="https://api.aisecureclouds.com";
  let h,health;
  try{
   h=await fetch(apiBase+"/api/health",{method:"GET",mode:"cors",cache:"no-store"});
