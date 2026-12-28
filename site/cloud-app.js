@@ -1,4 +1,3 @@
-// Frontend/API deployment marker: Cloud API deployment also verifies its D1 health binding.
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
