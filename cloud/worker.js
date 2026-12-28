@@ -274,7 +274,7 @@ async function route(req,env){
     return json({agent_id:agentId,agent_token:agentToken,organization_id:pair.organization_id},201);
   }
   // Deployment administration is deliberately independent of D1 so it remains available during D1 quota exhaustion.
-  if(p.startsWith("/api/admin/deployments")){
+  if(p==="/api/admin/deployments"){
     const supplied=req.headers.get("X-Admin-Key")||"";
     if(!env.DEPLOY_ADMIN_SECRET||!safeEqual(supplied,env.DEPLOY_ADMIN_SECRET))return json({error:"Administrator authentication required"},401);
     if(!env.GITHUB_DEPLOY_TOKEN||!env.DEPLOY_REPOSITORY)return json({error:"Deployment console is not configured. Set GITHUB_DEPLOY_TOKEN and DEPLOY_REPOSITORY Worker variables/secrets."},503);
