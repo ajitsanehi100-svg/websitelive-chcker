@@ -284,7 +284,7 @@ async function route(req,env){
         const response=await gh("/repos/"+env.DEPLOY_REPOSITORY+"/actions/workflows/"+file+"/runs?per_page=20&branch="+encodeURIComponent(env.DEPLOY_BRANCH||"cloud-saas-foundation"));
         const data=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error("GitHub deployment history unavailable ("+response.status+")");
-        return (data.workflow_runs||[]).map(run=>({id:run.id,run_number:run.run_number,workflow:file,display_title:run.display_title||run.name,status:run.status,conclusion:run.conclusion,sha:run.head_sha,branch:run.head_branch,created_at:run.created_at,updated_at:run.updated_at,url:run.html_url,rollback_supported:true}));
+        return (data.workflow_runs||[]).map(run=>({id:run.id,run_number:run.run_number,workflow:file,display_title:run.display_title||run.name,status:run.status,conclusion:run.conclusion,sha:((String(run.display_title||run.name||"").match(/[a-f0-9]{40}/i)||[])[0]||run.head_sha),branch:run.head_branch,created_at:run.created_at,updated_at:run.updated_at,url:run.html_url,rollback_supported:true}));
       }));
       return json({ok:true,deployments:[...front,...api].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,30)});
     }
@@ -296,7 +296,8 @@ async function route(req,env){
       if(!detail.ok||run.status!=="completed"||run.conclusion!=="success")return json({error:"Only a successfully completed deployment can be rolled back"},409);
       const workflow=String(run.path||"").split("@")[0].split("/").pop();
       if(!["deploy-website.yml","deploy-ztsa-cloud.yml"].includes(workflow))return json({error:"This workflow is not an approved AISecure deployment"},403);
-      const targetSha=String(run.head_sha||"");
+      const title=String(run.display_title||run.name||"");
+      const targetSha=String((title.match(/[a-f0-9]{40}/i)||[])[0]||run.head_sha||"");
       if(!/^[a-f0-9]{40}$/i.test(targetSha))return json({error:"Deployment commit SHA is invalid"},400);
       const dispatch=await gh("/repos/"+env.DEPLOY_REPOSITORY+"/actions/workflows/"+workflow+"/dispatches",{method:"POST",body:JSON.stringify({ref:env.DEPLOY_BRANCH||"cloud-saas-foundation",inputs:{target_sha:targetSha,deployment_mode:"rollback"}})});
       if(!dispatch.ok){const error=await dispatch.json().catch(()=>({}));return json({error:"Rollback dispatch failed: "+(error.message||dispatch.status)},502);}
