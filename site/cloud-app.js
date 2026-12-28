@@ -9,13 +9,14 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter","quickStartCategory"]){
-  const e=$(id);if(!e)continue;const v=e.value;
-  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':id==="quickStartCategory"?'<option value="Quick Start">Quick Start</option>':"";
+  const e=$(id);if(!e)continue;const v=e.multiple?Array.from(e.selectedOptions).map(o=>o.value):e.value;
+  e.innerHTML=id==="categoryFilter"?'<option value="" selected>All categories</option>':id==="quickStartCategory"?'<option value="Quick Start">Quick Start</option>':"";
   categories.forEach(c=>e.add(new Option(c,c)));
-  if(v)e.value=v;
+  if(e.multiple){v.forEach(value=>{const option=Array.from(e.options).find(o=>o.value===value);if(option)option.selected=true;});}
+  else if(v)e.value=v;
  }
  const moveTarget=$("moveSelectedUrlsTo");
  if(moveTarget){
@@ -315,10 +316,14 @@ async function waitForExtensionReady(timeoutMs=20000){
  const status=$("extensionCommandStatus")?.textContent||"";
  throw new Error(status&&status!=="Extension detected. Connecting automatically to Cloudflare…"?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
 }
-async function startAudit(list=null,category=""){
+async function startAudit(list=null,category="",durationOverride=null){
  if(activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running"))throw new Error("A live audit is already running. Stop it before starting another.");
  await waitForExtensionReady();
- const source=Array.isArray(list)?list:items.filter(x=>!category||x.category===category);
+ const categorySet=Array.isArray(category)?new Set(category):null;
+ const source=Array.isArray(list)?list:items.filter(x=>!category||(categorySet?categorySet.has(x.category):x.category===category));
+ const duration=durationOverride===null?Number(localStorage.getItem("aisecureTabDuration")||0):Number(durationOverride);
+ if(![0,5,10,15,30,60].includes(duration))throw new Error("Choose a valid tab open duration.");
+ if(window.ZTSAExtension?.setTabDuration)await window.ZTSAExtension.setTabDuration(duration);
  const payload=source.map(x=>({name:x.name,category:x.category,url:x.url})).filter(x=>x.url);
  if(!payload.length)throw new Error("No URLs available to test.");
  const controls=["startAll","startSelected","startCategory","cancelQueued"];
@@ -567,7 +572,7 @@ async function runQuickAudit(raw){
  if(status)status.textContent=message;
  if($("progress"))$("progress").textContent=message;
  try{
-  await startAudit(list);
+  await startAudit(list,"",Number($("tabDuration")?.value||0));
   const resultsPanel=$("liveTestResultsPanel");
   if(resultsPanel)resultsPanel.scrollIntoView({behavior:"smooth",block:"start"});
   const done="LIVE TEST STARTED · "+list.length+" URL(s) queued. Chrome will open each URL in a background tab; results will appear below on this page.";
