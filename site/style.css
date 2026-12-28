@@ -957,3 +957,12 @@ tbody tr:hover{background:#f0f7ff}
  .site-footer{flex-direction:column}
 }
 
+
+#deploymentAdminPanel{border:1px solid #c7d7ef;background:linear-gradient(180deg,#f8fbff,#fff)}
+#deploymentAdminPanel .toolbar{margin:12px 0}
+#deploymentAdminPanel input[type=password]{min-width:min(320px,100%)}
+#deploymentVersionSelect{min-width:min(440px,100%);max-width:100%}
+#deploymentHistoryRows code{font-size:11px;color:#174b91}
+#deploymentHistoryRows a{white-space:nowrap}
+#deploymentAdminPanel .notice{margin-top:14px}
+@media(max-width:700px){#deploymentAdminPanel .toolbar{align-items:stretch}#deploymentAdminPanel .toolbar>*{width:100%}}

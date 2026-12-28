@@ -15,6 +15,8 @@ migrations_dir = "migrations"
 [vars]
 ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://websitelive.aisecureclouds.com"
+DEPLOY_REPOSITORY = "ajitsanehi100-svg/websitelive-chcker"
+DEPLOY_BRANCH = "cloud-saas-foundation"
 
 # Temporary unauthenticated single-workspace mode. Anyone who can reach the API can read and modify this workspace.
 PUBLIC_ACCESS_ENABLED = "true"

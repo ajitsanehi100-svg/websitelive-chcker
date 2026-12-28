@@ -2,7 +2,7 @@
 // API deployment verification marker: redeploy this Worker with the DB D1 binding from cloud/wrangler.toml.
 const cors = {
   "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret",
+  "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret,X-Admin-Key",
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Max-Age": "86400"
 };
@@ -105,8 +105,13 @@ async function route(req,env){
     try{
       probe=await env.DB.prepare("SELECT COUNT(*) AS count FROM organizations").first();
     }catch(e){
+      const message=String(e?.message||e||"");
       console.error("ZTSA D1 connection probe failed",e?.stack||e);
-      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.2",database:"unavailable",error:"The Worker cannot query its configured D1 database. Verify the DB binding and database availability."},503);
+      if(/7500|daily.{0,30}(read|limit)|rows read|free tier/i.test(message)){
+        const now=Date.now(),resetAt=new Date(Math.floor(now/86400000)*86400000+86400000).toISOString();
+        return json({ok:false,service:"ztsa-auditor-api",version:"0.1.3",database:"quota_exceeded",code:"D1_DAILY_READ_LIMIT",retry_at:resetAt,error:"Cloudflare D1 daily row-read limit has been reached. Existing data is unchanged. Reads will be available after the UTC daily reset, or after upgrading the Cloudflare plan."},429);
+      }
+      return json({ok:false,service:"ztsa-auditor-api",version:"0.1.3",database:"unavailable",error:"The Worker cannot query its configured D1 database. Verify the DB binding and database availability."},503);
     }
     let pairingTables="ready",enrollmentSchema="ready";
     try{
@@ -267,6 +272,38 @@ async function route(req,env){
       env.DB.prepare("INSERT INTO agents(id,organization_id,name,token_hash,status,last_seen_at) VALUES(?,?,?,?, 'online',CURRENT_TIMESTAMP)").bind(agentId,pair.organization_id,name,await hash(agentToken))
     ]);
     return json({agent_id:agentId,agent_token:agentToken,organization_id:pair.organization_id},201);
+  }
+  // Deployment administration is deliberately independent of D1 so it remains available during D1 quota exhaustion.
+  if(p.startsWith("/api/admin/deployments")){
+    const supplied=req.headers.get("X-Admin-Key")||"";
+    if(!env.DEPLOY_ADMIN_SECRET||!safeEqual(supplied,env.DEPLOY_ADMIN_SECRET))return json({error:"Administrator authentication required"},401);
+    if(!env.GITHUB_DEPLOY_TOKEN||!env.DEPLOY_REPOSITORY)return json({error:"Deployment console is not configured. Set GITHUB_DEPLOY_TOKEN and DEPLOY_REPOSITORY Worker variables/secrets."},503);
+    const gh=async(path,options={})=>fetch("https://api.github.com"+path,{...options,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+env.GITHUB_DEPLOY_TOKEN,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json",...(options.headers||{})}});
+    if(req.method==="GET"){
+      const [front,api]=await Promise.all(["deploy-website.yml","deploy-ztsa-cloud.yml"].map(async file=>{
+        const response=await gh("/repos/"+env.DEPLOY_REPOSITORY+"/actions/workflows/"+file+"/runs?per_page=20&branch="+encodeURIComponent(env.DEPLOY_BRANCH||"cloud-saas-foundation"));
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error("GitHub deployment history unavailable ("+response.status+")");
+        return (data.workflow_runs||[]).map(run=>({id:run.id,run_number:run.run_number,workflow:file,display_title:run.display_title||run.name,status:run.status,conclusion:run.conclusion,sha:((String(run.display_title||run.name||"").match(/[a-f0-9]{40}/i)||[])[0]||run.head_sha),branch:run.head_branch,created_at:run.created_at,updated_at:run.updated_at,url:run.html_url,rollback_supported:true}));
+      }));
+      return json({ok:true,deployments:[...front,...api].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,30)});
+    }
+    if(req.method==="POST"){
+      const b=await body(req),runId=Number(b.run_id);
+      if(!Number.isSafeInteger(runId)||runId<=0)return json({error:"Select a valid deployment version first"},400);
+      const detail=await gh("/repos/"+env.DEPLOY_REPOSITORY+"/actions/runs/"+runId);
+      const run=await detail.json().catch(()=>({}));
+      if(!detail.ok||run.status!=="completed"||run.conclusion!=="success")return json({error:"Only a successfully completed deployment can be rolled back"},409);
+      const workflow=String(run.path||"").split("@")[0].split("/").pop();
+      if(!["deploy-website.yml","deploy-ztsa-cloud.yml"].includes(workflow))return json({error:"This workflow is not an approved AISecure deployment"},403);
+      const title=String(run.display_title||run.name||"");
+      const targetSha=String((title.match(/[a-f0-9]{40}/i)||[])[0]||run.head_sha||"");
+      if(!/^[a-f0-9]{40}$/i.test(targetSha))return json({error:"Deployment commit SHA is invalid"},400);
+      const dispatch=await gh("/repos/"+env.DEPLOY_REPOSITORY+"/actions/workflows/"+workflow+"/dispatches",{method:"POST",body:JSON.stringify({ref:env.DEPLOY_BRANCH||"cloud-saas-foundation",inputs:{target_sha:targetSha,deployment_mode:"rollback"}})});
+      if(!dispatch.ok){const error=await dispatch.json().catch(()=>({}));return json({error:"Rollback dispatch failed: "+(error.message||dispatch.status)},502);}
+      return json({ok:true,workflow,target_sha:targetSha,message:"Rollback deployment queued. Monitor the new GitHub Actions run."},202);
+    }
+    return json({error:"Method not allowed"},405);
   }
   const agentPaths=p.startsWith("/api/agent/");
   let identity;
@@ -781,5 +818,13 @@ async function handleRequest(req,env){
 }
 export default { async fetch(req,env){
   try{return await handleRequest(req,env)}
-  catch(e){console.error("ZTSA Worker request failed",e?.stack||e);return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
+  catch(e){
+    const message=String(e?.message||e||"");
+    console.error("ZTSA Worker request failed",e?.stack||e);
+    if(/7500|daily.{0,30}(read|limit)|rows read|free tier/i.test(message)){
+      const now=Date.now(),resetAt=new Date(Math.floor(now/86400000)*86400000+86400000).toISOString();
+      return applyOriginPolicy(json({ok:false,database:"quota_exceeded",code:"D1_DAILY_READ_LIMIT",retry_at:resetAt,error:"Cloudflare D1 daily row-read limit has been reached. Existing data is unchanged. Reads will be available after the UTC daily reset, or after upgrading the Cloudflare plan."},429),req,env);
+    }
+    return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env);
+  }
 } };

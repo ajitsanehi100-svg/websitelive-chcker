@@ -1,4 +1,5 @@
 name: Deploy AISecure website frontend
+run-name: AISecure Frontend · ${{ github.event.inputs.target_sha || github.sha }}
 on:
   push:
     branches: [cloud-saas-foundation]
@@ -7,6 +8,17 @@ on:
       - "wrangler.toml"
       - ".github/workflows/deploy-website.yml"
   workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Commit SHA to deploy (defaults to this workflow commit)"
+        required: false
+        type: string
+      deployment_mode:
+        description: "Deployment action"
+        required: false
+        default: deploy
+        type: choice
+        options: [deploy, rollback]
 
 permissions:
   contents: read
@@ -22,7 +34,7 @@ jobs:
       - name: Checkout website source
         uses: actions/checkout@v4
         with:
-          ref: cloud-saas-foundation
+          ref: ${{ github.event.inputs.target_sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

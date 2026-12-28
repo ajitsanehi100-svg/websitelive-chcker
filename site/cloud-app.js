@@ -304,7 +304,13 @@ async function connect(){
  }catch(e){
   throw new Error("Cannot reach "+apiBase+"/api/health. Check the API custom domain, DNS, SSL certificate and Worker deployment. Browser detail: "+(e?.message||"Network/CORS error"));
  }
- if(!h.ok)throw new Error("Cloud API health check returned HTTP "+h.status+": "+(health.error||health.message||health.database||"Worker request failed"));
+ if(!h.ok){
+  if(health.database==="quota_exceeded"||health.code==="D1_DAILY_READ_LIMIT"){
+   const reset=health.retry_at?new Date(health.retry_at).toLocaleString(): "the next UTC daily reset";
+   throw new Error("D1 daily read limit reached. Existing data is unchanged. Retry after "+reset+". "+(health.error||""));
+  }
+  throw new Error("Cloud API health check returned HTTP "+h.status+": "+(health.error||health.message||health.database||"Worker request failed"));
+ }
  if(health.database!=="connected")throw new Error("Cloud API is responding, but D1 is not connected: "+(health.error||health.database||"database status unknown"));
  userSession={id:"public",email:"Public workspace",role:"owner",organization_id:"public"};
  await refresh();
@@ -662,6 +668,50 @@ $("selectAllTop").onchange=e=>{items.forEach(x=>e.target.checked?selected.add(x.
 function reportRows(){const map=latestByUrl();return items.map(x=>{const r=map.get(x.url)||{},p=posture.find(y=>String(y.id)===String(x.id))||{};return {url:x.url,name:x.name,category:x.category,policy_framework:p.policy_framework||"",expected_state:p.expected_policy||"Monitor",observed_result:r.status||"NOT TESTED",drift_status:p.drift_status||"NOT TESTED",risk_level:p.risk_level||"Medium",exception_id:p.exception_id||"",final_resolved_url:r.final_url||"",http_status:r.http_status||"",error_reason:r.error_reason||"",redirect_chain:r.redirect_chain||"[]",tls_summary:r.tls_summary||"",gateway_classification:r.gateway_classification||"",screenshot_ref:r.screenshot_ref||"",tested_timestamp:r.tested_at||"",diagnostic_notes:r.reviewer_notes||r.detail||"",source_type:r.source_type||""};});}
 $("export").onclick=()=>{const rows=[["URL","Name","Category","Policy Framework","Expected State","Observed Result","Drift Status","Risk Level","Exception ID","Final Resolved URL","HTTP Status","Error Reason","Redirect Chain","TLS Summary","Gateway Classification","Screenshot Reference","Tested Timestamp","Diagnostic Notes","Source Type"],...reportRows().map(o=>[o.url,o.name,o.category,o.policy_framework,o.expected_state,o.observed_result,o.drift_status,o.risk_level,o.exception_id,o.final_resolved_url,o.http_status,o.error_reason,o.redirect_chain,o.tls_summary,o.gateway_classification,o.screenshot_ref,o.tested_timestamp,o.diagnostic_notes,o.source_type])],csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="AISecure_Compliance_Audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $("exportJson").onclick=()=>{const blob=new Blob([JSON.stringify({generated_at:new Date().toISOString(),organization:userSession?.organization_id||"",summary:posture.reduce((a,x)=>{a[x.drift_status]=(a[x.drift_status]||0)+1;return a;},{}),records:reportRows()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AISecure_Compliance_Audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+let deploymentAdminKey="",deploymentRows=[];
+async function deploymentAdminRequest(path,options={}){
+ const response=await fetch(apiBase+path,{cache:"no-store",...options,headers:{"Content-Type":"application/json","X-Admin-Key":deploymentAdminKey,...(options.headers||{})}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||("Deployment API error "+response.status));
+ return data;
+}
+function renderDeploymentHistory(){
+ const body=$("deploymentHistoryRows"),select=$("deploymentVersionSelect");
+ const successful=deploymentRows.filter(x=>x.status==="completed"&&x.conclusion==="success");
+ select.innerHTML='<option value="">Select a successful deployment version</option>'+successful.map(x=>'<option value="'+esc(x.id)+'">#'+esc(x.run_number)+' · '+esc(x.workflow==="deploy-website.yml"?"Frontend":"Cloud API")+' · '+esc(x.sha.slice(0,12))+'</option>').join("");
+ select.disabled=!successful.length;
+ $("rollbackDeployment").disabled=!successful.length;
+ body.innerHTML=deploymentRows.map(x=>'<tr><td>#'+esc(x.run_number)+' / '+esc(x.id)+'</td><td>'+esc(x.workflow==="deploy-website.yml"?"Frontend":"Cloud API")+'</td><td>'+esc(x.status)+(x.conclusion?" · "+esc(x.conclusion):"")+'</td><td><code>'+esc(x.sha.slice(0,12))+'</code></td><td>'+esc(new Date(x.created_at).toLocaleString())+'</td><td><a href="'+esc(x.url)+'" target="_blank" rel="noopener">GitHub Actions ↗</a></td></tr>').join("")||'<tr><td colspan="6">No deployments found.</td></tr>';
+}
+async function loadDeploymentHistory(){
+ const status=$("deploymentAdminStatus");
+ if(!deploymentAdminKey){status.textContent="Enter the administrator key first.";return;}
+ status.textContent="Loading GitHub deployment history…";
+ try{
+  const data=await deploymentAdminRequest("/api/admin/deployments");
+  deploymentRows=data.deployments||[];
+  renderDeploymentHistory();
+  $("refreshDeployments").disabled=false;
+  status.textContent="Unlocked · "+deploymentRows.length+" deployment run(s) loaded. Version IDs are GitHub Actions run numbers and commit SHAs.";
+ }catch(e){status.textContent="Could not load deployment history: "+e.message;}
+}
+$("loadDeployments").onclick=()=>{deploymentAdminKey=$("deploymentAdminKey").value.trim();loadDeploymentHistory();};
+$("refreshDeployments").onclick=loadDeploymentHistory;
+$("rollbackDeployment").onclick=async()=>{
+ const runId=Number($("deploymentVersionSelect").value),selected=deploymentRows.find(x=>x.id===runId);
+ if(!selected){$("deploymentAdminStatus").textContent="Select a successful deployment version.";return;}
+ const component=selected.workflow==="deploy-ztsa-cloud.yml"?"Cloud API Worker":"website frontend";
+ const warning=selected.workflow==="deploy-ztsa-cloud.yml"?" API rollback does not reverse D1 migrations; database schema and data remain unchanged.":"";
+ if(!window.confirm("Roll back "+component+" to commit "+selected.sha+" (run #"+selected.run_number+")?"+warning))return;
+ $("rollbackDeployment").disabled=true;
+ $("deploymentAdminStatus").textContent="Requesting rollback…";
+ try{
+  const result=await deploymentAdminRequest("/api/admin/deployments",{method:"POST",body:JSON.stringify({run_id:runId})});
+  $("deploymentAdminStatus").textContent=result.message+" Target: "+result.target_sha+".";
+  await loadDeploymentHistory();
+ }catch(e){$("deploymentAdminStatus").textContent="Rollback failed: "+e.message;}
+ finally{$("rollbackDeployment").disabled=false;}
+};
 apiBase="https://api.aisecureclouds.com";
 $("appWorkspace").hidden=false;
 let refreshTimer=null,refreshFailures=0;

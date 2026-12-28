@@ -197,6 +197,22 @@
   </section>
 
   <details class="advanced-panel" data-module="admin"><summary>Advanced compliance, policy and administration</summary>
+    <section class="panel" id="deploymentAdminPanel">
+      <h2>Administrator · Deployment &amp; Rollback</h2>
+      <p class="muted">View versioned frontend/API deployments, identify each release by its GitHub run ID and commit SHA, and roll back to a previously successful deployment. This console is protected by a separate administrator key and does not depend on D1.</p>
+      <div class="toolbar">
+        <input id="deploymentAdminKey" type="password" autocomplete="off" placeholder="Administrator key" aria-label="Deployment administrator key">
+        <button id="loadDeployments" type="button">Unlock &amp; load deployment history</button>
+        <button id="refreshDeployments" class="secondary" type="button" disabled>Refresh history</button>
+      </div>
+      <p id="deploymentAdminStatus" class="muted" role="status" aria-live="polite">Locked. Enter the administrator key to view deployment history.</p>
+      <div class="toolbar">
+        <select id="deploymentVersionSelect" disabled aria-label="Select successful deployment version"><option value="">Select a successful deployment version</option></select>
+        <button id="rollbackDeployment" class="danger" type="button" disabled>Roll back selected version</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Version / Run ID</th><th>Component</th><th>Result</th><th>Commit SHA</th><th>Deployed at</th><th>Open run</th></tr></thead><tbody id="deploymentHistoryRows"><tr><td colspan="6">Administrator access required.</td></tr></tbody></table></div>
+      <p class="notice">Rollback redeploys the selected source commit. API rollback does not reverse D1 migrations or delete database data; confirm application/schema compatibility before rolling back the API Worker.</p>
+    </section>
     <section class="panel"><h2>Compliance assessment register</h2><p class="muted">Cloud-stored reviewer assessments for NIST CSF 2.0, ISO/IEC 27001:2022, CIS Controls v8, PCI DSS 4.0.1 and RBI reference prompts. These are review prompts, not automated certification.</p><div class="toolbar"><button id="saveCompliance" disabled>Save compliance assessments to cloud</button><span id="complianceStatus" class="muted"></span></div><div class="tablewrap"><table><thead><tr><th>Framework</th><th>Control</th><th>Control area</th><th>Assessment</th><th>Evidence / reviewer notes</th></tr></thead><tbody id="complianceRows"></tbody></table></div></section>
     <section class="panel"><h2>Manual review evidence</h2><p class="muted">Record browser and gateway diagnostic evidence before submitting a manual result.</p><div class="toolbar"><input id="evidenceFinalUrl" placeholder="Final resolved URL"><input id="evidenceHttpStatus" type="number" placeholder="HTTP status"><input id="evidenceError" placeholder="Error reason"><input id="evidenceGateway" placeholder="Gateway: firewall / proxy / DNS / ZTNA"><input id="evidenceTls" placeholder="TLS / certificate summary"><input id="evidenceScreenshot" placeholder="Private R2 screenshot object key"><textarea id="evidenceRedirects" placeholder="Redirect chain (one URL per line)" rows="2"></textarea><textarea id="evidenceNotes" placeholder="Reviewer diagnostic notes" rows="2"></textarea></div></section>
     <section class="panel"><h2>Policy posture & drift</h2><div id="complianceSummary" class="metrics"></div><div class="tablewrap"><table><thead><tr><th>Website</th><th>Expected</th><th>Risk</th><th>Framework</th><th>Observed</th><th>Posture</th><th>Update policy</th></tr></thead><tbody id="policyRows"></tbody></table></div><div class="toolbar"><button id="savePolicies" disabled>Save policy changes</button><span id="policyStatus" class="muted"></span></div></section>
