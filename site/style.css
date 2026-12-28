@@ -957,3 +957,42 @@ tbody tr:hover{background:#f0f7ff}
  .site-footer{flex-direction:column}
 }
 
+
+
+/* AISecure brand visibility — shared shield mark in header and sidebar */
+.brand img{
+  display:block;
+  width:54px;
+  height:54px;
+  flex:0 0 54px;
+  object-fit:contain;
+  border-radius:14px;
+  background:rgba(255,255,255,.96);
+  padding:3px;
+  filter:drop-shadow(0 5px 12px rgba(0,12,38,.28));
+}
+.sidebar-brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:60px;
+  text-decoration:none;
+  color:#fff;
+}
+.sidebar-brand img{
+  display:block;
+  width:44px;
+  height:44px;
+  flex:0 0 44px;
+  object-fit:contain;
+  padding:2px;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:0 5px 15px rgba(0,12,38,.3);
+}
+.sidebar-brand strong{display:block;color:#fff;font-size:17px;font-weight:850;letter-spacing:-.3px}
+.sidebar-brand small{display:block;margin-top:3px;color:#a9c7e9;font-size:8px;font-weight:850;letter-spacing:1.25px}
+@media(max-width:760px){
+  .brand img{width:37px;height:37px;flex-basis:37px;border-radius:10px}
+  .sidebar-brand img{width:30px;height:30px;flex-basis:30px}
+}
