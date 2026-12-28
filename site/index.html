@@ -94,23 +94,24 @@
       <span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span>
       <button id="startAll" disabled>▶ Live test all URLs</button>
       <button id="startSelected" disabled>▶ Live test selected</button>
-      <label class="inventory-category-field" for="categoryFilter">Inventory category<select id="categoryFilter" aria-label="Choose inventory category"><option value="">All categories</option></select></label>
-      <button id="startCategory" disabled>› Live test current category</button>
+      <label class="inventory-category-field" for="categoryFilter">Inventory category<select id="categoryFilter" aria-label="Choose one or more inventory categories" multiple size="3"><option value="" selected>All categories</option></select><small>Choose multiple categories · Ctrl/⌘ + click</small></label>
+      <label class="inventory-duration-field" for="inventoryTabDuration">Tab Open Duration<select id="inventoryTabDuration"><option value="0">0 seconds - close immediately</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+      <button id="startCategory" disabled>› Live test selected categories</button>
     </div>
     <div class="inventory-second-row">
       <select id="jobToCancel" aria-label="Queued audit job" class="visually-hidden"></select>
       <button id="cancelQueued" class="danger" disabled>■ Stop test</button>
       <button class="secondary" id="resetResults" type="button">↻ Reset results</button>
       <button class="secondary" id="export" disabled>⇩ Export results CSV</button>
-      <button id="openNext" disabled>Open next untested URL</button>
+      
       <button id="exportJson" disabled>⇩ Export JSON</button>
     </div>
     <p id="progress" class="muted status-line">Connecting to cloud inventory…</p>
   </section>
 
   <section class="panel live-results-panel" data-module="access" id="liveTestResultsPanel">
-    <div class="section-heading"><div><h2>Live Test Results</h2><p>Quick Start and inventory tests appear here automatically. Review access status, block-page evidence, HTTP response and test time.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
-    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="6">Start a Quick Start test to see live results.</td></tr></tbody></table></div>
+    <div class="section-heading"><div><h2>Live Test Results</h2><p>Quick Start and inventory tests appear here automatically. Review access status, URL risk indicators, block-page evidence and test time.</p><small class="risk-method-note">Risk score is a URL-pattern heuristic only. External threat-intelligence reputation is not connected yet.</small></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
+    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>HTTP status</th><th>URL risk score</th><th>Reputation status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="8">Start a Quick Start test to see live results.</td></tr></tbody></table></div>
     <textarea id="specificUrls" hidden aria-hidden="true" tabindex="-1"></textarea><button id="testSpecific" hidden type="button" tabindex="-1">Run test</button><button id="selectMatching" hidden type="button" tabindex="-1">Select matching URLs</button><span id="specificStatus" hidden aria-hidden="true"></span>
   </section>
 

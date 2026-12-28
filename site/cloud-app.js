@@ -9,13 +9,14 @@ async function api(path,options={}){
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
 }
-function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter","quickStartCategory"]){
-  const e=$(id);if(!e)continue;const v=e.value;
-  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':id==="quickStartCategory"?'<option value="Quick Start">Quick Start</option>':"";
+  const e=$(id);if(!e)continue;const v=e.multiple?Array.from(e.selectedOptions).map(o=>o.value):e.value;
+  e.innerHTML=id==="categoryFilter"?'<option value="" selected>All categories</option>':id==="quickStartCategory"?'<option value="Quick Start">Quick Start</option>':"";
   categories.forEach(c=>e.add(new Option(c,c)));
-  if(v)e.value=v;
+  if(e.multiple){v.forEach(value=>{const option=Array.from(e.options).find(o=>o.value===value);if(option)option.selected=true;});}
+  else if(v)e.value=v;
  }
  const moveTarget=$("moveSelectedUrlsTo");
  if(moveTarget){
@@ -170,6 +171,26 @@ $("taxonomyAddSelected").onclick=async()=>{
 renderTaxonomyCatalog();
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("reportCategoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
+function assessUrlRisk(raw){
+ let score=0,reasons=[];
+ try{
+  const u=new URL(raw),host=u.hostname.toLowerCase(),tld=host.split(".").pop()||"";
+  if(u.protocol!=="https:"){score+=22;reasons.push("Unencrypted HTTP");}
+  if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)){score+=25;reasons.push("IP-address host");}
+  if(host.split(".").some(part=>part.startsWith("xn--"))){score+=20;reasons.push("Punycode domain");}
+  if(u.username||u.password){score+=30;reasons.push("Embedded URL credentials");}
+  if(u.port&&!["80","443"].includes(u.port)){score+=10;reasons.push("Non-standard port");}
+  if(["zip","mov","top","click","work","gq","tk","country","rest"].includes(tld)){score+=12;reasons.push("Higher-abuse TLD pattern");}
+  if(host.split(".").length>5){score+=8;reasons.push("Unusually deep subdomain");}
+  if(u.href.length>180){score+=12;reasons.push("Unusually long URL");}
+  else if(u.href.length>110){score+=6;reasons.push("Long URL");}
+  if(/(?:login|verify|account|wallet|payment|banking|password|security)[-_.]/i.test(host)){score+=8;reasons.push("Sensitive-action wording in hostname");}
+  if(/(?:redirect|return|continue|next|url)=https?%3a/i.test(u.search)){score+=8;reasons.push("Encoded external redirect parameter");}
+ }catch(_){score=45;reasons.push("URL could not be parsed");}
+ score=Math.min(100,score);
+ const level=score>=75?"Critical":score>=50?"High":score>=25?"Medium":"Low";
+ return {score,level,reasons};
+}
 function networkReason(x){
  const e=String(x.errorText||x.blockedReason||"");
  if(/ERR_BLOCKED_BY_ORB/i.test(e))return "Chrome ORB blocked response (check MIME/CORS/response headers; not proof of ZTSA block)";
@@ -247,8 +268,11 @@ function render(){
   const status=String(r.status||"UNCONFIRMED"),cls=status==="ACCESS ALLOWED"?"allowed":status==="BLOCKED"?"blocked":"unknown";
   const details=[r.detail,r.error_reason,r.reviewer_notes].filter(Boolean).join(" · ");
   const gateway=[r.gateway_classification,r.http_status?"HTTP "+r.http_status:""].filter(Boolean).join(" · ");
-  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td>'+esc(r.http_status??"—")+'</td><td>'+esc(details||"No additional block-page details reported.")+'</td><td>'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
- }).join("")||'<tr><td colspan="6">No live test results yet. Enter URLs in Quick Start and select Start Testing.</td></tr>';
+  const risk=assessUrlRisk(r.url||"");
+  const riskMarkup='<span class="risk-score risk-'+risk.level.toLowerCase()+'">'+risk.score+'/100 · '+risk.level+'</span><small>'+esc(risk.reasons.join("; ")||"No obvious URL-pattern flags")+'</small>';
+  const reputation='<span class="reputation-unverified">Not verified</span><small>Threat-intel lookup not connected</small>';
+  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td>'+esc(r.http_status??"—")+'</td><td>'+riskMarkup+'</td><td>'+reputation+'</td><td>'+esc(details||"No additional block-page details reported.")+'</td><td>'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
+ }).join("")||'<tr><td colspan="8">No live test results yet. Enter URLs in Quick Start and select Start Testing.</td></tr>';
  renderNetworkTraffic();
 }
 async function refresh({full=true}={}){
@@ -315,10 +339,14 @@ async function waitForExtensionReady(timeoutMs=20000){
  const status=$("extensionCommandStatus")?.textContent||"";
  throw new Error(status&&status!=="Extension detected. Connecting automatically to Cloudflare…"?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
 }
-async function startAudit(list=null,category=""){
+async function startAudit(list=null,category="",durationOverride=null){
  if(activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running"))throw new Error("A live audit is already running. Stop it before starting another.");
  await waitForExtensionReady();
- const source=Array.isArray(list)?list:items.filter(x=>!category||x.category===category);
+ const categorySet=Array.isArray(category)?new Set(category):null;
+ const source=Array.isArray(list)?list:items.filter(x=>!category||(categorySet?categorySet.has(x.category):x.category===category));
+ const duration=durationOverride===null?Number(localStorage.getItem("aisecureTabDuration")||0):Number(durationOverride);
+ if(![0,5,10,15,30,60].includes(duration))throw new Error("Choose a valid tab open duration.");
+ if(window.ZTSAExtension?.setTabDuration)await window.ZTSAExtension.setTabDuration(duration);
  const payload=source.map(x=>({name:x.name,category:x.category,url:x.url})).filter(x=>x.url);
  if(!payload.length)throw new Error("No URLs available to test.");
  const controls=["startAll","startSelected","startCategory","cancelQueued"];
@@ -495,10 +523,16 @@ $("unsyncGlobalInventory").onclick=async()=>{
 refreshGlobalFeedStatus();
 $("add").onclick=async()=>{const url=normalize($("newUrl").value);if(!url){$("importStatus").textContent="Enter a valid HTTP/HTTPS URL.";return;}try{await addItems([{name:$("newName").value.trim()||url,category:$("newCategory").value||"Custom",url}]);$("newName").value=$("newUrl").value="";}catch(e){$("importStatus").textContent=e.message;}};
 $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();let rows;if(f.name.toLowerCase().endsWith(".txt"))rows=raw.split(/\r?\n/).filter(Boolean).map(url=>({url,name:url,category:$("importCategory").value||"Custom"}));else{const parsed=f.name.toLowerCase().endsWith(".tsv")?raw.split(/\r?\n/).filter(Boolean).map(line=>line.split("\t")):parseCsv(raw),head=(parsed.shift()||[]).map(x=>x.trim().toLowerCase()),u=head.findIndex(x=>/url|domain/.test(x)),n=head.findIndex(x=>x==="name"),c=head.findIndex(x=>x==="category"),p=head.findIndex(x=>/expected.?policy|policy/.test(x)),risk=head.findIndex(x=>/risk.?level|risk/.test(x)),fw=head.findIndex(x=>/framework|policy.?tag/.test(x));rows=parsed.map(r=>({url:r[u>=0?u:0],name:r[n>=0?n:-1]||"",category:r[c>=0?c:-1]||$("importCategory").value||"Custom",expected_policy:r[p>=0?p:-1]||"Monitor",risk_level:r[risk>=0?risk:-1]||"Medium",policy_framework:r[fw>=0?fw:-1]||""}));}const clean=rows.map(x=>({name:x.name||x.url,category:x.category||"Custom",expected_policy:["Allow","Block","Monitor","Conditional"].includes(x.expected_policy)?x.expected_policy:"Monitor",risk_level:["Low","Medium","High","Critical"].includes(x.risk_level)?x.risk_level:"Medium",policy_framework:x.policy_framework||"",url:normalize(x.url)})).filter(x=>x.url);await addItems(clean);e.target.value="";}catch(err){$("importStatus").textContent="Import failed: "+err.message;}};
-$("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.url)?.status||"NOT TESTED")==="NOT TESTED");if(x)openManual(x.id);else $("progress").textContent="No untested URLs remain.";};
-$("startAll").onclick=()=>startAudit().catch(e=>$("progress").textContent="Live test could not start: "+e.message);
-$("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
-$("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
+$("startAll").onclick=()=>startAudit(null,"",Number($("inventoryTabDuration")?.value||0)).catch(e=>$("progress").textContent="Live test could not start: "+e.message);
+$("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list,"",Number($("inventoryTabDuration")?.value||0)).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
+$("startCategory").onclick=()=>{
+ const selectedOptions=Array.from($("categoryFilter")?.selectedOptions||[]).map(o=>o.value);
+ const cats=selectedOptions.filter(Boolean);
+ const chosenAll=selectedOptions.some(v=>v==="");
+ const target=chosenAll||!selectedOptions.length?"":cats;
+ const label=target.length?target.join(", "):"all categories";
+ startAudit(null,target,Number($("inventoryTabDuration")?.value||0)).then(()=>$("progress").textContent="Live testing started for "+label+".").catch(e=>$("progress").textContent="Live test could not start: "+e.message);
+};
 $("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh({full:false});$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active browser tab closed · Remaining URLs cancelled. Saved results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=!jobs.some(x=>x.status==="queued"||x.status==="running");}};
 $("resetResults").onclick=async()=>{
  if(stopInProgress)return;
@@ -537,19 +571,29 @@ $("resetResults").onclick=async()=>{
  }
 };
 
-const duration=$("tabDuration");
-if(duration){
- const savedDuration=localStorage.getItem("aisecureTabDuration");
- if(savedDuration!==null&&[0,5,10,15,30,60].includes(Number(savedDuration)))duration.value=savedDuration;
+function wireDurationControl(id,storageKey,fallbackKey){
+ const duration=$(id);if(!duration)return;
+ const saved=localStorage.getItem(storageKey)??(fallbackKey?localStorage.getItem(fallbackKey):null);
+ if(saved!==null&&[0,5,10,15,30,60].includes(Number(saved)))duration.value=String(Number(saved));
  duration.disabled=false;
  duration.addEventListener("change",async()=>{
-  localStorage.setItem("aisecureTabDuration",String(Number(duration.value)));
+  const value=Number(duration.value);localStorage.setItem(storageKey,String(value));
   if(window.ZTSAExtension?.isConnected()){
-   try{await window.ZTSAExtension.setTabDuration(Number(duration.value));$("extensionCommandStatus").textContent="Tab close duration set to "+duration.value+" second(s).";}
+   try{await window.ZTSAExtension.setTabDuration(value);$("extensionCommandStatus").textContent="Tab close duration set to "+value+" second(s).";}
    catch(e){$("extensionCommandStatus").textContent=e.message;}
-  }else $("extensionCommandStatus").textContent="Duration saved. It will sync when the Chrome extension connects.";
+  }else $("extensionCommandStatus").textContent="Duration saved. It will be applied when the next Chrome audit starts.";
  });
 }
+wireDurationControl("tabDuration","aisecureTabDuration");
+wireDurationControl("inventoryTabDuration","aisecureInventoryTabDuration","aisecureTabDuration");
+if($("categoryFilter"))$("categoryFilter").addEventListener("change",()=>{
+ const select=$("categoryFilter"),all=Array.from(select.options).find(o=>o.value==="");
+ const picked=Array.from(select.selectedOptions).map(o=>o.value);
+ if(picked.includes("")&&picked.length>1)all.selected=false;
+ else if(!picked.length&&all)all.selected=true;
+ const names=Array.from(select.selectedOptions).map(o=>o.value).filter(Boolean);
+ $("progress").textContent=names.length?"Category selection: "+names.join(", "):"All categories selected.";
+});
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 async function runQuickAudit(raw){
  const status=$("quickStartStatus");
@@ -567,7 +611,7 @@ async function runQuickAudit(raw){
  if(status)status.textContent=message;
  if($("progress"))$("progress").textContent=message;
  try{
-  await startAudit(list);
+  await startAudit(list,"",Number($("tabDuration")?.value||0));
   const resultsPanel=$("liveTestResultsPanel");
   if(resultsPanel)resultsPanel.scrollIntoView({behavior:"smooth",block:"start"});
   const done="LIVE TEST STARTED · "+list.length+" URL(s) queued. Chrome will open each URL in a background tab; results will appear below on this page.";
