@@ -1351,3 +1351,6 @@ tbody tr:hover{background:#f0f7ff}
   .quick-start-controls{grid-template-columns:1fr}
   .quick-url-field,.quick-category-field,.quick-duration-field{grid-column:auto}
 }
+
+#extensionStatus{color:#3f5d82!important;max-width:none!important;font-size:11px!important}
+#inventoryCountSummary{font-weight:700;color:#345b89!important}
