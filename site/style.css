@@ -253,3 +253,14 @@ tbody tr:last-child td{border-bottom:0}
 #globalFeedState{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:4px 10px;border-radius:999px;background:#eef3f8;color:#36516c;font-size:11px;font-weight:600}
 #unsyncGlobalInventory{white-space:nowrap}
 #unsyncGlobalInventory:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* Sidebar navigation text sizing fix */
+/* Keep the icon narrow, but let menu titles and descriptions use the full remaining row width. */
+.module-link .nav-icon{width:27px;min-width:27px;max-width:27px;flex:0 0 27px;}
+.module-link .nav-copy{display:block;width:auto;min-width:0;max-width:none;flex:1 1 auto;white-space:normal;overflow-wrap:normal;word-break:normal;}
+.module-link .nav-copy small{display:block;width:auto;white-space:normal;overflow-wrap:normal;word-break:normal;}
+@media(max-width:700px){
+ .module-link .nav-copy{width:auto;flex:0 0 auto;white-space:nowrap;}
+ .module-link .nav-copy small{display:none;}
+}
