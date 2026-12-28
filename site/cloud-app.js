@@ -548,19 +548,29 @@ $("resetResults").onclick=async()=>{
  }
 };
 
-const duration=$("tabDuration");
-if(duration){
- const savedDuration=localStorage.getItem("aisecureTabDuration");
- if(savedDuration!==null&&[0,5,10,15,30,60].includes(Number(savedDuration)))duration.value=savedDuration;
+function wireDurationControl(id,storageKey,fallbackKey){
+ const duration=$(id);if(!duration)return;
+ const saved=localStorage.getItem(storageKey)??(fallbackKey?localStorage.getItem(fallbackKey):null);
+ if(saved!==null&&[0,5,10,15,30,60].includes(Number(saved)))duration.value=String(Number(saved));
  duration.disabled=false;
  duration.addEventListener("change",async()=>{
-  localStorage.setItem("aisecureTabDuration",String(Number(duration.value)));
+  const value=Number(duration.value);localStorage.setItem(storageKey,String(value));
   if(window.ZTSAExtension?.isConnected()){
-   try{await window.ZTSAExtension.setTabDuration(Number(duration.value));$("extensionCommandStatus").textContent="Tab close duration set to "+duration.value+" second(s).";}
+   try{await window.ZTSAExtension.setTabDuration(value);$("extensionCommandStatus").textContent="Tab close duration set to "+value+" second(s).";}
    catch(e){$("extensionCommandStatus").textContent=e.message;}
-  }else $("extensionCommandStatus").textContent="Duration saved. It will sync when the Chrome extension connects.";
+  }else $("extensionCommandStatus").textContent="Duration saved. It will be applied when the next Chrome audit starts.";
  });
 }
+wireDurationControl("tabDuration","aisecureTabDuration");
+wireDurationControl("inventoryTabDuration","aisecureInventoryTabDuration","aisecureTabDuration");
+if($("categoryFilter"))$("categoryFilter").addEventListener("change",()=>{
+ const select=$("categoryFilter"),all=Array.from(select.options).find(o=>o.value==="");
+ const picked=Array.from(select.selectedOptions).map(o=>o.value);
+ if(picked.includes("")&&picked.length>1)all.selected=false;
+ else if(!picked.length&&all)all.selected=true;
+ const names=Array.from(select.selectedOptions).map(o=>o.value).filter(Boolean);
+ $("progress").textContent=names.length?"Category selection: "+names.join(", "):"All categories selected.";
+});
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 async function runQuickAudit(raw){
  const status=$("quickStartStatus");
