@@ -966,3 +966,10 @@ tbody tr:hover{background:#f0f7ff}
 #deploymentHistoryRows a{white-space:nowrap}
 #deploymentAdminPanel .notice{margin-top:14px}
 @media(max-width:700px){#deploymentAdminPanel .toolbar{align-items:stretch}#deploymentAdminPanel .toolbar>*{width:100%}}
+
+/* AISecure original shield-lock-orbit identity: shared header and sidebar mark */
+.brand img{width:58px;height:58px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(0 2px 5px #001a3d55)}
+.sidebar-brand{align-items:center;gap:10px}
+.sidebar-brand-logo{display:block;width:42px;height:42px;flex:0 0 42px;object-fit:contain;filter:drop-shadow(0 2px 4px #00152b66)}
+.sidebar-brand-mark{display:none}
+@media(max-width:760px){.brand img{width:46px;height:46px}.sidebar-brand-logo{width:38px;height:38px;flex-basis:38px}}
