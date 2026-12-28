@@ -1,3 +1,4 @@
+// API deployment verification marker: redeploy this Worker with the DB D1 binding from cloud/wrangler.toml.
 const cors = {
   "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret",
