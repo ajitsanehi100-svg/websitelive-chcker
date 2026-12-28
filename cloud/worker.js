@@ -1,3 +1,4 @@
+// Recovery redeploy marker: use the verified D1 migration + Worker deployment workflow.
 // API deployment verification marker: redeploy this Worker with the DB D1 binding from cloud/wrangler.toml.
 const cors = {
   "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
