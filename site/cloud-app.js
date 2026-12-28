@@ -176,7 +176,7 @@ function assessUrlRisk(raw){
  try{
   const u=new URL(raw),host=u.hostname.toLowerCase(),tld=host.split(".").pop()||"";
   if(u.protocol!=="https:"){score+=22;reasons.push("Unencrypted HTTP");}
-  if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)){score+=25;reasons.push("IP-address host");}
+  if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)){score+=25;reasons.push("IP-address host");}
   if(host.split(".").some(part=>part.startsWith("xn--"))){score+=20;reasons.push("Punycode domain");}
   if(u.username||u.password){score+=30;reasons.push("Embedded URL credentials");}
   if(u.port&&!["80","443"].includes(u.port)){score+=10;reasons.push("Non-standard port");}
