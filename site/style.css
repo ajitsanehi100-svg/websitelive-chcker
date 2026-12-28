@@ -302,3 +302,37 @@ tbody tr:last-child td{border-bottom:0}
  .module-sidebar .sidebar-scroll{display:flex;flex:1 1 auto;flex-direction:row;align-items:center;min-height:0;overflow-x:auto;overflow-y:hidden;gap:4px;padding:0;scrollbar-width:thin;}
  .module-sidebar .sidebar-caption{display:none;}
 }
+
+
+/* Compact Website Access Test setup and keep live results close to Quick Start */
+/* Reduce the setup card's vertical footprint without hiding connection state or install help. */
+.app-shell .browser-panel{padding:10px 14px!important;margin-bottom:8px!important;}
+.browser-heading{align-items:center;gap:10px;}
+.browser-heading h2{font-size:15px;margin:0 0 2px;}
+.browser-heading p{font-size:11px;line-height:1.35;margin:0;}
+.browser-heading button{min-width:145px;padding:7px 11px;font-size:11px;}
+.browser-controls{margin-top:5px;gap:6px;font-size:11px;}
+.install-help{margin-top:5px;padding-top:5px;border-top:1px solid #edf1f5;font-size:11px;}
+.install-help summary{font-size:11px;}
+.install-help p{font-size:11px;line-height:1.45;margin:6px 0;}
+.app-shell .notice[data-module="access"]{padding:8px 12px;margin-bottom:8px!important;font-size:11px;line-height:1.45;}
+.app-shell .overview-panel{padding:12px 14px!important;margin-bottom:8px!important;}
+.overview-launch{padding:12px;gap:9px;}
+.overview-launch-copy h2{font-size:17px;margin:2px 0;}
+.overview-launch-copy p{font-size:11px;line-height:1.4;margin:0;}
+.overview-launch textarea{min-height:66px;max-height:100px;}
+.overview-launch-actions{gap:8px;}
+.overview-launch-actions button{padding:9px 16px;}
+#quickStartStatus{margin:4px 0 0;font-size:11px;}
+.app-shell .live-results-panel{margin:8px 0 14px!important;scroll-margin-top:14px;}
+.live-results-panel .tablewrap{max-height:52vh;overflow:auto;}
+.live-results-panel table{min-width:900px;}
+@media(max-width:760px){
+ .app-shell .browser-panel{padding:10px!important;}
+ .browser-heading{align-items:flex-start;flex-direction:column;}
+ .browser-heading button{width:100%;}
+ .overview-launch{grid-template-columns:1fr;}
+ .overview-launch textarea{grid-column:1;}
+ .overview-launch-actions{grid-column:1;}
+ .live-results-panel .tablewrap{max-height:55vh;}
+}
