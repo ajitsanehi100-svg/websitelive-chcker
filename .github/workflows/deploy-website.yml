@@ -1,4 +1,4 @@
-name: Deploy AISecure website frontend
+name: Deploy AISecure website frontend and Cloud API
 on:
   push:
     branches: [cloud-saas-foundation]
