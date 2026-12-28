@@ -417,3 +417,82 @@ tbody tr:last-child td{border-bottom:0}
 @media(min-width:1500px){
  .app-shell{grid-template-columns:252px minmax(0,1fr);}
 }
+
+
+/* Chrome-first professional fluid workspace layout */
+/* Normalize the full desktop canvas: no narrow centered workspace or horizontal overflow. */
+@media(min-width:761px){
+ html,body{width:100%;min-width:0;}
+ .site-header{width:100%;padding:11px clamp(14px,2vw,30px);}
+ .header-inner{width:100%;max-width:1800px;gap:clamp(12px,1.5vw,22px);}
+ .header-copy{min-width:0;}
+ .header-copy h1{font-size:clamp(17px,1.45vw,21px);}
+ .header-actions{flex:0 1 auto;min-width:0;}
+ .cloud-panel{
+  width:calc(100% - clamp(24px,3vw,48px));
+  max-width:1760px;
+  min-height:48px;
+  margin:8px auto 0;
+  padding:7px 13px;
+  gap:12px;
+  border:1px solid #e1e8f0;
+  background:#fff;
+ }
+ .cloud-panel h2{font-size:11px;margin:0 0 1px;}
+ .cloud-panel #cloudStatus{font-size:11px;line-height:1.25;margin:0;}
+ .cloud-panel #signedInAs{font-size:10px;margin:1px 0 0;}
+ .pair-tools{max-width:48%;justify-content:flex-end;}
+ .pair-tools strong{font-size:10px;line-height:1.25;text-align:right;}
+ .app-shell{
+  width:calc(100% - clamp(24px,3vw,48px));
+  max-width:1760px;
+  margin:10px auto 0;
+  padding:0 0 22px;
+  grid-template-columns:clamp(210px,18vw,260px) minmax(0,1fr);
+  gap:clamp(12px,1.4vw,20px);
+  align-items:stretch;
+ }
+ .module-sidebar{
+  width:100%;
+  height:calc(100dvh - 165px);
+  min-height:360px;
+  max-height:900px;
+  top:10px;
+  padding:13px 10px;
+  border-radius:12px;
+ }
+ .module-sidebar .sidebar-brand{padding:5px 7px 12px;margin-bottom:3px;}
+ .module-sidebar .sidebar-caption{padding:10px 9px 5px;font-size:9px;}
+ .module-sidebar .module-link{min-height:40px;padding:6px 8px;margin:1px 0;gap:9px;}
+ .module-sidebar .module-link .nav-copy{font-size:12px;line-height:1.2;}
+ .module-sidebar .module-link .nav-copy small{font-size:9px;margin-top:3px;}
+ .module-sidebar .sidebar-foot{padding:10px 8px 3px;font-size:9px;}
+ .page{width:100%;min-width:0;max-width:none;margin:0;padding:0 0 20px;}
+ .module-page-heading{margin:0 0 10px;padding:2px 2px 10px;}
+ .module-page-heading h2{font-size:clamp(20px,1.7vw,25px);}
+ .app-shell .panel{width:100%;min-width:0;}
+}
+/* Smaller laptop windows retain the vertical navigation but give the content priority. */
+@media(min-width:761px) and (max-width:1150px){
+ .app-shell{grid-template-columns:196px minmax(0,1fr);gap:11px;}
+ .module-sidebar{padding:10px 7px;}
+ .module-sidebar .module-link{gap:7px;padding:5px 6px;min-height:37px;}
+ .module-sidebar .module-link .nav-icon{flex-basis:23px;width:23px;height:23px;}
+ .module-sidebar .module-link .nav-copy{font-size:11px;}
+ .module-sidebar .module-link .nav-copy small{font-size:9px;}
+ .cloud-panel{width:calc(100% - 24px);}
+ .pair-tools{max-width:42%;}
+}
+/* Compact vertical height without clipping navigation or page controls. */
+@media(min-width:761px) and (max-height:780px){
+ .module-sidebar{height:calc(100dvh - 150px);min-height:300px;}
+ .module-sidebar .sidebar-brand{padding-bottom:8px;margin-bottom:0;}
+ .module-sidebar .sidebar-caption{padding-top:7px;padding-bottom:3px;}
+ .module-sidebar .module-link{min-height:34px;padding-top:4px;padding-bottom:4px;}
+ .module-sidebar .sidebar-foot{padding-top:7px;}
+}
+@media(max-width:760px){
+ .cloud-panel{margin:8px 10px;padding:10px 12px;}
+ .app-shell{width:auto;max-width:none;margin:8px 0 0;padding:0 9px 18px;}
+ .page{width:100%;min-width:0;}
+}
