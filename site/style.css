@@ -359,3 +359,61 @@ tbody tr:last-child td{border-bottom:0}
  .browser-heading p{font-size:9px!important;}
  .app-shell .access-tab-notice{font-size:9px!important;}
 }
+
+
+/* Responsive desktop workspace: keep the left navigation fitted to laptop viewports */
+/* Use the available desktop width instead of a fixed sidebar column. */
+@media(min-width:701px){
+ .app-shell{
+  width:100%;
+  max-width:1720px;
+  box-sizing:border-box;
+  grid-template-columns:clamp(184px,17vw,252px) minmax(0,1fr);
+  gap:clamp(10px,1.25vw,18px);
+  padding-left:clamp(10px,1.45vw,20px);
+  padding-right:clamp(10px,1.45vw,20px);
+  align-items:start;
+ }
+ .module-sidebar{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:min(650px,calc(100vh - 220px));
+  height:min(650px,calc(100dvh - 220px));
+  max-height:calc(100dvh - 220px);
+  min-height:280px;
+  position:sticky;
+  top:12px;
+  overflow:hidden;
+ }
+ .module-sidebar .sidebar-brand{min-width:0;}
+ .module-sidebar .sidebar-scroll{min-width:0;overscroll-behavior-y:contain;}
+ .module-sidebar .sidebar-foot{min-width:0;white-space:normal;}
+ .page{min-width:0;width:100%;max-width:none;}
+}
+/* Compact laptop widths: preserve readable labels while reducing the navigation footprint. */
+@media(min-width:701px) and (max-width:1100px){
+ .app-shell{grid-template-columns:184px minmax(0,1fr);gap:10px;padding-left:10px;padding-right:10px;}
+ .module-sidebar{padding:11px 8px;border-radius:10px;}
+ .module-sidebar .sidebar-brand{gap:8px;}
+ .sidebar-brand-mark{width:31px;height:31px;flex:0 0 31px;font-size:17px;}
+ .sidebar-brand strong{font-size:14px;}
+ .sidebar-brand small{font-size:9px;letter-spacing:1px;}
+ .module-sidebar .sidebar-caption{margin:12px 7px 5px;font-size:9px;letter-spacing:1.2px;}
+ .module-sidebar .module-link{gap:7px;min-height:39px;padding:6px 7px;margin:1px 0;}
+ .module-sidebar .module-link .nav-icon{width:23px;height:23px;flex-basis:23px;font-size:14px;}
+ .module-sidebar .module-link .nav-copy{font-size:11px;line-height:1.18;}
+ .module-sidebar .module-link .nav-copy small{font-size:9px;margin-top:3px;}
+ .module-sidebar .sidebar-foot{font-size:10px;}
+}
+/* Short laptop displays: tighten navigation rows so all sections remain reachable in the scroll area. */
+@media(min-width:701px) and (max-height:760px){
+ .module-sidebar{height:calc(100dvh - 190px);max-height:calc(100dvh - 190px);min-height:250px;padding-top:10px;padding-bottom:10px;}
+ .module-sidebar .sidebar-caption{margin-top:9px;margin-bottom:4px;}
+ .module-sidebar .module-link{min-height:35px;padding-top:5px;padding-bottom:5px;}
+ .module-sidebar .sidebar-brand{margin-bottom:3px;}
+}
+/* Large desktop displays: cap the sidebar width and avoid stretched menu rows. */
+@media(min-width:1500px){
+ .app-shell{grid-template-columns:252px minmax(0,1fr);}
+}
