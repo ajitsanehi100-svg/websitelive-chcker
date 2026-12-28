@@ -59,14 +59,14 @@
   </section>
 
   <section class="panel browser-panel" data-module="access">
-    <div class="browser-heading"><div><h2>Browser testing setup</h2><p>The Chrome extension is a lightweight background agent only. Manage URLs, categories, tests, results and reports from this website.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
+    <div class="browser-heading"><div><h2>Browser testing setup</h2><p>Chrome background agent connection and installation.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
     <div class="browser-controls">
       <span id="extensionCommandStatus" class="muted">Install and reload the Chrome extension to enable live browser testing.</span>
     </div>
     <details class="install-help"><summary>How to install the Chrome extension</summary><p id="installHelp">Download the extension-only ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted extension folder, then keep it enabled. Open or reload this AISecure website; it will detect the extension and securely pair it with the cloud workspace automatically. You do not need to open the extension dashboard or enter a pairing code.</p><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></details>
   </section>
 
-  <div class="notice" data-module="access"><strong>Automatic tab handling:</strong> The website queues selected URLs in Cloudflare. The Chrome agent opens each assigned website in a background tab, inspects it, submits the result and closes the tab after the selected 0–60 seconds. At 0 seconds, it closes immediately after result capture. <strong>Important:</strong> Browser results inspect loaded page text for recognizable block-page messages. ACCESS ALLOWED means content loaded without a detected block phrase; BLOCKED means a configured block phrase was detected. This is not a direct gateway policy-log verdict.</div>
+  <div class="notice access-tab-notice" data-module="access"><strong>Automatic tab handling:</strong> Chrome tests URLs in background tabs, records page results, then closes tabs after the selected 0–60 seconds. <span>Results detect recognizable block-page text; they are not direct gateway policy-log verdicts.</span></div>
 
   <section class="panel overview-panel" data-module="access">
     <div class="overview-launch"><div class="overview-launch-copy"><span class="eyebrow">QUICK START</span><h2>Start a website access test</h2><p>Paste one or more URLs for a quick browser audit. Use Inventory category below for category-based testing.</p></div><textarea id="overviewUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com" aria-label="URLs to test"></textarea><div class="overview-launch-actions"><button id="overviewStart" type="button">Start Testing</button><span class="muted">Uses your connected Chrome background agent.</span></div><p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p></div>
