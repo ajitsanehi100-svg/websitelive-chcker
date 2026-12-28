@@ -171,6 +171,26 @@ $("taxonomyAddSelected").onclick=async()=>{
 renderTaxonomyCatalog();
 function latestByUrl(){const map=new Map();results.forEach(r=>{if(!map.has(r.url))map.set(r.url,r)});return map;}
 function filtered(){const q=$("search").value.toLowerCase(),c=$("reportCategoryFilter").value,s=$("statusFilter").value,map=latestByUrl();return items.filter(x=>{const status=map.get(x.url)?.status||"NOT TESTED";return (!q||(x.name+" "+x.url+" "+x.category).toLowerCase().includes(q))&&(!c||x.category===c)&&(!s||status===s)});}
+function assessUrlRisk(raw){
+ let score=0,reasons=[];
+ try{
+  const u=new URL(raw),host=u.hostname.toLowerCase(),tld=host.split(".").pop()||"";
+  if(u.protocol!=="https:"){score+=22;reasons.push("Unencrypted HTTP");}
+  if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)){score+=25;reasons.push("IP-address host");}
+  if(host.split(".").some(part=>part.startsWith("xn--"))){score+=20;reasons.push("Punycode domain");}
+  if(u.username||u.password){score+=30;reasons.push("Embedded URL credentials");}
+  if(u.port&&!["80","443"].includes(u.port)){score+=10;reasons.push("Non-standard port");}
+  if(["zip","mov","top","click","work","gq","tk","country","rest"].includes(tld)){score+=12;reasons.push("Higher-abuse TLD pattern");}
+  if(host.split(".").length>5){score+=8;reasons.push("Unusually deep subdomain");}
+  if(u.href.length>180){score+=12;reasons.push("Unusually long URL");}
+  else if(u.href.length>110){score+=6;reasons.push("Long URL");}
+  if(/(?:login|verify|account|wallet|payment|banking|password|security)[-_.]/i.test(host)){score+=8;reasons.push("Sensitive-action wording in hostname");}
+  if(/(?:redirect|return|continue|next|url)=https?%3a/i.test(u.search)){score+=8;reasons.push("Encoded external redirect parameter");}
+ }catch(_){score=45;reasons.push("URL could not be parsed");}
+ score=Math.min(100,score);
+ const level=score>=75?"Critical":score>=50?"High":score>=25?"Medium":"Low";
+ return {score,level,reasons};
+}
 function networkReason(x){
  const e=String(x.errorText||x.blockedReason||"");
  if(/ERR_BLOCKED_BY_ORB/i.test(e))return "Chrome ORB blocked response (check MIME/CORS/response headers; not proof of ZTSA block)";
@@ -248,8 +268,11 @@ function render(){
   const status=String(r.status||"UNCONFIRMED"),cls=status==="ACCESS ALLOWED"?"allowed":status==="BLOCKED"?"blocked":"unknown";
   const details=[r.detail,r.error_reason,r.reviewer_notes].filter(Boolean).join(" · ");
   const gateway=[r.gateway_classification,r.http_status?"HTTP "+r.http_status:""].filter(Boolean).join(" · ");
-  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td>'+esc(r.http_status??"—")+'</td><td>'+esc(details||"No additional block-page details reported.")+'</td><td>'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
- }).join("")||'<tr><td colspan="6">No live test results yet. Enter URLs in Quick Start and select Start Testing.</td></tr>';
+  const risk=assessUrlRisk(r.url||"");
+  const riskMarkup='<span class="risk-score risk-'+risk.level.toLowerCase()+'">'+risk.score+'/100 · '+risk.level+'</span><small>'+esc(risk.reasons.join("; ")||"No obvious URL-pattern flags")+'</small>';
+  const reputation='<span class="reputation-unverified">Not verified</span><small>Threat-intel lookup not connected</small>';
+  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td>'+esc(r.http_status??"—")+'</td><td>'+riskMarkup+'</td><td>'+reputation+'</td><td>'+esc(details||"No additional block-page details reported.")+'</td><td>'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
+ }).join("")||'<tr><td colspan="8">No live test results yet. Enter URLs in Quick Start and select Start Testing.</td></tr>';
  renderNetworkTraffic();
 }
 async function refresh({full=true}={}){
