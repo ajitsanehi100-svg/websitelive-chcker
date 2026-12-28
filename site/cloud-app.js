@@ -11,9 +11,9 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
+ for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter","quickStartCategory"]){
   const e=$(id);if(!e)continue;const v=e.value;
-  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";
+  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':id==="quickStartCategory"?'<option value="Quick Start">Quick Start</option>':"";
   categories.forEach(c=>e.add(new Option(c,c)));
   if(v)e.value=v;
  }
@@ -234,7 +234,7 @@ function renderDashboard(){
 function render(){
  const map=latestByUrl();
  renderDashboard();
- $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";
+ $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";if($("inventoryCountSummary"))$("inventoryCountSummary").textContent=items.length.toLocaleString()+" URLs in repository";
  $("selectAllTop").checked=items.length>0&&selected.size===items.length;
  $("all").checked=items.length>0&&filtered().length===selected.size;
  $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span></td><td>'+esc(r?.detail||"")+'<br><small>'+esc(r?.tested_at||"Not tested yet")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
@@ -555,7 +555,7 @@ async function runQuickAudit(raw){
  const status=$("quickStartStatus");
  const button=$("overviewStart");
  const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const list=lines.map(rawUrl=>{const url=normalize(rawUrl);return url?{url,name:new URL(url).hostname,category:"Quick Start"}:null;}).filter(Boolean);
+ const list=lines.map(rawUrl=>{const url=normalize(rawUrl);return url?{url,name:new URL(url).hostname,category: $("quickStartCategory")?.value || "Quick Start"}:null;}).filter(Boolean);
  if(!list.length){
   const message="Enter at least one valid HTTP or HTTPS URL/domain.";
   if(status)status.textContent=message;
