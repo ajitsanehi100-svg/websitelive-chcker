@@ -234,7 +234,7 @@ function renderDashboard(){
 function render(){
  const map=latestByUrl();
  renderDashboard();
- $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";
+ $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";if($("inventoryCountSummary"))$("inventoryCountSummary").textContent=items.length.toLocaleString()+" URLs in repository";
  $("selectAllTop").checked=items.length>0&&selected.size===items.length;
  $("all").checked=items.length>0&&filtered().length===selected.size;
  $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span></td><td>'+esc(r?.detail||"")+'<br><small>'+esc(r?.tested_at||"Not tested yet")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
