@@ -10,6 +10,47 @@ async function api(path,options={}){
  return d;
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
+function renderInventoryCategoryPicker(){
+ const select=$("categoryFilter"),menu=$("inventoryCategoryPickerMenu"),label=$("inventoryCategoryPickerLabel");
+ if(!select||!menu||!label)return;
+ const selected=Array.from(select.selectedOptions).map(o=>o.value);
+ const allSelected=!selected.length||selected.includes("");
+ const names=selected.filter(Boolean);
+ label.textContent=allSelected?"All categories":names.length===1?names[0]:names.length+" categories selected";
+ menu.innerHTML=Array.from(select.options).map(option=>{
+  const checked=option.value===""?allSelected:selected.includes(option.value);
+  return '<label class="category-picker-option"><input type="checkbox" data-category-value="'+esc(option.value)+'" '+(checked?'checked':'')+'><span>'+esc(option.textContent)+'</span></label>';
+ }).join("");
+}
+function closeInventoryCategoryPicker(){
+ const menu=$("inventoryCategoryPickerMenu"),button=$("inventoryCategoryPickerButton");
+ if(menu)menu.hidden=true;
+ if(button)button.setAttribute("aria-expanded","false");
+}
+const categoryPickerButton=$("inventoryCategoryPickerButton");
+if(categoryPickerButton)categoryPickerButton.addEventListener("click",()=>{
+ const menu=$("inventoryCategoryPickerMenu");if(!menu)return;
+ const opening=menu.hidden;menu.hidden=!opening;categoryPickerButton.setAttribute("aria-expanded",String(opening));
+});
+const categoryPickerMenu=$("inventoryCategoryPickerMenu");
+if(categoryPickerMenu)categoryPickerMenu.addEventListener("change",event=>{
+ const input=event.target.closest('input[data-category-value]');if(!input)return;
+ const select=$("categoryFilter");if(!select)return;
+ const value=input.dataset.categoryValue;
+ if(value===""){
+  Array.from(select.options).forEach(o=>o.selected=o.value==="");
+ }else{
+  const all=Array.from(select.options).find(o=>o.value==="");if(all)all.selected=false;
+  const option=Array.from(select.options).find(o=>o.value===value);if(option)option.selected=input.checked;
+  const any=Array.from(select.selectedOptions).length>0;
+  if(!any&&all)all.selected=true;
+ }
+ select.dispatchEvent(new Event("change",{bubbles:true}));
+});
+document.addEventListener("click",event=>{
+ const picker=$("inventoryCategoryPicker");
+ if(picker&&!picker.contains(event.target))closeInventoryCategoryPicker();
+});
 function fillCategories(){
  for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter","quickStartCategory"]){
   const e=$(id);if(!e)continue;const v=e.multiple?Array.from(e.selectedOptions).map(o=>o.value):e.value;
@@ -31,6 +72,7 @@ function fillCategories(){
   categories.filter(c=>c.toLowerCase()!=="uncategorized").forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
   if(categories.includes(previous)&&previous.toLowerCase()!=="uncategorized")source.value=previous;
  }
+ renderInventoryCategoryPicker();
  if(typeof renderTaxonomyCatalog==="function")renderTaxonomyCatalog();
 }
 let taxonomyUnsyncController=null;
@@ -593,6 +635,7 @@ if($("categoryFilter"))$("categoryFilter").addEventListener("change",()=>{
  else if(!picked.length&&all)all.selected=true;
  const names=Array.from(select.selectedOptions).map(o=>o.value).filter(Boolean);
  $("progress").textContent=names.length?"Category selection: "+names.join(", "):"All categories selected.";
+ renderInventoryCategoryPicker();
 });
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 async function runQuickAudit(raw){
