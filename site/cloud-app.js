@@ -695,7 +695,7 @@ async function loadDeploymentHistory(){
   status.textContent="Unlocked · "+deploymentRows.length+" deployment run(s) loaded. Version IDs are GitHub Actions run numbers and commit SHAs.";
  }catch(e){status.textContent="Could not load deployment history: "+e.message;}
 }
-$("loadDeployments").onclick=()=>{deploymentAdminKey=$("deploymentAdminKey").value.trim();loadDeploymentHistory();};
+$("loadDeployments").onclick=()=>{deploymentAdminKey=$("deploymentAdminKey").value.trim();$("deploymentAdminKey").value="";loadDeploymentHistory();};
 $("refreshDeployments").onclick=loadDeploymentHistory;
 $("rollbackDeployment").onclick=async()=>{
  const runId=Number($("deploymentVersionSelect").value),selected=deploymentRows.find(x=>x.id===runId);
