@@ -580,6 +580,8 @@ async function runQuickAudit(raw){
  }
 }
 window.startQuickAudit=runQuickAudit;
+$("overviewStart").addEventListener("click",()=>runQuickAudit($("overviewUrls").value));
+$("overviewUrls").addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){event.preventDefault();runQuickAudit($("overviewUrls").value);}});
 $("testSpecific").onclick=async()=>{
  const value=$("specificUrls").value;
  await runQuickAudit(value);
