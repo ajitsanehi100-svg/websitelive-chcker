@@ -11,9 +11,9 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter"]){
+ for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter","quickStartCategory"]){
   const e=$(id);if(!e)continue;const v=e.value;
-  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";
+  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':id==="quickStartCategory"?'<option value="Quick Start">Quick Start</option>':"";
   categories.forEach(c=>e.add(new Option(c,c)));
   if(v)e.value=v;
  }
@@ -555,7 +555,7 @@ async function runQuickAudit(raw){
  const status=$("quickStartStatus");
  const button=$("overviewStart");
  const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const list=lines.map(rawUrl=>{const url=normalize(rawUrl);return url?{url,name:new URL(url).hostname,category:"Quick Start"}:null;}).filter(Boolean);
+ const list=lines.map(rawUrl=>{const url=normalize(rawUrl);return url?{url,name:new URL(url).hostname,category: $("quickStartCategory")?.value || "Quick Start"}:null;}).filter(Boolean);
  if(!list.length){
   const message="Enter at least one valid HTTP or HTTPS URL/domain.";
   if(status)status.textContent=message;
