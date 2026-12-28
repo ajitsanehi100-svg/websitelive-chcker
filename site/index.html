@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#17365d">
+<meta name="theme-color" content="#061b3b">
 <meta name="description" content="AISecure Live Website Access Auditor — category-based website testing, browser verification and cloud audit reporting.">
 <title>ZTSA Live Website Access Auditor | AISecure</title>
 <link rel="icon" href="/logo.svg?v=4" type="image/svg+xml">
@@ -12,7 +12,7 @@
 <body>
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="AISecure home"><img src="/logo.svg?v=4" alt="AISecure shield logo" width="58" height="58"><span class="brand-name"><strong>AISecure</strong><small>SECURE · MONITOR · PROTECT</small></span></a>
+    <a class="brand" href="/" aria-label="AISecure home"><img src="/logo.svg?v=5" alt="AISecure shield logo" width="58" height="58"><span class="brand-name"><strong>AISecure</strong><small>SECURE · MONITOR · PROTECT</small></span></a>
     <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Website control centre · Cloud-managed URL audits · Chrome browser execution agent</p></div>
     <div class="header-actions"><a class="download" id="installExtension" href="/download.html">Get Chrome Extension</a></div>
   </div>
@@ -81,13 +81,14 @@
     <div class="quick-start-heading"><div class="quick-rocket" aria-hidden="true">➤</div><div><span class="eyebrow">QUICK START</span><h2>Start a website access test</h2><p>Paste one or more URLs for a quick browser audit.</p></div></div>
     <div class="quick-start-controls">
       <label class="quick-url-field"><span class="sr-only">URLs to test</span><textarea id="overviewUrls" rows="2" placeholder="Enter URLs (e.g. https://example.com, https://microsoft.com)" aria-label="URLs to test"></textarea></label>
+      <label class="quick-category-field" for="quickStartCategory">Category<select id="quickStartCategory"><option value="Quick Start">Quick Start</option></select></label>
       <label class="quick-duration-field" for="tabDuration">Tab Open Duration<select id="tabDuration"><option value="0" selected>0 seconds - close immediately</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
       <button id="overviewStart" type="button">▶ Start Testing</button>
     </div>
     <p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p>
   </section>
   <section class="panel inventory-live-panel" data-module="access">
-    <div class="section-heading"><div><h2>Inventory Live Testing</h2><p>Run tests across the existing URL inventory using the control options below.</p></div><span class="saved-results-pill">● </span></div>
+    <div class="section-heading"><div><h2>Inventory Live Testing</h2><p>Run tests across the existing URL inventory using the control options below.</p></div><span class="saved-results-pill">● Audit results tracked below</span></div>
     <div class="inventory-first-row">
       <label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label>
       <span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span>
