@@ -551,12 +551,38 @@ if(duration){
  });
 }
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
+async function runQuickAudit(raw){
+ const status=$("quickStartStatus");
+ const button=$("overviewStart");
+ const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const list=lines.map(rawUrl=>{const url=normalize(rawUrl);return url?{url,name:new URL(url).hostname,category:"Quick Start"}:null;}).filter(Boolean);
+ if(!list.length){
+  const message="Enter at least one valid HTTP or HTTPS URL/domain.";
+  if(status)status.textContent=message;
+  if($("progress"))$("progress").textContent=message;
+  return;
+ }
+ if(button)button.disabled=true;
+ const message="Submitting "+list.length+" URL(s) to the connected Chrome agent…";
+ if(status)status.textContent=message;
+ if($("progress"))$("progress").textContent=message;
+ try{
+  await startAudit(list);
+  const done="LIVE TEST STARTED · "+list.length+" URL(s) queued. Chrome will open each URL in a background tab; results will appear in Live Test Results.";
+  if(status)status.textContent=done;
+  if($("progress"))$("progress").textContent=done;
+ }catch(e){
+  const failed="Quick Start failed: "+(e?.message||String(e));
+  if(status)status.textContent=failed;
+  if($("progress"))$("progress").textContent=failed;
+ }finally{
+  if(button)button.disabled=!window.ZTSAExtension?.isConnected();
+ }
+}
+window.startQuickAudit=runQuickAudit;
 $("testSpecific").onclick=async()=>{
- const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
- if(!list.length){$("specificStatus").textContent="Enter at least one valid HTTP or HTTPS URL/domain.";return;}
- try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but automatic Cloudflare connection is pending. Wait a moment and retry.");await startAudit(list);$("specificStatus").textContent="LIVE TEST STARTED · "+list.length+" URL(s). The connected Chrome extension will open, inspect and report each URL."}
- catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
+ const value=$("specificUrls").value;
+ await runQuickAudit(value);
 };
 
 $("addCategory").onclick=async()=>{
