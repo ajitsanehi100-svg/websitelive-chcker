@@ -322,9 +322,31 @@ $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\
 $("testSpecific").onclick=async()=>{
  const lines=$("specificUrls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const list=lines.map(raw=>{const url=normalize(raw);return url?{url,name:new URL(url).hostname,category:"Custom"}:null;}).filter(Boolean);
- if(!list.length){$("specificStatus").textContent="Enter at least one valid HTTP or HTTPS URL/domain.";return;}
- try{if(!window.ZTSAExtension?.isConnected())throw new Error("Chrome extension is not connected. Install/reload the extension first.");if(!window.ZTSAExtension?.isCloudPaired())throw new Error("Chrome extension is detected but automatic Cloudflare connection is pending. Wait a moment and retry.");await startAudit(list);$("specificStatus").textContent="LIVE TEST STARTED · "+list.length+" URL(s). The connected Chrome extension will open, inspect and report each URL."}
- catch(e){$("specificStatus").textContent="Could not queue URLs: "+e.message;}
+ const status=$("progress");
+ if(!list.length){
+  const message="Enter at least one valid HTTP or HTTPS URL/domain.";
+  $("specificStatus").textContent=message;
+  if(status)status.textContent=message;
+  return;
+ }
+ const quickButton=$("overviewStart");
+ if(quickButton)quickButton.disabled=true;
+ if(status)status.textContent="Preparing Chrome agent for "+list.length+" URL(s)…";
+ $("specificStatus").textContent="Waiting for the connected Chrome background agent…";
+ try{
+  // startAudit owns the readiness wait. Do not reject on a transient pairing race
+  // before the extension's READY/CLOUD_STATUS messages have completed.
+  await startAudit(list);
+  const message="LIVE TEST STARTED · "+list.length+" URL(s). The connected Chrome extension will open, inspect and report each URL.";
+  $("specificStatus").textContent=message;
+  if(status)status.textContent=message;
+ }catch(e){
+  const message="Quick Start could not start: "+(e?.message||String(e));
+  $("specificStatus").textContent=message;
+  if(status)status.textContent=message;
+ }finally{
+  if(quickButton)quickButton.disabled=!window.ZTSAExtension?.isConnected();
+ }
 };
 
 $("search").oninput=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
