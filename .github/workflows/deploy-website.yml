@@ -1,4 +1,5 @@
 name: Deploy AISecure website frontend
+run-name: AISecure Frontend · ${{ github.event.inputs.target_sha || github.sha }}
 on:
   push:
     branches: [cloud-saas-foundation]
