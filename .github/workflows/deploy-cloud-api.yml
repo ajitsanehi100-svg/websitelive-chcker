@@ -1,0 +1,77 @@
+name: Deploy AISecure Cloud API
+
+on:
+  push:
+    branches: [cloud-saas-foundation]
+    paths:
+      - "cloud/worker.js"
+      - "cloud/wrangler.toml"
+      - "cloud/migrations/**"
+      - ".github/workflows/deploy-cloud-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aisecure-cloud-api-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout API source
+        uses: actions/checkout@v4
+        with:
+          ref: cloud-saas-foundation
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate API worker syntax
+        run: node --check --input-type=module < cloud/worker.js
+
+      - name: Verify D1 binding configuration
+        run: |
+          grep -q 'binding = "DB"' cloud/wrangler.toml
+          grep -q 'database_name = "ztsa-auditor-db"' cloud/wrangler.toml
+          grep -q 'database_id = "6ebca77d-8e6a-4d9c-90c0-49148b851c45"' cloud/wrangler.toml
+
+      - name: Install Wrangler
+        run: npm install --no-save wrangler
+
+      - name: Deploy API Worker with configured D1 binding
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || (echo "::error::Missing CLOUDFLARE_API_TOKEN" && exit 1)
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
+          npx wrangler deploy --config cloud/wrangler.toml
+
+      - name: Verify production API and D1 health
+        run: |
+          node --input-type=module <<'NODE'
+          const url = "https://api.aisecureclouds.com/api/health";
+          let last = "no response";
+          for (let attempt = 1; attempt <= 12; attempt++) {
+            try {
+              const response = await fetch(url, { cache: "no-store" });
+              const data = await response.json().catch(() => ({}));
+              console.log(JSON.stringify({attempt, status: response.status, database: data.database, service: data.service, error: data.error || null}));
+              if (response.ok && data.database === "connected") {
+                console.log("Production Cloud API and D1 health check passed.");
+                process.exit(0);
+              }
+              last = "HTTP " + response.status + " · database=" + (data.database || "unknown") + " · " + (data.error || "");
+            } catch (error) {
+              last = error.message;
+            }
+            await new Promise(resolve => setTimeout(resolve, 5000));
+          }
+          console.error("Production D1 health check did not recover: " + last);
+          process.exit(1);
+          NODE
