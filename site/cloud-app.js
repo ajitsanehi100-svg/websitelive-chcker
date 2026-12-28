@@ -278,10 +278,23 @@ async function refresh({full=true}={}){
  const active=cancellable.reduce((sum,j)=>sum+Math.max(0,Number(j.total_count||0)-Number(j.completed_count||0)),0);
  const completed=cancellable.reduce((sum,j)=>sum+Number(j.completed_count||0),0);
  $("progress").textContent=cancellable.length
-  ? "LIVE TEST · "+completed+" completed · "+active+" remaining · "+cancellable.length+" active job(s) · "+results.length+" results saved. Updates every 2.5 seconds."
+  ? "LIVE TEST · "+completed+" completed · "+active+" remaining · "+cancellable.length+" active job(s) · "+results.length+" results saved. Updates every 5 seconds."
   : items.length+" cloud inventory URLs · "+results.length+" results saved · No active audit jobs."+
     (optional.some(x=>x.status==="rejected")?" Some optional compliance panels are temporarily unavailable.":"");
 }
+
+async function refreshLive(){
+ const [resultData,jobsData]=await Promise.all([
+  api("/api/results?limit=2000"),api("/api/jobs")
+ ]);
+ results=resultData.results||[];
+ jobs=jobsData.jobs||[];
+ render();
+ const cancellable=jobs.filter(x=>x.status==="queued"||x.status==="running");
+ $("jobToCancel").innerHTML=cancellable.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.id.slice(0,8))+' · '+esc(x.status)+' · '+x.completed_count+'/'+x.total_count+'</option>').join("");
+ $("cancelQueued").disabled=!cancellable.length||!userSession;
+}
+
 async function connect(){
  apiBase="https://api.aisecureclouds.com";
  let h,health;
@@ -651,17 +664,18 @@ $("export").onclick=()=>{const rows=[["URL","Name","Category","Policy Framework"
 $("exportJson").onclick=()=>{const blob=new Blob([JSON.stringify({generated_at:new Date().toISOString(),organization:userSession?.organization_id||"",summary:posture.reduce((a,x)=>{a[x.drift_status]=(a[x.drift_status]||0)+1;return a;},{}),records:reportRows()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AISecure_Compliance_Audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 apiBase="https://api.aisecureclouds.com";
 $("appWorkspace").hidden=false;
-let refreshTimer=null;
+let refreshTimer=null,refreshFailures=0;
 function scheduleRefresh(){
  if(refreshTimer)clearTimeout(refreshTimer);
  if(!userSession)return;
  if(extensionReady&&!window.ZTSAExtension?.isCloudPaired())autoConnectExtension();
  const active=!!activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=active?700:60000;
+ const delay=refreshFailures?Math.min(60000,5000*Math.pow(2,Math.min(refreshFailures-1,4))):(active?5000:60000);
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
    try{
-    await refresh({full:false});
+    await refreshLive();
+    refreshFailures=0;
     if(activeBrowserJobId){
      const job=jobs.find(x=>String(x.id)===String(activeBrowserJobId));
      if(job){
@@ -676,7 +690,7 @@ function scheduleRefresh(){
       $("progress").textContent="LIVE TEST RUNNING · Waiting for Cloudflare job status and browser results…";
      }
     }
-   }catch(e){$("progress").textContent="Live result refresh failed: "+e.message;}
+   }catch(e){refreshFailures=Math.min(refreshFailures+1,5);$("progress").textContent="Live result refresh failed: "+e.message+" · retrying with backoff."; }
   }
   scheduleRefresh();
  },delay);
