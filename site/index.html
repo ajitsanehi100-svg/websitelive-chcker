@@ -3,35 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#061b3b">
+<meta name="theme-color" content="#17365d">
 <meta name="description" content="AISecure Live Website Access Auditor — category-based website testing, browser verification and cloud audit reporting.">
 <title>ZTSA Live Website Access Auditor | AISecure</title>
-<link rel="icon" href="/logo.svg?v=4" type="image/svg+xml">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="AISecure home"><img src="/logo.svg?v=5" alt="AISecure shield logo" width="58" height="58"><span class="brand-name"><strong>AISecure</strong><small>SECURE · MONITOR · PROTECT</small></span></a>
+    <a class="brand" href="/" aria-label="AISecure home"><img src="logo.svg" alt="AISecure logo"><span>AISecure</span></a>
     <div class="header-copy"><h1>ZTSA Live Website Access Auditor</h1><p>Website control centre · Cloud-managed URL audits · Chrome browser execution agent</p></div>
     <div class="header-actions"><a class="download" id="installExtension" href="/download.html">Get Chrome Extension</a></div>
   </div>
 </header>
 
 <section class="workspace-status-strip" id="publicStatus" data-module="overview" aria-label="Workspace connection status">
-  <div class="status-tile cloud-status-tile"><span class="status-tile-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 36h22a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0 3 20Z"/></svg></span><div><h2>Cloud Workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare database…</p><p id="signedInAs" class="muted">Public workspace</p></div><span class="status-live">●</span></div>
-  <div class="status-tile agent-status-tile"><span class="status-tile-icon chrome-status-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#fff"/><path d="M24 4a20 20 0 0 1 17.3 10H24a10 10 0 0 0-8.7 5L9 9A20 20 0 0 1 24 4Z" fill="#e94235"/><path d="M41.3 14A20 20 0 0 1 24 44l8.7-15A10 10 0 0 0 24 14Z" fill="#fbbc04"/><path d="M24 44A20 20 0 0 1 6.7 14l8.6 15A10 10 0 0 0 24 34Z" fill="#34a853"/><circle cx="24" cy="24" r="10" fill="#4285f4" stroke="#fff" stroke-width="2"/></svg></span><div><h2>Chrome Extension</h2><p id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</p></div><span class="status-live">●</span></div>
-  <div class="status-tile inventory-status-tile"><span class="status-tile-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><ellipse cx="24" cy="11" rx="16" ry="7"/><path d="M8 11v26c0 4 7 7 16 7s16-3 16-7V11" /><path d="M8 20c0 4 7 7 16 7s16-3 16-7M8 29c0 4 7 7 16 7s16-3 16-7"/></svg></span><div><h2>URL Inventory</h2><p id="inventoryCountSummary">Loading URL inventory…</p></div></div>
-  <div class="status-tile pairing-status-tile"><span class="status-tile-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 4 41 11v12c0 11-7 18-17 22C14 41 7 34 7 23V11L24 4Z"/><path d="m16 24 6 6 12-13"/></svg></span><div><h2>Agent Pairing</h2><p class="pair-tools"><strong id="pairCodeDisplay">Chrome extension auto-connect: waiting for detection</strong></p></div></div>
+  <div class="status-tile cloud-status-tile"><span class="status-tile-icon" aria-hidden="true">☁</span><div><h2>Cloud Workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare database…</p><p id="signedInAs" class="muted">Public workspace</p></div><span class="status-live">●</span></div>
+  <div class="status-tile agent-status-tile"><span class="status-tile-icon chrome-status-icon" aria-hidden="true">◉</span><div><h2>Chrome Extension</h2><p id="extensionStatus" role="status" aria-live="polite">Checking Chrome extension connection…</p></div><span class="status-live">●</span></div>
+  <div class="status-tile inventory-status-tile"><span class="status-tile-icon" aria-hidden="true">▤</span><div><h2>URL Inventory</h2><p>Cloud-managed website repository</p></div></div>
+  <div class="status-tile pairing-status-tile"><span class="status-tile-icon" aria-hidden="true">↔</span><div><h2>Agent Pairing</h2><p class="pair-tools"><strong id="pairCodeDisplay">Chrome extension auto-connect: waiting for detection</strong></p></div></div>
 </section>
 
 <div id="appWorkspace" class="app-shell"><aside class="module-sidebar" aria-label="Security operations navigation">
-  <a class="sidebar-brand" href="/" aria-label="AISecure home"><img src="/logo.svg?v=5" alt="AISecure shield logo" width="44" height="44"><div><strong>AISecure</strong><small>SECURITY OPERATIONS</small></div></a>
+  <div class="sidebar-brand"><span class="sidebar-brand-mark">A</span><div><strong>AISecure</strong><small>SECURITY OPERATIONS</small></div></div>
   <div class="sidebar-scroll" aria-label="Navigation menu">
   <div class="sidebar-caption">MONITOR</div>
-  <button class="module-link" type="button" data-module-target="overview"><span class="nav-icon">⌂</span><span class="nav-copy">Security Overview<small>Workspace summary</small></span></button>
+  <button class="module-link active" type="button" data-module-target="overview"><span class="nav-icon">⌂</span><span class="nav-copy">Security Overview<small>Workspace summary</small></span></button>
   <div class="sidebar-caption">TEST &amp; INSPECT</div>
-  <button class="module-link active" type="button" data-module-target="access"><span class="nav-icon">◉</span><span class="nav-copy">Website Access Test<small>Start browser-based URL checks</small></span></button>
+  <button class="module-link" type="button" data-module-target="access"><span class="nav-icon">◉</span><span class="nav-copy">Website Access Test<small>Start browser-based URL checks</small></span></button>
   <button class="module-link" type="button" data-module-target="network"><span class="nav-icon">⌁</span><span class="nav-copy">Network Analysis<small>Request and failure diagnostics</small></span></button>
   <button class="module-link" type="button" data-module-target="tls"><span class="nav-icon">◇</span><span class="nav-copy">SSL / TLS Inspector<small>Certificate and protocol details</small></span></button>
   <button class="module-link" type="button" data-module-target="health"><span class="nav-icon">✚</span><span class="nav-copy">Health Check<small>Find URL and cloud issues</small></span></button>
@@ -42,7 +42,7 @@
   <button class="module-link" type="button" data-module-target="admin"><span class="nav-icon">▣</span><span class="nav-copy">Policy &amp; Compliance<small>Controls &amp; exceptions</small></span></button>
   </div>
   <div class="sidebar-foot"><span class="sidebar-dot"></span><span>Cloud workspace connected</span></div>
-</aside><main class="page"><div class="module-page-heading"><div><span class="eyebrow">AISecure WORKSPACE</span><h2 id="modulePageTitle">Website Access Test</h2><p id="modulePageDescription">Quickly test website accessibility using your connected Chrome agent.</p></div><span class="module-tip">Choose a module from the left menu</span></div>
+</aside><main class="page"><div class="module-page-heading"><div><span class="eyebrow">AISecure WORKSPACE</span><h2 id="modulePageTitle">Overview</h2><p id="modulePageDescription">Live status and recent audit controls.</p></div><span class="module-tip">Choose a module from the left menu</span></div>
   <section class="panel direct-cloud-panel" data-module="health">
     <div class="section-heading"><div><h2>Health Check &amp; URL Troubleshooter</h2><p>Check URL reachability from AISecure Cloud, then open the detailed diagnostic to identify possible DNS, HTTP, redirect, API, CORS or extension connectivity issues and view suggested next steps.</p></div><span class="badge">Extension not required</span></div>
     <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
@@ -60,58 +60,39 @@
     <div class="metrics" id="metrics"></div>
   </section>
 
-  <section class="browser-setup-grid" data-module="access" aria-label="Browser testing setup">
-    <div class="panel browser-panel browser-ready-card">
-      <span class="setup-icon chrome-setup-icon" aria-hidden="true">◉</span>
-      <div class="setup-copy"><h2>Browser Testing Setup</h2><p>Use Google Chrome with AISecure extension.</p><span id="extensionCommandStatus" class="muted">Install and reload the Chrome extension to enable live browser testing.</span></div>
-      <button id="openAuditor" type="button" disabled>Checking background agent…</button>
+  <section class="panel browser-panel" data-module="access">
+    <div class="browser-heading"><div><h2>Browser testing setup</h2><p>Chrome background agent connection and installation.</p></div><button id="openAuditor" type="button" disabled>Checking background agent…</button></div>
+    <div class="browser-controls">
+      <span id="extensionCommandStatus" class="muted">Install and reload the Chrome extension to enable live browser testing.</span>
     </div>
-    <div class="panel browser-panel browser-install-card">
-      <span class="setup-icon puzzle-setup-icon" aria-hidden="true">✣</span>
-      <div class="setup-copy"><h2>How to Install Chrome Extension</h2><p>Add the extension to enable testing.</p><details class="install-help"><summary>View Instructions →</summary><p id="installHelp">Download the extension-only ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted extension folder, then keep it enabled. Open or reload this AISecure website; it will detect the extension and securely pair it with the cloud workspace automatically. You do not need to open the extension dashboard or enter a pairing code.</p><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></details></div>
-    </div>
-    <div class="panel browser-panel browser-auto-card">
-      <span class="setup-icon auto-setup-icon" aria-hidden="true">ϟ</span>
-      <div class="setup-copy"><h2>Automatic Tab Handling</h2><p>Runs URLs in background tabs.</p><span class="muted">Captures results and closes tabs after the selected duration.</span></div>
-      <span class="setup-state">Enabled</span>
-    </div>
+    <details class="install-help"><summary>How to install the Chrome extension</summary><p id="installHelp">Download the extension-only ZIP, extract it, open chrome://extensions, enable Developer mode and choose Load unpacked. Select the extracted extension folder, then keep it enabled. Open or reload this AISecure website; it will detect the extension and securely pair it with the cloud workspace automatically. You do not need to open the extension dashboard or enter a pairing code.</p><a href="https://chromewebstore.google.com/" target="_blank" rel="noopener">Chrome Web Store</a></details>
   </section>
+
   <div class="notice access-tab-notice" data-module="access"><strong>Automatic tab handling:</strong> Chrome tests URLs in background tabs, records page results, then closes tabs after the selected 0–60 seconds. <span>Results detect recognizable block-page text; they are not direct gateway policy-log verdicts.</span></div>
+
   <section class="panel overview-panel" data-module="access">
-    <div class="quick-start-heading"><div class="quick-rocket" aria-hidden="true">➤</div><div><span class="eyebrow">QUICK START</span><h2>Start a website access test</h2><p>Paste one or more URLs for a quick browser audit.</p></div></div>
-    <div class="quick-start-controls">
-      <label class="quick-url-field"><span class="sr-only">URLs to test</span><textarea id="overviewUrls" rows="2" placeholder="Enter URLs (e.g. https://example.com, https://microsoft.com)" aria-label="URLs to test"></textarea></label>
-      <label class="quick-category-field" for="quickStartCategory">Category<select id="quickStartCategory"><option value="Quick Start">Quick Start</option></select></label>
-      <label class="quick-duration-field" for="tabDuration">Tab Open Duration<select id="tabDuration"><option value="0" selected>0 seconds - close immediately</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
-      <button id="overviewStart" type="button">▶ Start Testing</button>
-    </div>
-    <p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p>
-  </section>
-  <section class="panel inventory-live-panel" data-module="access">
-    <div class="section-heading"><div><h2>Website Live Testing</h2><p>Run tests across all websites in your existing list using the controls below.</p></div><span class="saved-results-pill">● Audit results tracked below</span></div>
-    <div class="inventory-first-row">
-      <label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label>
-      <span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span>
-      <button id="startAll" disabled>▶ Live test all URLs</button>
-      <button id="startSelected" disabled>▶ Live test selected</button>
-      <label class="inventory-category-field" for="categoryFilter">Inventory category<select id="categoryFilter" aria-label="Choose one or more inventory categories" multiple size="3"><option value="" selected>All categories</option></select><small>Choose multiple categories · Ctrl/⌘ + click</small></label>
-      <label class="inventory-duration-field" for="inventoryTabDuration">Tab Open Duration<select id="inventoryTabDuration"><option value="0">0 seconds - close immediately</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
-      <button id="startCategory" disabled>› Live test selected categories</button>
-    </div>
-    <div class="inventory-second-row">
+    <div class="overview-launch"><div class="overview-launch-copy"><span class="eyebrow">QUICK START</span><h2>Start a website access test</h2><p>Paste one or more URLs for a quick browser audit. Use Inventory category below for category-based testing.</p></div><textarea id="overviewUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com" aria-label="URLs to test"></textarea><div class="overview-launch-actions"><button id="overviewStart" type="button">Start Testing</button><span class="muted">Uses your connected Chrome background agent.</span></div><p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p></div>
+    <div class="section-heading"><div><h2>Inventory live testing</h2><p>Run tests across the existing URL inventory using the controls below.</p></div></div>
+    <div class="run-meta-row"><label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span></div>
+    <div class="audit-toolbar reference-toolbar">
+      <label class="duration-control" for="tabDuration">Tab open duration: <select id="tabDuration"><option value="0" selected>0 seconds — close immediately after result capture</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+      <button id="startAll" disabled>Live test all URLs</button>
+      <button id="startSelected" disabled>Live test selected</button>
+      <label for="categoryFilter" class="duration-control">Inventory category: <select id="categoryFilter" aria-label="Choose inventory category"><option value="">All categories</option></select></label>
+      <button id="startCategory" disabled>Live test current category</button>
       <select id="jobToCancel" aria-label="Queued audit job" class="visually-hidden"></select>
-      <button id="cancelQueued" class="danger" disabled>■ Stop test</button>
-      <button class="secondary" id="resetResults" type="button">↻ Reset results</button>
-      <button class="secondary" id="export" disabled>⇩ Export results CSV</button>
-      
-      <button id="exportJson" disabled>⇩ Export JSON</button>
+      <button id="cancelQueued" class="danger" disabled>Stop test</button>
+      <button class="secondary" id="resetResults" type="button">Reset results</button>
+      <button class="secondary" id="export" disabled>Export results CSV</button>
+      <button id="openNext" class="visually-hidden" disabled>Open next untested URL</button>
+      <button class="visually-hidden" id="exportJson" disabled>Export JSON</button>
     </div>
     <p id="progress" class="muted status-line">Connecting to cloud inventory…</p>
   </section>
 
   <section class="panel live-results-panel" data-module="access" id="liveTestResultsPanel">
-    <div class="section-heading"><div><h2>Live Test Results</h2><p>Quick Start and inventory tests appear here automatically. Review access status, URL risk indicators, block-page evidence and test time.</p><small class="risk-method-note">Risk score is a URL-pattern heuristic only. External threat-intelligence reputation is not connected yet.</small></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
-    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>HTTP status</th><th>URL risk score</th><th>Reputation status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="8">Start a Quick Start test to see live results.</td></tr></tbody></table></div>
+    <div class="section-heading"><div><h2>Live Test Results</h2><p>Quick Start and inventory tests appear here automatically. Review access status, block-page evidence, HTTP response and test time.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
+    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="6">Start a Quick Start test to see live results.</td></tr></tbody></table></div>
     <textarea id="specificUrls" hidden aria-hidden="true" tabindex="-1"></textarea><button id="testSpecific" hidden type="button" tabindex="-1">Run test</button><button id="selectMatching" hidden type="button" tabindex="-1">Select matching URLs</button><span id="specificStatus" hidden aria-hidden="true"></span>
   </section>
 
