@@ -817,5 +817,13 @@ async function handleRequest(req,env){
 }
 export default { async fetch(req,env){
   try{return await handleRequest(req,env)}
-  catch(e){console.error("ZTSA Worker request failed",e?.stack||e);return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env)}
+  catch(e){
+    const message=String(e?.message||e||"");
+    console.error("ZTSA Worker request failed",e?.stack||e);
+    if(/7500|daily.{0,30}(read|limit)|rows read|free tier/i.test(message)){
+      const now=Date.now(),resetAt=new Date(Math.floor(now/86400000)*86400000+86400000).toISOString();
+      return applyOriginPolicy(json({ok:false,database:"quota_exceeded",code:"D1_DAILY_READ_LIMIT",retry_at:resetAt,error:"Cloudflare D1 daily row-read limit has been reached. Existing data is unchanged. Reads will be available after the UTC daily reset, or after upgrading the Cloudflare plan."},429),req,env);
+    }
+    return applyOriginPolicy(json({error:"Internal server error",message:env.ENVIRONMENT==="development"?String(e):undefined},500),req,env);
+  }
 } };
