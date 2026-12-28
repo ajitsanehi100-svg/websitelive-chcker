@@ -336,3 +336,26 @@ tbody tr:last-child td{border-bottom:0}
  .overview-launch-actions{grid-column:1;}
  .live-results-panel .tablewrap{max-height:55vh;}
 }
+
+
+/* Extra-tight browser setup and automatic tab notice */
+.app-shell .browser-panel{padding:7px 11px!important;margin:0 0 6px!important;border-radius:9px;}
+.browser-heading{min-height:0;gap:8px;}
+.browser-heading h2{font-size:13px!important;line-height:1.25;margin:0 0 1px!important;}
+.browser-heading p{font-size:10px!important;line-height:1.25;margin:0!important;}
+.browser-heading button{min-width:130px!important;padding:5px 9px!important;font-size:10px!important;line-height:1.2;}
+.browser-controls{margin-top:3px!important;gap:4px!important;font-size:10px!important;line-height:1.25;}
+.install-help{margin-top:3px!important;padding-top:3px!important;font-size:10px!important;line-height:1.25;}
+.install-help summary{font-size:10px!important;line-height:1.25;}
+.install-help p{font-size:10px!important;line-height:1.35!important;margin:4px 0!important;}
+.install-help a{font-size:10px;}
+.app-shell .access-tab-notice{padding:6px 10px!important;margin:0 0 6px!important;border-radius:8px;font-size:10px!important;line-height:1.35!important;}
+.access-tab-notice span{color:inherit;}
+@media(max-width:760px){
+ .app-shell .browser-panel{padding:7px 9px!important;}
+ .browser-heading{flex-direction:row!important;align-items:center!important;}
+ .browser-heading button{width:auto!important;min-width:110px!important;}
+ .browser-heading h2{font-size:12px!important;}
+ .browser-heading p{font-size:9px!important;}
+ .app-shell .access-tab-notice{font-size:9px!important;}
+}
