@@ -98,3 +98,21 @@ The agent result endpoint accepts the existing job item plus `status` and option
 ## External Attack Surface
 
 Open the External Attack Surface module from the AISecure dashboard navigation. The module requires an authenticated Owner, Admin or Security Reviewer session and an explicit written-authorisation confirmation for each registered scope. It supports domains, public IPv4 targets and public HTTP(S) API URLs. The initial assessment is deliberately non-destructive: public DNS A/AAAA/CNAME/MX/NS/TXT/CAA lookups, passive certificate-transparency subdomain discovery and a single-hop HTTP HEAD/header check. Certificate-transparency subdomains are recorded as passive discoveries and are not automatically probed. It does not perform exploit attempts, brute force, credential testing or intrusive port scanning. Findings include confidence labels and evidence; missing headers are review indicators rather than proof of exploitability. Apply migration 0005 before using the module.
+
+
+## External Attack Surface — Phase 2 Intelligence
+
+The Phase 2 panel adds explicit, on-demand passive intelligence correlation:
+- OpenPhish public feed matching for authorised targets and DNS-resolving lookalike-domain candidates. Lookalikes remain potential indicators unless a feed match is observed; DNS existence alone is not proof of phishing.
+- Have I Been Pwned domain exposure aggregation when `HIBP_API_KEY` is configured and the domain is verified with HIBP. AISecure stores only aggregate counts and does not store raw email addresses or passwords.
+- Shodan indexed public-service intelligence when `SHODAN_API_KEY` is configured. Results are third-party indexed observations, not live port scans.
+- Behavioural correlation compares authorised assessment observations and flags DNS A-record and HTTP status changes.
+- An explainable weighted exposure score and a browser-generated printable security assessment report (use the browser's Save as PDF option).
+
+Optional Worker secrets (never put API keys in frontend files):
+```sh
+npx wrangler secret put HIBP_API_KEY --config cloud/wrangler.toml
+npx wrangler secret put SHODAN_API_KEY --config cloud/wrangler.toml
+```
+
+The score is a deterministic, explainable weighted model, not a generative-AI verdict. The intelligence run is user-triggered, not continuous 24/7 monitoring. Phishing candidates and indexed-service results require analyst validation. HIBP domain search requires domain verification and API access. No credentials are tested, retrieved or stored.
