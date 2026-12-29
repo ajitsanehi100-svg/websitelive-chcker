@@ -89,7 +89,7 @@
       <select id="jobToCancel" aria-label="Queued audit job" class="visually-hidden"></select>
       <button id="cancelQueued" class="danger" disabled><span class="action-icon" aria-hidden="true">■</span> Stop Test</button>
       <button class="secondary" id="resetResults" type="button"><span class="action-icon" aria-hidden="true">↻</span> Reset Results</button>
-      <button class="secondary" id="export" disabled><span class="action-icon" aria-hidden="true">↓</span> Export Results CSV</button>
+      
       <button id="openNext" class="visually-hidden" disabled>Open next untested URL</button>
       <button class="visually-hidden" id="exportJson" disabled>Export JSON</button>
     </div>
@@ -99,8 +99,8 @@
   </section>
 
   <section class="panel live-results-panel" data-module="access" id="liveTestResultsPanel">
-    <div class="section-heading"><div><h2>Live Website Security Results</h2><p>Access outcome, preliminary URL risk indicators, reputation lookups and browser evidence in one view.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
-    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>Risk score</th><th>Reputation</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="8">Start a website test to see access, risk and reputation details.</td></tr></tbody></table></div>
+    <div class="live-results-heading"><div class="live-results-title"><span class="live-results-shield" aria-hidden="true">⬡</span><div><h2>Live Website Security Results</h2><p>Access outcome, IP address, risk indicators and browser evidence.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div><div class="live-results-actions"><button id="refreshLiveResults" class="secondary" type="button"><span aria-hidden="true">↻</span> Refresh</button><button id="export" class="primary" type="button" disabled><span aria-hidden="true">↓</span> Export CSV</button></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>IP Address</th><th>Live result</th><th>Risk score</th><th>Reputation</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="9">Start a website test to see access, risk and reputation details.</td></tr></tbody></table></div>
     <textarea id="specificUrls" hidden aria-hidden="true" tabindex="-1"></textarea><button id="testSpecific" hidden type="button" tabindex="-1">Run test</button><button id="selectMatching" hidden type="button" tabindex="-1">Select matching URLs</button><span id="specificStatus" hidden aria-hidden="true"></span>
   </section>
 
