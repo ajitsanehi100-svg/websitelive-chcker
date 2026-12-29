@@ -1,0 +1,18 @@
+(()=>{"use strict";
+const API="https://api.aisecureclouds.com";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function call(path,options={}){const r=await fetch(API+path,{...options,credentials:"include",cache:"no-store",headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("API error "+r.status));return d;}
+function status(message,error=false){const e=$("attackScopeStatus");if(e){e.textContent=message;e.style.color=error?"#b42318":"";}}
+function render(data){const scopes=data.scopes||[],scans=data.scans||[],findings=data.findings||[];$("attackAssetCount").textContent=scopes.length;$("attackScanCount").textContent=scans.length;$("attackFindingCount").textContent=findings.filter(x=>x.confidence==="confirmed").length;$("attackReviewCount").textContent=findings.filter(x=>x.confidence!=="confirmed").length;
+$("attackAssetRows").innerHTML=scopes.length?scopes.map(x=>'<tr><td><strong>'+esc(x.target)+'</strong></td><td>'+esc(x.target_type.toUpperCase())+'</td><td><span class="badge">'+esc(x.status)+'</span></td><td>'+esc(x.created_at)+'</td></tr>').join(""):'<tr><td colspan="4">No targets registered yet.</td></tr>';
+$("attackScanRows").innerHTML=scans.length?scans.map(x=>'<tr><td>'+esc(x.id.slice(0,8))+'</td><td>'+esc(x.mode)+'</td><td>'+esc(x.total_targets)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.created_at)+'</td></tr>').join(""):'<tr><td colspan="5">No assessments recorded yet.</td></tr>';
+$("attackFindingRows").innerHTML=findings.length?findings.map(x=>'<tr><td>'+esc(x.asset||"—")+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.severity)+'</td><td>'+esc(x.confidence)+'</td><td>'+esc(x.remediation)+'</td></tr>').join(""):'<tr><td colspan="5">No findings available.</td></tr>';
+}
+async function refresh(){try{const d=await call("/api/attack-surface");render(d);$("attackScanStatus").textContent="Workspace data refreshed.";return d;}catch(e){$("attackScanStatus").textContent="External Attack Surface API unavailable: "+e.message;return null;}}
+function classify(value){const v=value.trim();if(/^https?:\/\//i.test(v))return "api";if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(v))return "ip";return "domain";}
+$("attackAddTargets")?.addEventListener("click",async()=>{const raw=$("attackTargets").value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);if(!raw.length)return status("Enter at least one target.",true);if(!$("attackAuthorised").checked)return status("Confirm written authorisation before registering targets.",true);if(raw.length>50)return status("Maximum 50 targets per submission.",true);const targets=raw.map(target=>({target,type:classify(target)}));$("attackAddTargets").disabled=true;try{const d=await call("/api/attack-scopes",{method:"POST",body:JSON.stringify({targets,authorised:true})});status(d.message||("Registered "+d.created+" target(s)."));$("attackTargets").value="";await refresh();}catch(e){status(e.message,true);}finally{$("attackAddTargets").disabled=false;}});
+$("attackRefresh")?.addEventListener("click",refresh);
+$("attackRunScan")?.addEventListener("click",async()=>{const b=$("attackRunScan");b.disabled=true;try{const d=await call("/api/attack-scans",{method:"POST",body:JSON.stringify({mode:"both",target_mode:"both",authorised:true})});$("attackScanStatus").textContent=d.message||"Assessment request recorded.";await refresh();}catch(e){$("attackScanStatus").textContent=e.message;}finally{b.disabled=false;}});
+if($("attackSurfaceModule"))refresh();
+})();
