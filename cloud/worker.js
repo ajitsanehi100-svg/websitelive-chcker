@@ -96,6 +96,20 @@ function compactTelemetry(value){
   }
   return encoded;
 }
+async function getPublicWorkspace(req,env){
+  const key=new Request(new URL("/__internal/cache/public-workspace",req.url).toString(),{method:"GET"});
+  try{
+    const cached=await caches.default.match(key);
+    if(cached)return await cached.json();
+  }catch(e){console.warn("ZTSA workspace cache lookup unavailable",e?.message||e);}
+  const workspace=await env.DB.prepare("SELECT id,name FROM organizations ORDER BY created_at LIMIT 1").first();
+  if(workspace){
+    try{
+      await caches.default.put(key,new Response(JSON.stringify(workspace),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=0, s-maxage=300"}}));
+    }catch(e){console.warn("ZTSA workspace cache write unavailable",e?.message||e);}
+  }
+  return workspace;
+}
 async function route(req,env){
   const u=new URL(req.url),p=u.pathname;
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
@@ -335,7 +349,7 @@ async function route(req,env){
   if(agentPaths){
     identity=await auth(req,env,"agent");
   }else if(env.PUBLIC_ACCESS_ENABLED==="true"){
-    const publicOrg=await env.DB.prepare("SELECT id,name FROM organizations ORDER BY created_at LIMIT 1").first();
+    const publicOrg=await getPublicWorkspace(req,env);
     if(!publicOrg) return json({error:"Public workspace is not initialized. Run the one-time organization bootstrap first."},503);
     identity={id:publicOrg.id,organization_id:publicOrg.id,name:publicOrg.name,role:"owner",public:true};
   }else{
@@ -803,6 +817,9 @@ const PUBLIC_GET_CACHE_TTLS=new Map([
   ["/api/results",10],
   ["/api/jobs",10],
   ["/api/health",30],
+  ["/api/users",120],
+  ["/api/taxonomy/source-status",60],
+  ["/api/reports/summary",60],
   ["/api/compliance/posture",60],
   ["/api/compliance/assessments",120],
   ["/api/exceptions",60],
@@ -830,8 +847,9 @@ async function handleRequest(req,env){
         // Invalidate the dashboard's canonical GET keys after a successful write so
         // category/import/test changes become visible immediately, not after the TTL.
         const keys=["/api/inventory","/api/categories","/api/results?limit=2000","/api/jobs",
-          "/api/compliance/posture","/api/compliance/assessments","/api/exceptions",
-          "/api/compliance/changes","/api/audit-events"];
+          "/api/users","/api/reports/summary","/api/compliance/posture","/api/compliance/assessments",
+          "/api/exceptions","/api/compliance/changes","/api/audit-events",
+          ...["IAB%203.1","Web%20Filtering","AISecure%20Security","IPFire%20DBL"].map(source=>"/api/taxonomy/source-status?source="+source)];
         await Promise.all(keys.map(path=>cache.delete(new Request(new URL(path,url.origin).toString(),{method:"GET"}))));
       }catch(e){console.warn("ZTSA edge cache invalidation unavailable",e?.message||e);}
     }
