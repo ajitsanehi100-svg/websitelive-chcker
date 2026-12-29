@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 let apiBase="",userSession=null,items=[],categories=[],results=[],selected=new Set(),activeManual=null,activeBrowserJobId=null,stopInProgress=false,jobs=[],assessments=[],posture=[],exceptions=[],auditEvents=[],users=[],runChanges=[],postureSummary={};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){
- const r=await fetch(apiBase.replace(/\/$/,"")+path,{cache:"no-store",...options,credentials:"omit",headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ const r=await fetch(apiBase.replace(/\/$/,"")+path,{cache:"no-store",...options,credentials:"include",headers:{"Content-Type":"application/json",...(options.headers||{})}});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(d.error||("API error "+r.status));
  return d;
@@ -347,6 +347,76 @@ async function refreshLive(){
  $("cancelQueued").disabled=!cancellable.length||!userSession;
 }
 
+let attackSession=null,attackData={scopes:[],assets:[],scans:[],findings:[]};
+function renderAttackSurface(){
+ const d=attackData,confirmed=d.findings.filter(x=>x.confidence==="confirmed").length;
+ $("attackAssetCount").textContent=(d.assets||[]).length||d.scopes.length;
+ $("attackScanCount").textContent=d.scans.length;
+ $("attackFindingCount").textContent=confirmed;
+ $("attackReviewCount").textContent=d.findings.length-confirmed;
+ $("attackAssetRows").innerHTML=d.scopes.length?d.scopes.map(s=>{const a=(d.assets||[]).find(x=>x.scope_id===s.id);return '<tr><td><b>'+esc(s.target)+'</b>'+(a?'<br><small>'+esc(a.discovery_source||"")+'</small>':'')+'</td><td>'+esc(s.target_type.toUpperCase())+'</td><td>'+esc(s.status)+'</td><td>'+esc(a?.last_observed_at||s.created_at||"—")+'</td></tr>';}).join(""):'<tr><td colspan="4">No authorised targets registered yet.</td></tr>';
+ $("attackScanRows").innerHTML=d.scans.length?d.scans.map(s=>'<tr><td><code>'+esc(String(s.id).slice(0,8))+'</code></td><td>'+esc(s.mode)+' / '+esc(s.target_mode)+'</td><td>'+esc(s.completed_targets)+' / '+esc(s.total_targets)+'</td><td>'+esc(s.status)+' · '+esc(s.finding_count||0)+' findings</td><td>'+esc(s.created_at||"")+'</td></tr>').join(""):'<tr><td colspan="5">No assessments recorded yet.</td></tr>';
+ $("attackFindingRows").innerHTML=d.findings.length?d.findings.map(x=>'<tr><td>'+esc(x.asset)+'</td><td><b>'+esc(x.title)+'</b><br><small>'+esc(x.status||"open")+'</small></td><td><span class="badge '+(x.severity==="critical"||x.severity==="high"?"blocked":x.severity==="medium"?"unknown":"pending")+'">'+esc(x.severity)+'</span></td><td>'+esc(x.confidence||"potential")+'</td><td><code>'+esc(String(x.evidence_json||"").slice(0,500))+'</code></td><td>'+esc(x.remediation||"")+'</td></tr>').join(""):'<tr><td colspan="6">No findings available.</td></tr>';
+}
+async function refreshAttackSurface(){
+ const d=await api("/api/attack-surface");
+ attackData={scopes:d.scopes||[],assets:d.assets||[],scans:d.scans||[],findings:d.findings||[]};
+ renderAttackSurface();
+}
+function setAttackAccess(user){
+ attackSession=user||null;
+ const allowed=!!user&&["owner","admin","security_reviewer"].includes(String(user.role||"").toLowerCase());
+ $("attackAuthPanel").hidden=false;
+ $("attackLoginEmail").hidden=!!user;$("attackLoginPassword").hidden=!!user;$("attackLogin").hidden=!!user;
+ $("attackLogout").hidden=!user;
+ $("attackAuthStatus").textContent=user?(allowed?"Signed in as "+user.email+" · "+user.role+". EASM access enabled.":"Signed in as "+user.email+", but your role cannot manage External Attack Surface."):"Sign in with your organisation account to access authorised targets and findings.";
+ ["attackTargets","attackAuthorised","attackAddTargets","attackRunScan","attackRefresh"].forEach(id=>{const e=$(id);if(e)e.disabled=!allowed;});
+}
+async function initAttackSurface(){
+ try{
+  const me=await api("/api/auth/me");
+  setAttackAccess(me.user);
+  if(["owner","admin","security_reviewer"].includes(String(me.user?.role||"").toLowerCase()))await refreshAttackSurface();
+ }catch{setAttackAccess(null);}
+}
+$("attackLogin")?.addEventListener("click",async()=>{
+ const button=$("attackLogin"),status=$("attackAuthStatus"),email=$("attackLoginEmail").value.trim(),password=$("attackLoginPassword").value;
+ if(!email||!password){status.textContent="Enter your organisation email and password.";return;}
+ button.disabled=true;status.textContent="Signing in securely…";
+ try{
+  const response=await fetch(apiBase+"/api/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Sign-in failed.");
+  $("attackLoginPassword").value="";
+  setAttackAccess(data.user);
+  if(!["owner","admin","security_reviewer"].includes(String(data.user?.role||"").toLowerCase()))throw new Error("Your role does not have EASM permissions.");
+  await refreshAttackSurface();
+ }catch(e){status.textContent=e.message;}
+ finally{button.disabled=false;}
+});
+$("attackLogout")?.addEventListener("click",async()=>{
+ try{await fetch(apiBase+"/api/auth/logout",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"}});}catch{}
+ attackSession=null;attackData={scopes:[],assets:[],scans:[],findings:[]};setAttackAccess(null);renderAttackSurface();
+});
+$("attackAddTargets")?.addEventListener("click",async()=>{
+ const status=$("attackScopeStatus"),raw=$("attackTargets").value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ if(!raw.length){status.textContent="Enter at least one domain, public IP or API URL.";return;}
+ if(!$("attackAuthorised").checked){status.textContent="Confirm that you own these targets or have written authorisation.";return;}
+ const targets=raw.map(target=>({target,type:/^https?:\\/\\//i.test(target)?"api":/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(target)?"ip":"domain"}));
+ const button=$("attackAddTargets");button.disabled=true;status.textContent="Registering authorised targets…";
+ try{const result=await api("/api/attack-scopes",{method:"POST",body:JSON.stringify({targets,authorised:true})});status.textContent=result.message||"Targets registered.";await refreshAttackSurface();}
+ catch(e){status.textContent="Registration failed: "+e.message;}
+ finally{button.disabled=false;}
+});
+$("attackRunScan")?.addEventListener("click",async()=>{
+ const status=$("attackScanStatus"),button=$("attackRunScan");
+ if(!window.confirm("Start a non-destructive assessment of approved targets? It performs DNS lookups and single-hop HTTP HEAD/header checks only."))return;
+ button.disabled=true;status.textContent="Assessment running. Please wait…";
+ try{const result=await api("/api/attack-scans",{method:"POST",body:JSON.stringify({authorised:true,mode:"both",target_mode:"both"})});status.textContent=result.message||"Assessment completed.";await refreshAttackSurface();}
+ catch(e){status.textContent="Assessment failed: "+e.message;}
+ finally{button.disabled=false;}
+});
+$("attackRefresh")?.addEventListener("click",()=>refreshAttackSurface().catch(e=>$("attackScopeStatus").textContent=e.message));
 async function connect(){
  
 $("runReputationCheck")?.addEventListener("click",async()=>{
@@ -373,6 +443,7 @@ $("runReputationCheck")?.addEventListener("click",async()=>{
 });
 
 apiBase="https://api.aisecureclouds.com";
+ await initAttackSurface();
  let h,health;
  try{
   h=await fetch(apiBase+"/api/health",{method:"GET",mode:"cors",cache:"no-store"});
