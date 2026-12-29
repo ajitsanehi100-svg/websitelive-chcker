@@ -417,7 +417,7 @@ async function route(req,env){
     const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 20").bind(orgId).all();
     if(!scopes.results.length)return json({error:"Register authorised targets before starting an assessment."},400);
     const scanId=id(),started=new Date().toISOString(),findings=[],assetRows=[];
-    const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return true;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
+    const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return false;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
     const dnsLookup=async(host,type)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(5000)});if(!r.ok)return [];const d=await r.json();return (d.Answer||[]).map(x=>String(x.data||"")).filter(Boolean).slice(0,10);}catch{return [];}};
     for(const s of scopes.results){
       let hostname=s.target,probeUrl=s.target_type==="api"?s.target:(s.target_type==="ip"?"https://"+s.target:"https://"+s.target),dns={A:[],AAAA:[],CNAME:[]},http=null;
