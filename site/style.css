@@ -2066,3 +2066,17 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
  .page.module-view-reputation > .panel.reputation-panel .tablewrap,
  .page.module-view-reports > .panel.inventory-panel .tablewrap{max-height:calc(100vh - 250px)!important;overflow:auto!important;}
 }
+
+
+/* Compact URL-based quick test controls for Network Analysis and SSL/TLS modules. */
+.module-quick-test{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 16px;padding:13px 15px;border:1px solid #d8e3f2;border-radius:12px;background:linear-gradient(110deg,#f5f9ff,#fff);}
+.module-quick-test-title{display:flex;align-items:center;gap:10px;color:#173b68;}
+.module-quick-test-title>span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#e5efff;color:#2464b5;font-size:19px;}
+.module-quick-test-title strong{display:block;font-size:13px;}
+.module-quick-test-title small{display:block;margin-top:2px;color:#65758b;font-size:11px;}
+.module-quick-test-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;}
+.module-quick-test-controls input{width:100%;min-width:0;min-height:38px;padding:8px 11px;border:1px solid #cbd7e6;border-radius:8px;background:#fff;font-size:12px;}
+.module-quick-test-controls button{min-height:38px;padding:0 16px;border:0;border-radius:8px;background:#2466bd;color:#fff;font-size:12px;font-weight:700;white-space:nowrap;}
+.module-quick-test-controls button:disabled{opacity:.55;cursor:wait;}
+.module-quick-test>p{margin:0;font-size:11px;}
+@media(max-width:600px){.module-quick-test-controls{grid-template-columns:1fr;}.module-quick-test-controls button{width:100%;}}
