@@ -822,7 +822,7 @@ async function handleRequest(req,env){
   const url=new URL(req.url);
   const cacheTtl=PUBLIC_GET_CACHE_TTLS.get(url.pathname);
   const publicCacheEnabled=env.PUBLIC_ACCESS_ENABLED==="true"&&!req.headers.has("Authorization")&&!req.headers.has("Cookie");
-  if(req.method!=="GET"&&publicCacheEnabled){
+  if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&publicCacheEnabled){
     const response=await route(req,env);
     if(response.status>=200&&response.status<300){
       try{
