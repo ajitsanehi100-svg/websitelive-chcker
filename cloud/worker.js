@@ -397,7 +397,7 @@ async function route(req,env){
         if(!isPublicIPv4(target))return json({error:"Only public IPv4 addresses are supported; private, loopback, reserved and invalid IPs are rejected."},400);
         normalized.push({target,type:"ip"});
       }else if(kind==="domain"){
-        const host=target.toLowerCase().replace(/\\.$/,"");
+        const host=target.toLowerCase().replace(/\.$/,"");
         if(host.length>253||!host.includes(".")||!host.split(".").every(x=>/^(?!-)[a-z0-9-]{1,63}(?<!-)$/.test(x))||["localhost","local","internal","test"].includes(host))return json({error:"Invalid public domain: "+target},400);
         normalized.push({target:host,type:"domain"});
       }else return json({error:"Unsupported target type. Use domain, ip or api."},400);
@@ -423,7 +423,7 @@ async function route(req,env){
     const scanId=id(),started=new Date().toISOString(),findings=[],assetRows=[];
     const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return false;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
     const dnsLookup=async(host,type)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(5000)});if(!r.ok)return [];const d=await r.json();return (d.Answer||[]).map(x=>String(x.data||"")).filter(Boolean).slice(0,20);}catch{return [];}};
-    const certificateTransparency=async(host)=>{try{const r=await fetch("https://crt.sh/?q=%25."+encodeURIComponent(host)+"&output=json",{headers:{"Accept":"application/json","User-Agent":"AISecure-EASM-Passive-Discovery/1.0"},signal:AbortSignal.timeout(8000)});if(!r.ok)return [];const rows=await r.json();const names=new Set();for(const row of (Array.isArray(rows)?rows.slice(0,1500):[])){for(const raw of String(row.name_value||"").split(/\\r?\\n/)){const name=raw.trim().toLowerCase().replace(/^\\*\\./,"").replace(/\\.$/,"");if(name===host||name.endsWith("."+host))names.add(name);if(names.size>=100)break;}if(names.size>=100)break;}return [...names].sort();}catch{return [];}};
+    const certificateTransparency=async(host)=>{try{const r=await fetch("https://crt.sh/?q=%25."+encodeURIComponent(host)+"&output=json",{headers:{"Accept":"application/json","User-Agent":"AISecure-EASM-Passive-Discovery/1.0"},signal:AbortSignal.timeout(8000)});if(!r.ok)return [];const rows=await r.json();const names=new Set();for(const row of (Array.isArray(rows)?rows.slice(0,1500):[])){for(const raw of String(row.name_value||"").split(/\r?\n/)){const name=raw.trim().toLowerCase().replace(/^\*\./,"").replace(/\\.$/,"");if(name===host||name.endsWith("."+host))names.add(name);if(names.size>=100)break;}if(names.size>=100)break;}return [...names].sort();}catch{return [];}};
     for(const s of scopes.results){
       let hostname=s.target,probeUrl=s.target_type==="api"?s.target:(s.target_type==="ip"?"https://"+s.target:"https://"+s.target),dns={A:[],AAAA:[],CNAME:[],MX:[],NS:[],TXT:[],CAA:[]},http=null,ctSubdomains=[];
       if(s.target_type==="api"){try{hostname=new URL(s.target).hostname;}catch{}}
@@ -432,7 +432,7 @@ async function route(req,env){
         const values=await Promise.all(types.map(type=>dnsLookup(hostname,type)));
         dns=Object.fromEntries(types.map((type,index)=>[type,values[index]]));
         if(s.target_type==="domain")ctSubdomains=await certificateTransparency(hostname);
-        if([...dns.A,...dns.AAAA].some(ip=>isPrivateIPv4(ip))) {http={error:"DNS resolved to a private or reserved IPv4 address; HTTP probe skipped."};}
+        if(dns.A.some(isPrivateIPv4)||dns.AAAA.some(isPrivateIPv6)) {http={error:"DNS resolved to a private or reserved IPv4 address; HTTP probe skipped."};}
       }
       if(!http){
         try{
