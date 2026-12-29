@@ -115,19 +115,13 @@ async function route(req,env){
     }
     let pairingTables="ready",enrollmentSchema="ready";
     try{
-      await env.DB.prepare("SELECT code_hash FROM agent_pair_codes LIMIT 1").all();
-      await env.DB.prepare("SELECT id,install_id FROM agents LIMIT 1").all();
-      await env.DB.prepare("SELECT ip_hash,window_started_at,attempts FROM agent_enrollment_limits LIMIT 1").all();
+      const schema=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('agent_pair_codes','agents','agent_enrollment_limits')").all();
+      const present=new Set((schema.results||[]).map(row=>row.name));
+      if(!present.has("agent_pair_codes")||!present.has("agents"))pairingTables="missing_or_incomplete";
+      if(!present.has("agent_pair_codes")||!present.has("agents")||!present.has("agent_enrollment_limits"))enrollmentSchema="missing_or_incomplete";
     }catch(e){
-      enrollmentSchema="missing_or_incomplete";
-      console.error("ZTSA agent enrollment schema probe failed",e?.stack||e);
-    }
-    try{
-      await env.DB.prepare("SELECT code_hash FROM agent_pair_codes LIMIT 1").all();
-      await env.DB.prepare("SELECT id FROM agents LIMIT 1").all();
-    }catch(e){
-      pairingTables="missing_or_incomplete";
-      console.error("ZTSA agent pairing schema probe failed",e?.stack||e);
+      pairingTables="missing_or_incomplete";enrollmentSchema="missing_or_incomplete";
+      console.error("ZTSA agent schema probe failed",e?.stack||e);
     }
     return json({ok:true,service:"ztsa-auditor-api",version:"0.1.3",database:"connected",pairing_tables:pairingTables,enrollment_schema:enrollmentSchema,workspace_initialized:(probe?.count||0)>0});
   }
@@ -801,13 +795,19 @@ async function route(req,env){
 // Edge-caching these endpoints makes the dashboard show stale counters while
 // the Chrome agent is submitting results every few seconds.
 const PUBLIC_GET_CACHE_TTLS=new Map([
-  ["/api/inventory",15],
-  ["/api/categories",60],
-  ["/api/compliance/posture",30],
-  ["/api/compliance/assessments",60],
-  ["/api/exceptions",30],
-  ["/api/compliance/changes",30],
-  ["/api/audit-events",30]
+  // Inventory is a large, mostly static list. Keep it at the edge for five minutes.
+  ["/api/inventory",300],
+  ["/api/categories",300],
+  // Live results and job counters are shared at the edge to avoid every open dashboard
+  // repeatedly scanning thousands of D1 rows. Writes invalidate these keys immediately.
+  ["/api/results",10],
+  ["/api/jobs",10],
+  ["/api/health",30],
+  ["/api/compliance/posture",60],
+  ["/api/compliance/assessments",120],
+  ["/api/exceptions",60],
+  ["/api/compliance/changes",60],
+  ["/api/audit-events",60]
 ]);
 function applyOriginPolicy(response,req,env){
   const headers=new Headers(response.headers);
@@ -821,7 +821,23 @@ function applyOriginPolicy(response,req,env){
 async function handleRequest(req,env){
   const url=new URL(req.url);
   const cacheTtl=PUBLIC_GET_CACHE_TTLS.get(url.pathname);
-  const cacheable=req.method==="GET"&&env.PUBLIC_ACCESS_ENABLED==="true"&&cacheTtl&&!req.headers.has("Authorization")&&!req.headers.has("Cookie");
+  const publicCacheEnabled=env.PUBLIC_ACCESS_ENABLED==="true"&&!req.headers.has("Authorization")&&!req.headers.has("Cookie");
+  if(req.method!=="GET"&&publicCacheEnabled){
+    const response=await route(req,env);
+    if(response.status>=200&&response.status<300){
+      try{
+        const cache=caches.default;
+        // Invalidate the dashboard's canonical GET keys after a successful write so
+        // category/import/test changes become visible immediately, not after the TTL.
+        const keys=["/api/inventory","/api/categories","/api/results?limit=2000","/api/jobs",
+          "/api/compliance/posture","/api/compliance/assessments","/api/exceptions",
+          "/api/compliance/changes","/api/audit-events"];
+        await Promise.all(keys.map(path=>cache.delete(new Request(new URL(path,url.origin).toString(),{method:"GET"}))));
+      }catch(e){console.warn("ZTSA edge cache invalidation unavailable",e?.message||e);}
+    }
+    return applyOriginPolicy(response,req,env);
+  }
+  const cacheable=req.method==="GET"&&publicCacheEnabled&&cacheTtl;
   if(!cacheable)return applyOriginPolicy(await route(req,env),req,env);
   let cache,key;
   try{
