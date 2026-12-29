@@ -1275,3 +1275,21 @@ tbody tr:hover{background:#f0f7ff}
 .page.module-view-network #networkTrafficPanel .section-heading,.page.module-view-tls #tlsInspectorPanel .section-heading{align-items:flex-start!important;flex-wrap:wrap!important;}
 .page.module-view-network #networkCaptureStatus,.page.module-view-tls #tlsCaptureStatus{max-width:100%;font-size:11px;}
 @media(max-width:999px){.page.module-view-network,.page.module-view-tls,.page.module-view-health{overflow:visible!important;height:auto!important;}.page.module-view-network #networkTrafficPanel .tablewrap,.page.module-view-tls #tlsInspectorPanel .tablewrap{max-height:65vh!important;}}
+
+
+/* Module isolation: every sidebar destination owns its own visible panel set. */
+@media screen and (min-width:1000px) and (min-height:500px){
+ .page.module-view-overview,.page.module-view-reputation,.page.module-view-inventory,.page.module-view-reports,.page.module-view-admin{display:block!important;overflow-y:auto!important;overflow-x:hidden!important;height:100%!important;min-height:0!important;padding:0 8px 18px!important;}
+ .page.module-view-overview>.module-page-heading,.page.module-view-reputation>.module-page-heading,.page.module-view-inventory>.module-page-heading,.page.module-view-reports>.module-page-heading,.page.module-view-admin>.module-page-heading{display:block!important;height:auto!important;min-height:0!important;margin:4px 0 12px!important;padding:8px 4px 12px!important;overflow:visible!important;}
+ .page.module-view-overview>.panel[data-module="overview"],.page.module-view-reputation>.panel[data-module="reputation"],.page.module-view-inventory>.panel[data-module="inventory"],.page.module-view-reports>.panel[data-module="reports"],.page.module-view-admin>details[data-module="admin"]{display:block!important;flex:none!important;width:100%!important;max-width:none!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0 0 14px!important;padding:16px!important;}
+ .page.module-view-inventory>.panel[data-module="inventory"] .tablewrap,.page.module-view-reports>.panel[data-module="reports"] .tablewrap,.page.module-view-admin>details[data-module="admin"] .tablewrap{max-height:calc(100vh - 280px)!important;overflow:auto!important;}
+ .page.module-view-admin>details[data-module="admin"]>section.panel{display:block!important;width:100%!important;max-width:none!important;margin:0 0 12px!important;}
+ .page.module-view-admin>details[data-module="admin"]>summary{position:sticky;top:0;z-index:2;background:#fff;padding:10px;border-radius:8px;}
+ .page.module-view-health>.module-page-heading{display:block!important;}
+}
+@media screen and (max-width:999px){
+ .page.module-view-overview,.page.module-view-reputation,.page.module-view-inventory,.page.module-view-reports,.page.module-view-admin{display:block!important;overflow:visible!important;height:auto!important;min-height:0!important;padding:0 4px 18px!important;}
+ .page.module-view-overview>.module-page-heading,.page.module-view-reputation>.module-page-heading,.page.module-view-inventory>.module-page-heading,.page.module-view-reports>.module-page-heading,.page.module-view-admin>.module-page-heading{display:block!important;height:auto!important;min-height:0!important;margin:8px 0 12px!important;overflow:visible!important;}
+ .page.module-view-overview>.panel[data-module="overview"],.page.module-view-reputation>.panel[data-module="reputation"],.page.module-view-inventory>.panel[data-module="inventory"],.page.module-view-reports>.panel[data-module="reports"],.page.module-view-admin>details[data-module="admin"]{display:block!important;width:100%!important;max-width:none!important;overflow:visible!important;margin:0 0 12px!important;}
+ .page.module-view-admin>details[data-module="admin"]>section.panel{display:block!important;width:100%!important;}
+}
