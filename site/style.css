@@ -2052,3 +2052,17 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 
 /* Explicitly keep the redesigned Security Overview dashboard visible; legacy compact layout hides generic panels. */
 .page.module-view-overview > .panel.security-dashboard[data-module="overview"]:not([hidden]){display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;flex:none!important;width:100%!important;max-width:none!important;height:auto!important;min-height:320px!important;max-height:none!important;overflow:visible!important;margin:0 0 14px!important;padding:18px!important;}
+
+
+/* Restore module panels on short desktop viewports: the compact access-test rule must not hide other workspaces. */
+@media screen and (min-width:1000px) and (max-height:499px){
+ .page.module-view-reputation > .panel.reputation-panel[data-module="reputation"]:not([hidden]),
+ .page.module-view-reports > .panel.inventory-panel[data-module="reports"]:not([hidden]),
+ .page.module-view-inventory > .panel[data-module="inventory"]:not([hidden]){
+  display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;flex:none!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0 0 12px!important;padding:14px!important;
+ }
+ .page.module-view-inventory > .panel.taxonomy-panel[data-module="inventory"]:not([hidden]),
+ .page.module-view-inventory > .panel.global-sync-panel[data-module="inventory"]:not([hidden]){display:block!important;}
+ .page.module-view-reputation > .panel.reputation-panel .tablewrap,
+ .page.module-view-reports > .panel.inventory-panel .tablewrap{max-height:calc(100vh - 250px)!important;overflow:auto!important;}
+}
