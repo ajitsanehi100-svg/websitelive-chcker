@@ -47,6 +47,11 @@
   <section class="attack-surface-module" data-module="attack-surface" id="attackSurfaceModule">
     <div class="attack-hero"><div><span class="attack-eyebrow">AISecure · EXPOSURE MANAGEMENT</span><h2>External Attack Surface</h2><p>Discover approved public assets, assess exposure and review evidence-backed findings.</p></div><div class="attack-hero-icon">⌖</div></div>
     <div class="attack-mode-strip"><span><b>Mode</b> Both · Discovery + Safe Assessment</span><span><b>Targets</b> Both · Domains + Public IPs / APIs</span><span class="attack-safe-label">Non-destructive checks only</span></div>
+    <section class="attack-panel attack-auth-panel" id="attackAuthPanel">
+      <div class="attack-panel-heading"><div><h3>Secure EASM sign-in</h3><p>External Attack Surface is restricted to organisation Owners, Admins and Security Reviewers.</p></div><span class="attack-step">ACCESS CONTROL</span></div>
+      <div class="toolbar"><input id="attackLoginEmail" type="email" autocomplete="username" placeholder="Organisation work email"><input id="attackLoginPassword" type="password" autocomplete="current-password" placeholder="Password"><button id="attackLogin" type="button" class="primary">Sign in to EASM</button><button id="attackLogout" type="button" class="secondary" hidden>Sign out</button></div>
+      <p id="attackAuthStatus" class="attack-status" aria-live="polite">Sign in with your AISecure organisation account to access authorised targets and findings.</p>
+    </section>
     <section class="attack-panel">
       <div class="attack-panel-heading"><div><h3>Register authorised targets</h3><p>Enter one target per line. Only assets you own or have written permission to assess.</p></div><span class="attack-step">01 · SCOPE</span></div>
       <label for="attackTargets">Domains, public IPs or API URLs</label>
