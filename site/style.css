@@ -1824,3 +1824,26 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
  .quickstart-duration-control,.quickstart-duration-control #tabDuration{grid-column:1!important;width:120px!important;min-width:120px!important;max-width:120px!important}
  .quickstart-controls #overviewStart{grid-column:2!important;grid-row:2!important}
 }
+
+
+/* Category picker must float above the action toolbar while it is open. */
+.overview-panel{position:relative!important;overflow:visible!important;isolation:isolate!important}
+.inventory-test-filters{position:relative!important;z-index:20!important;display:grid!important;grid-template-columns:minmax(260px,460px) 150px minmax(0,1fr)!important;align-items:end!important;gap:8px 14px!important}
+.category-picker-wrap{position:relative!important;z-index:30!important;min-width:0!important}
+.category-picker{position:relative!important;z-index:31!important}
+.category-picker[open]{z-index:1000!important}
+.category-picker-menu{position:absolute!important;z-index:1001!important;top:calc(100% + 6px)!important;left:0!important;width:min(380px, min(85vw, 100%))!important;max-width:380px!important;max-height:min(320px,55vh)!important;overflow:hidden!important;background:#fff!important;box-shadow:0 18px 42px rgba(8,39,82,.25)!important;border:1px solid #b9cee9!important;border-radius:11px!important}
+.category-picker-options{max-height:min(245px,42vh)!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+.category-picker-actions{position:sticky!important;top:0!important;z-index:2!important;background:#f5f9ff!important}
+.run-meta-row,.selection-help,.audit-toolbar.reference-toolbar,#progress{position:relative!important;z-index:1!important}
+.audit-toolbar.reference-toolbar{margin-top:5px!important}
+@media(max-width:1100px){
+ .inventory-test-filters{grid-template-columns:minmax(220px,1fr) 140px!important}
+ .category-picker-menu{width:min(380px,85vw)!important}
+}
+@media(max-width:760px){
+ .inventory-test-filters{grid-template-columns:minmax(0,1fr) 125px!important}
+ .inventory-duration-control,.inventory-test-filters #inventoryTabDuration{width:125px!important;min-width:125px!important;max-width:125px!important}
+ .category-picker-menu{width:min(340px,86vw)!important;max-height:250px!important}
+ .category-picker-options{max-height:185px!important}
+}
