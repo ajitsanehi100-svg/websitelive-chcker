@@ -17,6 +17,7 @@ jobs:
           node --check app.js
           node --check cloud-app.js
           node --check site/cloud-app.js
+          node --check site/attack-surface.js
           node --check background.js
           node --check dashboard.js
           node --check auth.js
@@ -36,7 +37,7 @@ jobs:
         run: |
           npm install --no-save wrangler
           npx wrangler d1 migrations apply ztsa-auditor-db --local --config cloud/wrangler.toml
-          npx wrangler d1 execute ztsa-auditor-db --local --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('organizations','agents','agent_pair_codes','audit_job_items','audit_results') ORDER BY name;" --config cloud/wrangler.toml
+          npx wrangler d1 execute ztsa-auditor-db --local --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('organizations','agents','agent_pair_codes','audit_job_items','audit_results','attack_scopes','attack_scans','attack_assets','attack_findings') ORDER BY name;" --config cloud/wrangler.toml
       - name: Validate extension manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - name: Validate authentication migration files
