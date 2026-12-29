@@ -487,6 +487,40 @@ $("loadStarterInventory").onclick=async()=>{
 };
 $("cloudConnect")?.remove();
 $("cloudDisconnect")?.remove();
+const setHealthCard=(id,detailId,state,detail,kind="pending")=>{
+ const stateEl=$(id),detailEl=$(detailId);if(!stateEl||!detailEl)return;
+ stateEl.textContent=state;stateEl.className="health-state "+kind;detailEl.textContent=detail;
+};
+$("runHealthStatus").onclick=async()=>{
+ const button=$("runHealthStatus");button.disabled=true;
+ $("healthStatusMessage").textContent="Checking Cloud API and D1 connection…";
+ setHealthCard("healthApiState","healthApiDetail","Checking…","Requesting /api/health");
+ setHealthCard("healthDbState","healthDbDetail","Checking…","Waiting for database probe");
+ try{
+  const started=performance.now();
+  const response=await fetch(apiBase+"/api/health",{method:"GET",mode:"cors",cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  const elapsed=Math.round(performance.now()-started);
+  const apiOk=response.ok&&data.ok===true;
+  setHealthCard("healthApiState","healthApiDetail",apiOk?"Online":"Error","HTTP "+response.status+" · "+elapsed+" ms",apiOk?"good":"bad");
+  const dbOk=data.database==="connected";
+  const dbState=dbOk?"Connected":data.database==="quota_exceeded"?"Read quota reached":"Unavailable";
+  const dbDetail=data.error||data.database||"No database status returned";
+  setHealthCard("healthDbState","healthDbDetail",dbState,dbDetail,dbOk?"good":"bad");
+  if(data.retry_at)$("healthStatusMessage").textContent="D1 daily read limit reached. Retry after "+new Date(data.retry_at).toLocaleString()+". Existing data is unchanged.";
+  else $("healthStatusMessage").textContent=apiOk&&dbOk?"Cloud API and D1 are responding normally.":"Health check failed: "+(data.error||data.database||("HTTP "+response.status));
+ }catch(e){
+  setHealthCard("healthApiState","healthApiDetail","Unreachable",e.message,"bad");
+  setHealthCard("healthDbState","healthDbDetail","Not verified","API connection failed","bad");
+  $("healthStatusMessage").textContent="Could not reach Cloud API: "+e.message;
+ }finally{
+  $("healthLastChecked").textContent=new Date().toLocaleTimeString();
+  const ext=window.ZTSAExtension;
+  if(ext?.isConnected())setHealthCard("healthExtensionState","healthExtensionDetail","Connected","Extension bridge detected","good");
+  else setHealthCard("healthExtensionState","healthExtensionDetail","Not detected","Enable the AISecure Chrome extension","bad");
+  button.disabled=false;
+ }
+};
 $("runCloudTest").onclick=async()=>{
  const lines=[...new Set($("cloudTestUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean))].slice(0,20);
  if(!lines.length){$("cloudTestStatus").textContent="Enter at least one valid HTTP or HTTPS URL.";return;}
