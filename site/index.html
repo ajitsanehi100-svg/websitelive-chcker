@@ -65,15 +65,34 @@
     <div class="status-tile inventory-status-tile"><span class="status-tile-icon">▤</span><div><h2>URL Inventory</h2><p id="inventoryCount">Cloud-managed website repository</p></div></div>
     <div class="status-tile pairing-status-tile"><span class="status-tile-icon">✓</span><div><h2>Last Scan</h2><p id="lastScanDisplay">No scan recorded yet</p><span id="pairCodeDisplay" hidden>Chrome extension auto-connect: waiting for detection</span></div></div>
   </section>
-  <section class="panel" data-module="overview">
-    <div class="overview-cloud-status"><div class="status-tile cloud-status-tile"><span class="status-tile-icon">☁</span><div><h2>Cloud Workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare D1…</p><p id="signedInAs" class="muted">Public workspace</p></div><span class="status-pill">● Online</span></div></div>
-    <div class="section-heading"><div><h2>Security posture dashboard</h2><p>Audit result summary by URL category. Select a category to view its live audit counts.</p></div></div>
-    <div class="toolbar dashboard-category-toolbar">
-      <label for="dashboardCategory">URL category</label>
-      <select id="dashboardCategory" aria-label="Filter dashboard audit results by URL category"><option value="">All categories</option></select>
-      <span id="dashboardCategoryCount" class="muted" aria-live="polite">Showing all categories</span>
+  <section class="panel security-dashboard" data-module="overview">
+    <div class="dashboard-topline">
+      <div><span class="dashboard-eyebrow">SECURITY OPERATIONS</span><h2>Security posture overview</h2><p>Live inventory coverage and latest browser audit outcomes in one place.</p></div>
+      <div class="dashboard-actions"><button type="button" class="secondary" id="refreshSecurityDashboard">↻ Refresh view</button><button type="button" data-module-target="access">▶ Open Website Access Test</button></div>
     </div>
-    <div class="metrics" id="metrics"></div>
+    <div class="dashboard-workspace-row">
+      <div class="dashboard-workspace-card"><span class="dashboard-mini-icon">☁</span><div><strong>Cloud Workspace</strong><span id="cloudStatus" role="status">Connecting to Cloudflare D1…</span><small id="signedInAs">Public workspace</small></div><span class="status-pill">● Workspace</span></div>
+      <div class="dashboard-workspace-card"><span class="dashboard-mini-icon">◎</span><div><strong>Browser agent</strong><span id="extensionDashboardStatus">Checking extension connection…</span><small>Chrome extension bridge</small></div></div>
+      <div class="dashboard-workspace-card"><span class="dashboard-mini-icon">◷</span><div><strong>Last recorded scan</strong><span id="dashboardLastScan">No scan recorded yet</span><small>Most recent saved result</small></div></div>
+    </div>
+    <div class="dashboard-section-heading"><div><h3>Audit status snapshot</h3><p>Counts reflect the latest saved result for each inventory URL.</p></div>
+      <div class="dashboard-filter"><label for="dashboardCategory">Scope</label><select id="dashboardCategory" aria-label="Filter dashboard audit results by URL category"><option value="">All categories</option></select></div>
+    </div>
+    <div class="metrics dashboard-metrics" id="metrics"></div>
+    <div class="dashboard-visual-grid">
+      <div class="dashboard-visual-card"><div class="dashboard-card-heading"><div><h3>Inventory coverage</h3><p>Tested versus not-yet-tested URLs</p></div><span id="dashboardCoveragePercent" class="dashboard-big-number">0%</span></div>
+        <div class="coverage-track" role="img" aria-label="Inventory testing coverage"><span id="dashboardCoverageBar"></span></div>
+        <div class="coverage-legend"><span><i class="legend-tested"></i><b id="dashboardTestedCount">0</b> Tested</span><span><i class="legend-pending"></i><b id="dashboardPendingCount">0</b> Not tested</span></div>
+        <div class="dashboard-footnote" id="dashboardCategoryCount">Showing all categories</div>
+      </div>
+      <div class="dashboard-visual-card"><div class="dashboard-card-heading"><div><h3>Result distribution</h3><p>Latest status across selected URLs</p></div><span class="dashboard-chart-icon">◒</span></div>
+        <div id="dashboardStatusBars" class="dashboard-status-bars"></div>
+      </div>
+    </div>
+    <div class="dashboard-bottom-grid">
+      <div class="dashboard-visual-card"><div class="dashboard-card-heading"><div><h3>Category inventory</h3><p>Largest URL groups in the selected scope</p></div></div><div id="dashboardCategoryList" class="dashboard-category-list"></div></div>
+      <div class="dashboard-visual-card"><div class="dashboard-card-heading"><div><h3>Recent audit activity</h3><p>Latest saved website checks</p></div></div><div id="dashboardRecentActivity" class="dashboard-recent-list"></div></div>
+    </div>
   </section>
 
   <section class="setup-cards" data-module="access">
