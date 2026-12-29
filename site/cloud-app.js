@@ -395,7 +395,7 @@ async function startAudit(list=null,category=""){
  if(activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running"))throw new Error("A live audit is already running. Stop it before starting another.");
  await waitForExtensionReady();
  await applyTabDuration();
- const categorySet=Array.isArray(category)?new Set(category):null;
+ const categorySet=Array.isArray(category)&&category.length?new Set(category):null;
  const source=Array.isArray(list)?list:items.filter(x=>categorySet?categorySet.has(x.category):(!category||x.category===category));
  const payload=source.map(x=>({name:x.name,category:x.category,url:x.url})).filter(x=>x.url);
  if(!payload.length)throw new Error("No URLs available to test.");
