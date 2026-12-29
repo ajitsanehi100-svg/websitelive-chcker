@@ -462,6 +462,58 @@ async function route(req,env){
     await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"workspace-user",identity.role||"workspace","ATTACK_SURFACE_SCAN_COMPLETED","attack_scan",scanId,JSON.stringify({targets:scopes.results.length,findings:findings.length,checks:"DNS and HTTP HEAD only"})).run();
     return json({ok:true,scan_id:scanId,status:"completed",targets:scopes.results.length,findings:findings.length,message:"Safe DNS and HTTP baseline assessment completed. This is not an exploit test or a full port scan."},201);
   }
+  // EASM Phase 2: passive brand, breach and exposed-service intelligence.
+  if(p==="/api/attack-intelligence"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req);
+    if(b.authorised!==true)return json({error:"Confirm that intelligence checks are within your authorised scope."},400);
+    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 50").bind(orgId).all();
+    const assets=await env.DB.prepare("SELECT id,scope_id,asset,asset_type,metadata_json FROM attack_assets WHERE organization_id=? ORDER BY last_observed_at DESC LIMIT 500").bind(orgId).all();
+    if(!scopes.results.length)return json({error:"Register authorised domains or public IPs first."},400);
+    const scanId=id(),findings=[],sources={openphish:"not_checked",hibp:env.HIBP_API_KEY?"configured":"not_configured",shodan:env.SHODAN_API_KEY?"configured":"not_configured"};
+    const dns=async(host)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type=A",{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(4500)});if(!r.ok)return[];const d=await r.json();return(d.Answer||[]).map(x=>String(x.data||"")).filter(x=>/^\d{1,3}(?:\.\d{1,3}){3}$/.test(x)).slice(0,5);}catch{return[];}};
+    let feedHosts=new Set();
+    try{const r=await fetch("https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt",{signal:AbortSignal.timeout(8000),headers:{"User-Agent":"AISecure-EASM-Threat-Intel/1.0"}});if(r.ok){const txt=await r.text();feedHosts=new Set(txt.split(/\r?\n/).slice(0,100000).map(line=>{try{return new URL(line.trim()).hostname.toLowerCase();}catch{return"";}}).filter(Boolean));sources.openphish="available";}else sources.openphish="unavailable";}catch{sources.openphish="unavailable";}
+    const candidateSet=new Set();
+    for(const s of scopes.results.filter(x=>x.target_type==="domain")){
+      const labels=s.target.split("."),root=labels[0],suffix=labels.slice(1).join(".");
+      if(root.length<4)continue;
+      const variants=new Set();
+      variants.add(root.slice(0,1)+"-"+root.slice(1));
+      variants.add(root+"-secure");variants.add("secure-"+root);
+      variants.add(root+"-login");variants.add(root+"support");
+      for(let i=1;i<Math.min(root.length-1,6);i++)variants.add(root.slice(0,i)+root.slice(i+1));
+      for(const v of variants){const host=(v+"."+suffix).toLowerCase();if(host!==s.target&&host.length<=253)candidateSet.add(JSON.stringify({host,parent:s.target,scope_id:s.id}));}
+    }
+    const candidates=[...candidateSet].slice(0,100).map(x=>JSON.parse(x));
+    for(const item of candidates){
+      const ips=await dns(item.host);if(!ips.length)continue;
+      const asset=assets.results.find(x=>x.scope_id===item.scope_id);
+      if(feedHosts.has(item.host)){
+        if(asset)findings.push({asset_id:asset.id,title:"Lookalike domain matched OpenPhish feed",severity:"high",confidence:"confirmed",evidence_json:JSON.stringify({candidate_domain:item.host,parent_domain:item.parent,feed:"OpenPhish public feed",dns_a:ips}),remediation:"Escalate to brand protection and registrar/hosting abuse channels. Validate ownership and preserve feed evidence before takedown."});
+      }else if(asset){
+        findings.push({asset_id:asset.id,title:"Potential brand-impersonation domain resolves in public DNS",severity:"medium",confidence:"potential",evidence_json:JSON.stringify({candidate_domain:item.host,parent_domain:item.parent,dns_a:ips,source:"AISecure passive DNS typo-pattern heuristic",note:"Candidate only; ownership and malicious intent are not verified."}),remediation:"Manually verify the domain, certificate, page content and ownership. Do not classify as phishing solely because it resolves."});
+      }
+    }
+    if(sources.openphish==="available"){
+      for(const s of scopes.results){const host=s.target_type==="api"?(()=>{try{return new URL(s.target).hostname;}catch{return"";}})():s.target;if(feedHosts.has(host)){const asset=assets.results.find(x=>x.scope_id===s.id);if(asset)findings.push({asset_id:asset.id,title:"Authorised target appears in OpenPhish feed",severity:"critical",confidence:"confirmed",evidence_json:JSON.stringify({host,feed:"OpenPhish public feed",observed_at:new Date().toISOString()}),remediation:"Immediately validate whether the target is compromised or misclassified. Engage incident response and the feed provider; do not take destructive action based only on one feed."});}}
+    }
+    if(env.HIBP_API_KEY){
+      for(const s of scopes.results.filter(x=>x.target_type==="domain").slice(0,10)){
+        const asset=assets.results.find(x=>x.scope_id===s.id);if(!asset)continue;
+        try{const r=await fetch("https://haveibeenpwned.com/api/v3/breacheddomain/"+encodeURIComponent(s.target),{headers:{"hibp-api-key":env.HIBP_API_KEY,"user-agent":"AISecure-EASM-Exposure-Intelligence/1.0"},signal:AbortSignal.timeout(7000)});if(r.ok){const rows=await r.json();const count=Array.isArray(rows)?rows.length:0;if(count)findings.push({asset_id:asset.id,title:"Breach-exposed email identities reported for domain",severity:"high",confidence:"confirmed",evidence_json:JSON.stringify({domain:s.target,exposed_identity_count:count,source:"Have I Been Pwned domain search",raw_email_addresses_stored:false}),remediation:"Use the verified-domain breach portal to review affected identities securely. Force password resets where appropriate, revoke active sessions, enforce MFA and investigate reused credentials. AISecure does not store email addresses or passwords."});}else if(r.status===401||r.status===403)sources.hibp="configured_but_domain_verification_or_access_required";else sources.hibp="temporarily_unavailable";}catch{sources.hibp="temporarily_unavailable";}
+      }
+    }
+    if(env.SHODAN_API_KEY){
+      const ips=[...new Set(assets.results.flatMap(a=>{try{return JSON.parse(a.metadata_json||"{}").dns?.A||[];}catch{return[];}}))].slice(0,10);
+      for(const ip of ips){const asset=assets.results.find(a=>{try{return(JSON.parse(a.metadata_json||"{}").dns?.A||[]).includes(ip);}catch{return false;}});if(!asset)continue;
+        try{const r=await fetch("https://api.shodan.io/shodan/host/"+encodeURIComponent(ip)+"?key="+encodeURIComponent(env.SHODAN_API_KEY),{signal:AbortSignal.timeout(7000)});if(r.ok){const d=await r.json(),ports=Array.isArray(d.ports)?d.ports:[];if(ports.length)findings.push({asset_id:asset.id,title:"Publicly indexed network services observed by Shodan",severity:ports.some(p=>[21,23,445,3389,5900,6379,9200].includes(p))?"high":"medium",confidence:"confirmed",evidence_json:JSON.stringify({ip,ports,hostnames:(d.hostnames||[]).slice(0,20),source:"Shodan host search",indexed_not_live_verified:true}),remediation:"Verify each exposed service against approved network architecture. Restrict unnecessary services, enforce source allowlists and MFA, patch exposed software, and confirm with the infrastructure owner."});}else sources.shodan="temporarily_unavailable";}catch{sources.shodan="temporarily_unavailable";}
+      }
+    }
+    await env.DB.prepare("INSERT INTO attack_scans(id,organization_id,mode,target_mode,status,total_targets,completed_targets,summary_json,created_by,completed_at) VALUES(?,?, 'both','both','completed',?,?,?, ?,CURRENT_TIMESTAMP)").bind(scanId,orgId,scopes.results.length,scopes.results.length,JSON.stringify({phase:"intelligence",sources,findings:findings.length}),identity.email||identity.name||"workspace-user").run();
+    for(const f of findings)await env.DB.prepare("INSERT INTO attack_findings(id,organization_id,scan_id,asset_id,title,severity,confidence,evidence_json,remediation) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,scanId,f.asset_id,f.title,f.severity,f.confidence,f.evidence_json,f.remediation).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"workspace-user",identity.role||"workspace","ATTACK_INTELLIGENCE_RUN","attack_scan",scanId,JSON.stringify({sources,findings:findings.length})).run();
+    return json({ok:true,scan_id:scanId,findings:findings.length,sources,brand_candidates_checked:candidates.length,message:"Passive threat-intelligence correlation completed. Candidate domains require analyst validation."},201);
+  }
   if(p==="/api/users"&&req.method==="GET"&&!agentPaths){
     if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view organization users"},403);
     const r=await env.DB.prepare("SELECT id,email,role,disabled,created_at FROM org_users WHERE organization_id=? ORDER BY created_at").bind(orgId).all();return json({users:r.results});
