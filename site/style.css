@@ -1924,3 +1924,8 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 @media(max-width:460px){
  .workspace-status-strip[data-module="overview"]{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* Module navigation must be able to hide overview-only workspace status cards. */
+.workspace-status-strip[data-module="overview"][hidden],
+#publicStatus[hidden]{display:none!important}
