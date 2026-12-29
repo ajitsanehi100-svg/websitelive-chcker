@@ -571,7 +571,7 @@ $("fileImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{co
 $("openNext").onclick=()=>{const map=latestByUrl(),x=items.find(i=>(map.get(i.url)?.status||"NOT TESTED")==="NOT TESTED");if(x)openManual(x.id);else $("progress").textContent="No untested URLs remain.";};
 $("startAll").onclick=()=>startAudit().then(showLiveOutput).catch(e=>$("progress").textContent="Live test could not start: "+e.message);
 $("startSelected").onclick=()=>{const list=items.filter(x=>selected.has(x.id)||selected.has(String(x.id)));if(list.length)startAudit(list).then(showLiveOutput).catch(e=>$("progress").textContent="Live test could not start: "+e.message);else $("progress").textContent="Select at least one URL.";};
-function showLiveOutput(){const panel=$("liveTestResultsPanel");if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});}}
+function showLiveOutput(){const panel=$("liveTestResultsPanel");if(panel){panel.hidden=false;panel.classList.add("live-output-open");panel.scrollIntoView({behavior:"smooth",block:"start"});}}
 $("viewLiveOutput").onclick=showLiveOutput;
 $("startCategory").onclick=()=>{const cat=$("categoryFilter").value;if(!cat){$("progress").textContent="Choose a category filter first.";return;}startAudit(null,cat).then(showLiveOutput).catch(e=>$("progress").textContent="Live test could not start: "+e.message);};
 $("cancelQueued").onclick=async()=>{if(stopInProgress)return;stopInProgress=true;const button=$("cancelQueued");button.disabled=true;button.textContent="Stopping…";let errors=[];try{const jobId=activeBrowserJobId||$("jobToCancel").value;if(jobId){try{await api("/api/jobs/stop",{method:"POST",body:JSON.stringify({job_id:jobId})});}catch(e){errors.push("Cloud queue: "+e.message);}}if(window.ZTSAExtension?.isConnected()){try{await window.ZTSAExtension.stopTest();}catch(e){errors.push("Chrome extension: "+e.message);}}activeBrowserJobId=null;await refresh({full:false});$("progress").textContent=errors.length?"Stop completed with warnings: "+errors.join(" | "):"STOPPED · Active browser tab closed · Remaining URLs cancelled. Saved results preserved.";}catch(e){$("progress").textContent="Stop failed: "+e.message;}finally{stopInProgress=false;button.textContent="Stop test";button.disabled=!jobs.some(x=>x.status==="queued"||x.status==="running");}};
@@ -614,12 +614,17 @@ $("resetResults").onclick=async()=>{
 
 const duration=$("tabDuration");
 if(duration){
- // Keep the legacy control for compatibility, but use immediate close by default.
- duration.value="0";
- localStorage.setItem("aisecureTabDuration","0");
- if(window.ZTSAExtension?.isConnected()){
-  window.ZTSAExtension.setTabDuration(0).catch(()=>{});
- }
+ const savedDuration=localStorage.getItem("aisecureTabDuration");
+ duration.value=["0","5","10","15","30","60"].includes(savedDuration)?savedDuration:"5";
+ localStorage.setItem("aisecureTabDuration",duration.value);
+ if(window.ZTSAExtension?.isConnected()) window.ZTSAExtension.setTabDuration(Number(duration.value)).catch(()=>{});
+ duration.addEventListener("change",()=>{
+  const seconds=Number(duration.value);
+  localStorage.setItem("aisecureTabDuration",String(seconds));
+  if(window.ZTSAExtension?.isConnected()) window.ZTSAExtension.setTabDuration(seconds).catch(()=>{});
+  const status=$("quickStartStatus");
+  if(status) status.textContent="Tab duration set to "+seconds+" second(s). This setting will be used for browser test tabs.";
+ });
 }
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 async function runQuickAudit(raw){
