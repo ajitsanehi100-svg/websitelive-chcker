@@ -1246,7 +1246,7 @@ tbody tr:hover{background:#f0f7ff}
  .live-results-panel td{padding:4px 5px!important;font-size:8px!important;line-height:1.15!important}
  .risk-signals{font-size:7px!important;max-width:120px!important}
  .rep-links a{font-size:7px!important;padding:1px 3px!important}
- .page>.panel:not(.overview-panel):not(.live-results-panel):not(.direct-cloud-panel):not(.security-dashboard),.page>.import-panel,.page>.category-management-panel{display:none!important}
+ .page:not([class*="module-view-"])>.panel:not(.overview-panel):not(.live-results-panel):not(.direct-cloud-panel):not(.security-dashboard),.page:not([class*="module-view-"])>.import-panel,.page:not([class*="module-view-"])>.category-management-panel{display:none!important}
 }
 @media screen and (min-width:1000px) and (max-height:499px){
  html,body{overflow:auto!important}
