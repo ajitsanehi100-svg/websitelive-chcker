@@ -11,7 +11,7 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","importCategory","reportCategoryFilter","inventoryCategoryFilter"]){
+ for(const id of ["newCategory","importCategory","reportCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.multiple?Array.from(e.selectedOptions).map(o=>o.value):e.value;
   e.innerHTML="";
   categories.forEach(c=>e.add(new Option(c,c)));
@@ -388,7 +388,8 @@ async function waitForExtensionReady(timeoutMs=20000){
  const status=$("extensionCommandStatus")?.textContent||"";
  throw new Error(status&&status!=="Extension detected. Connecting automatically to Cloudflare…"?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
 }
-function selectedInventoryCategories(){const e=$("inventoryCategoryFilter");return e?Array.from(e.selectedOptions).map(o=>o.value):[];}
+function selectedInventoryCategories(){return Array.from($("inventoryCategoryOptions")?.querySelectorAll("input[type=checkbox]:checked")||[]).map(o=>o.value);}
+function updateInventoryCategoryPicker(){const count=selectedInventoryCategories().length,summary=$("inventoryCategorySummary"),hint=$("inventoryCategoryHint"),all=$("selectAllInventoryCategories");if(summary)summary.textContent=count?count+" categor"+(count===1?"y":"ies")+" selected":"All categories";if(hint)hint.textContent=count?count+" selected categories · only matching URLs will be tested":"All categories will be tested unless you select specific categories.";if(all)all.textContent=count===categories.length&&count?"All selected":"Select all";}
 async function applyTabDuration(){const value=Number($("tabDuration")?.value??$("inventoryTabDuration")?.value??5);const seconds=[0,5,10,15,30,60].includes(value)?value:5;localStorage.setItem("aisecureTabDuration",String(seconds));if(window.ZTSAExtension?.isConnected())await window.ZTSAExtension.setTabDuration(seconds);return seconds;}
 async function startAudit(list=null,category=""){
  if(activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running"))throw new Error("A live audit is already running. Stop it before starting another.");
@@ -619,8 +620,9 @@ const duration=$("tabDuration"),inventoryDuration=$("inventoryTabDuration");
 const savedDuration=localStorage.getItem("aisecureTabDuration");
 const initialDuration=["0","5","10","15","30","60"].includes(savedDuration)?savedDuration:"5";
 [duration,inventoryDuration].filter(Boolean).forEach(control=>{control.value=initialDuration;control.addEventListener("change",()=>{const seconds=control.value;[duration,inventoryDuration].filter(Boolean).forEach(other=>other.value=seconds);localStorage.setItem("aisecureTabDuration",seconds);if(window.ZTSAExtension?.isConnected())window.ZTSAExtension.setTabDuration(Number(seconds)).catch(()=>{});const status=$("quickStartStatus");if(status)status.textContent="Tab duration set to "+seconds+" second(s) for all browser testing.";});});
-$("inventoryCategoryFilter")?.addEventListener("change",()=>{const count=selectedInventoryCategories().length;$("startCategory").textContent=count?"▶ Live test "+count+" selected categor"+(count===1?"y":"ies"):"▶ Live test all categories";const hint=$("inventoryCategoryHint");if(hint)hint.textContent=count?count+" categor"+(count===1?"y":"ies")+" selected · only matching inventory URLs will be tested":"No category selected = all categories · Use Ctrl/⌘ to choose multiple";const all=$("selectAllInventoryCategories");if(all)all.textContent=count===categories.length&&count?"Clear selection":"Select all categories";});
-$("selectAllInventoryCategories")?.addEventListener("click",()=>{const select=$("inventoryCategoryFilter");if(!select)return;const all=selectedInventoryCategories().length===categories.length&&categories.length>0;Array.from(select.options).forEach(o=>o.selected=!all);select.dispatchEvent(new Event("change",{bubbles:true}));});
+$("inventoryCategoryOptions")?.addEventListener("change",()=>{const count=selectedInventoryCategories().length;$("startCategory").textContent=count?"▶ Live test "+count+" selected categor"+(count===1?"y":"ies"):"▶ Live test all categories";updateInventoryCategoryPicker();});
+$("selectAllInventoryCategories")?.addEventListener("click",()=>{$("inventoryCategoryOptions")?.querySelectorAll("input[type=checkbox]").forEach(o=>o.checked=true);$("startCategory").textContent="▶ Live test all categories";updateInventoryCategoryPicker();});
+$("clearInventoryCategories")?.addEventListener("click",()=>{$("inventoryCategoryOptions")?.querySelectorAll("input[type=checkbox]").forEach(o=>o.checked=false);$("startCategory").textContent="▶ Live test all categories";updateInventoryCategoryPicker();});
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 async function runQuickAudit(raw){
  const status=$("quickStartStatus");
