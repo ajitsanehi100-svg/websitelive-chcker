@@ -11,9 +11,9 @@ async function api(path,options={}){
 }
 function setConnected(ok,msg){$("cloudStatus").textContent=msg;["add","fileImport","openNext","startAll","startSelected","startCategory","syncGlobalInventory","unsyncGlobalInventory","export","saveCompliance","savePolicies","createException","cancelQueued","loadStarterInventory","exportJson","createUser","addCategory","deleteCategory","moveSelectedUrls","taxonomyAddSelected","taxonomySyncSource","taxonomyUnsyncSource"].forEach(id=>{const e=$(id);if(e)e.disabled=!ok});}
 function fillCategories(){
- for(const id of ["newCategory","categoryFilter","importCategory","reportCategoryFilter","inventoryCategoryFilter"]){
+ for(const id of ["newCategory","importCategory","reportCategoryFilter","inventoryCategoryFilter"]){
   const e=$(id);if(!e)continue;const v=e.multiple?Array.from(e.selectedOptions).map(o=>o.value):e.value;
-  e.innerHTML=id==="categoryFilter"?'<option value="">All categories</option>':"";
+  e.innerHTML="";
   categories.forEach(c=>e.add(new Option(c,c)));
   if(e.multiple){for(const option of e.options)option.selected=Array.isArray(v)&&v.includes(option.value);}else if(v)e.value=v;
  }
@@ -619,7 +619,8 @@ const duration=$("tabDuration"),inventoryDuration=$("inventoryTabDuration");
 const savedDuration=localStorage.getItem("aisecureTabDuration");
 const initialDuration=["0","5","10","15","30","60"].includes(savedDuration)?savedDuration:"5";
 [duration,inventoryDuration].filter(Boolean).forEach(control=>{control.value=initialDuration;control.addEventListener("change",()=>{const seconds=control.value;[duration,inventoryDuration].filter(Boolean).forEach(other=>other.value=seconds);localStorage.setItem("aisecureTabDuration",seconds);if(window.ZTSAExtension?.isConnected())window.ZTSAExtension.setTabDuration(Number(seconds)).catch(()=>{});const status=$("quickStartStatus");if(status)status.textContent="Tab duration set to "+seconds+" second(s) for all browser testing.";});});
-$("inventoryCategoryFilter")?.addEventListener("change",()=>{const count=selectedInventoryCategories().length;$("startCategory").textContent=count?"▶ Live test "+count+" selected categor"+(count===1?"y":"ies"):"▶ Live test all categories";});
+$("inventoryCategoryFilter")?.addEventListener("change",()=>{const count=selectedInventoryCategories().length;$("startCategory").textContent=count?"▶ Live test "+count+" selected categor"+(count===1?"y":"ies"):"▶ Live test all categories";const hint=$("inventoryCategoryHint");if(hint)hint.textContent=count?count+" categor"+(count===1?"y":"ies")+" selected · only matching inventory URLs will be tested":"No category selected = all categories · Use Ctrl/⌘ to choose multiple";const all=$("selectAllInventoryCategories");if(all)all.textContent=count===categories.length&&count?"Clear selection":"Select all categories";});
+$("selectAllInventoryCategories")?.addEventListener("click",()=>{const select=$("inventoryCategoryFilter");if(!select)return;const all=selectedInventoryCategories().length===categories.length&&categories.length>0;Array.from(select.options).forEach(o=>o.selected=!all);select.dispatchEvent(new Event("change",{bubbles:true}));});
 $("selectMatching").onclick=()=>{const lines=$("specificUrls").value.split(/\r?\n/).map(x=>normalize(x)).filter(Boolean);const wanted=new Set(lines);items.filter(x=>wanted.has(normalize(x.url))).forEach(x=>selected.add(x.id));render();$("specificStatus").textContent="Selected "+selected.size+" matching inventory URL(s).";};
 async function runQuickAudit(raw){
  const status=$("quickStartStatus");
@@ -710,7 +711,7 @@ $("moveSelectedUrls").onclick=async()=>{
  }catch(e){$("moveSelectedStatus").textContent="Move failed: "+e.message;}
  finally{button.disabled=!userSession;}
 };
-$("search").oninput=render;$("reportCategoryFilter").onchange=render;$("categoryFilter").onchange=render;$("statusFilter").onchange=render;
+$("search").oninput=render;$("reportCategoryFilter").onchange=render;$("statusFilter").onchange=render;
 $("selectVisible").onclick=()=>filtered().forEach(x=>selected.add(x.id))||render();
 $("clearSelection").onclick=()=>{selected.clear();render();};
 $("dashboardCategory").onchange=renderDashboard;
