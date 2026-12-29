@@ -364,7 +364,7 @@ async function route(req,env){
     const rawRole=String(identity.role||"viewer").toLowerCase();
     const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
     const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
-    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans","/api/attack-intelligence"];
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
