@@ -455,6 +455,14 @@ async function route(req,env){
     }
     await env.DB.prepare("INSERT INTO attack_scans(id,organization_id,mode,target_mode,status,total_targets,completed_targets,summary_json,created_by,completed_at) VALUES(?,?,?,?,'completed',?,?,?, ?,CURRENT_TIMESTAMP)").bind(scanId,orgId,"both","both",scopes.results.length,scopes.results.length,JSON.stringify({finding_count:findings.length,check_type:"non-destructive DNS and single-hop HTTP HEAD"}),identity.email||identity.name||"workspace-user").run();
     for(const a of assetRows){
+      const prior=await env.DB.prepare("SELECT id,metadata_json FROM attack_assets WHERE organization_id=? AND asset=?").bind(orgId,a.asset).first();
+      if(prior){
+        let before={},after={};try{before=JSON.parse(prior.metadata_json||"{}");after=JSON.parse(a.metadata_json||"{}");}catch{}
+        const oldA=(before.dns?.A||[]).slice().sort().join(","),newA=(after.dns?.A||[]).slice().sort().join(",");
+        if(oldA&&newA&&oldA!==newA)findings.push({asset_id:a.id,title:"Behavioural correlation: public DNS A-record set changed",severity:"medium",confidence:"confirmed",evidence_json:JSON.stringify({previous:before.dns?.A||[],current:after.dns?.A||[],observed_at:started}),remediation:"Validate the DNS change against an approved change record and confirm that new IP addresses belong to the expected hosting provider."});
+        const oldStatus=before.http?.status||null,newStatus=after.http?.status||null;
+        if(oldStatus&&newStatus&&oldStatus!==newStatus)findings.push({asset_id:a.id,title:"Behavioural correlation: HTTP response status changed",severity:"low",confidence:"confirmed",evidence_json:JSON.stringify({previous_status:oldStatus,current_status:newStatus,observed_at:started}),remediation:"Review application deployment, origin health, WAF and CDN changes around the observation time."});
+      }
       await env.DB.prepare("INSERT INTO attack_assets(id,organization_id,scope_id,asset,asset_type,discovery_source,last_observed_at,metadata_json) VALUES(?,?,?,?,?,'authorised-scope-safe-probe',CURRENT_TIMESTAMP,?) ON CONFLICT(organization_id,asset) DO UPDATE SET last_observed_at=CURRENT_TIMESTAMP,metadata_json=excluded.metadata_json").bind(a.id,orgId,a.scope_id,a.asset,a.asset_type,a.metadata_json).run();
       const saved=await env.DB.prepare("SELECT id FROM attack_assets WHERE organization_id=? AND asset=?").bind(orgId,a.asset).first();
       for(const f of findings.filter(x=>x.asset_id===a.id))await env.DB.prepare("INSERT INTO attack_findings(id,organization_id,scan_id,asset_id,title,severity,confidence,evidence_json,remediation) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,scanId,saved.id,f.title,f.severity,f.confidence,f.evidence_json,f.remediation).run();
