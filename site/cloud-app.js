@@ -225,21 +225,29 @@ const tlsRefreshButton=document.getElementById("refreshTlsTelemetry");if(tlsRefr
 function renderDashboard(){
  const select=$("dashboardCategory"),previous=select.value;
  const countsByCategory=new Map();
- items.forEach(item=>countsByCategory.set(item.category||"Uncategorized",(countsByCategory.get(item.category||"Uncategorized")||0)+1));
+ items.forEach(item=>{const key=item.category||"Uncategorized";countsByCategory.set(key,(countsByCategory.get(key)||0)+1);});
  select.innerHTML='<option value="">All categories ('+items.length.toLocaleString()+' URLs)</option>'+
   [...countsByCategory.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([category,count])=>'<option value="'+esc(category)+'">'+esc(category)+' ('+count.toLocaleString()+' URLs)</option>').join("");
  if(previous&&countsByCategory.has(previous))select.value=previous;
- const category=select.value;
- const scopedItems=category?items.filter(item=>(item.category||"Uncategorized")===category):items;
- const counts={"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0};
- const map=latestByUrl();
- scopedItems.forEach(item=>{
-  const status=map.get(item.url)?.status||"NOT TESTED";
-  if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;
-  else counts["UNCONFIRMED"]++;
- });
- $("dashboardCategoryCount").textContent=(category?category+": ":"All categories: ")+scopedItems.length.toLocaleString()+" URL(s)";
- $("metrics").innerHTML=Object.entries(counts).map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString()+'</strong><span>'+label+'</span></div>').join("");
+ const category=select.value,scopedItems=category?items.filter(item=>(item.category||"Uncategorized")===category):items;
+ const counts={"ACCESS ALLOWED":0,"BLOCKED":0,"UNCONFIRMED":0,"NOT TESTED":0},map=latestByUrl();
+ scopedItems.forEach(item=>{const status=map.get(item.url)?.status||"NOT TESTED";if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;else counts.UNCONFIRMED++;});
+ const total=scopedItems.length,tested=total-counts["NOT TESTED"],pct=total?Math.round(tested/total*100):0;
+ $("dashboardCategoryCount").textContent=(category?category+": ":"All categories: ")+total.toLocaleString()+" URL(s)";
+ $("metrics").innerHTML=[["TOTAL URLS",total,"◫","total"],["ACCESS ALLOWED",counts["ACCESS ALLOWED"],"✓","allowed"],["BLOCKED",counts.BLOCKED,"⊘","blocked"],["UNCONFIRMED",counts.UNCONFIRMED,"!","unknown"]].map(([label,value,icon,kind])=>'<div class="dashboard-kpi '+kind+'"><span class="kpi-icon">'+icon+'</span><div><strong>'+Number(value).toLocaleString()+'</strong><span>'+label+'</span></div></div>').join("");
+ $("dashboardCoveragePercent").textContent=pct+"%";
+ $("dashboardCoverageBar").style.width=pct+"%";
+ $("dashboardTestedCount").textContent=tested.toLocaleString();
+ $("dashboardPendingCount").textContent=counts["NOT TESTED"].toLocaleString();
+ const palette={"ACCESS ALLOWED":"#15966a","BLOCKED":"#d94b55","UNCONFIRMED":"#d58b25","NOT TESTED":"#aab7c8"};
+ $("dashboardStatusBars").innerHTML=Object.entries(counts).map(([label,value])=>'<div class="status-bar-row"><div><span><i style="background:'+palette[label]+'"></i>'+label+'</span><b>'+value.toLocaleString()+'</b></div><div class="status-bar-track"><span style="width:'+(total?Math.round(value/total*100):0)+'%;background:'+palette[label]+'"></span></div></div>').join("");
+ const catRows=[...countsByCategory.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+ $("dashboardCategoryList").innerHTML=catRows.map(([name,count])=>'<div class="dashboard-category-row"><span title="'+esc(name)+'">'+esc(name)+'</span><b>'+count.toLocaleString()+'</b></div>').join("")||'<p class="dashboard-empty">No inventory categories available.</p>';
+ const recent=[...results].sort((a,b)=>String(b.tested_at||"").localeCompare(String(a.tested_at||""))).slice(0,5);
+ $("dashboardRecentActivity").innerHTML=recent.map(r=>{const status=String(r.status||"UNCONFIRMED"),kind=status==="ACCESS ALLOWED"?"allowed":status==="BLOCKED"?"blocked":"unknown";return '<div class="dashboard-activity-row"><span class="activity-dot '+kind+'"></span><div><strong>'+esc(r.name||r.url||"Website check")+'</strong><small>'+esc(r.tested_at?new Date(r.tested_at).toLocaleString():"Time unavailable")+'</small></div><span class="activity-status '+kind+'">'+esc(status)+'</span></div>';}).join("")||'<p class="dashboard-empty">No saved audit activity yet. Run a Website Access Test to populate this view.</p>';
+ const last=[...results].sort((a,b)=>String(b.tested_at||"").localeCompare(String(a.tested_at||"")))[0];
+ $("dashboardLastScan").textContent=last?.tested_at?new Date(last.tested_at).toLocaleString():"No scan recorded yet";
+ const ext=$("extensionDashboardStatus");if(ext){const connected=!!window.ZTSAExtension?.isConnected?.();ext.textContent=connected?"Connected":"Not detected";ext.className=connected?"dashboard-connected":"dashboard-disconnected";}
 }
 function websiteRisk(item,result){
  let score=0,signals=[];
