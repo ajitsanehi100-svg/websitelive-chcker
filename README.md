@@ -21,14 +21,15 @@ A Cloudflare-hosted organizational dashboard for URL inventory, expected-policy 
       0002_compliance.sql        Compliance framework assessment register
       0003_auth_and_jobs.sql     RBAC users, sessions, login attempts, job claims
       0004_compliance_enhancements.sql Policy, risk, evidence, exceptions, append-only audit events
+      0005_attack_surface.sql       Authorised EASM scopes, scans, assets and findings
 ```
 
 ## Cloudflare setup
 
 1. Confirm `cloud/wrangler.toml` binds D1 database `ztsa-auditor-db` to `DB` and uses the database ID configured for your account.
 2. In the Cloudflare Worker `ztsa-auditor-api`, add a Worker secret named `BOOTSTRAP_SECRET`. Generate a long random secret and do not put it in GitHub or frontend source.
-3. Before migrations, inspect the existing D1 schema. This project previously used legacy `audit_jobs` and `audit_results` tables. If `audit_jobs` has `total_urls/completed_urls` and `audit_results` has `website_id` instead of `organization_id`, run the two rename statements in `cloud/PREFLIGHT_LEGACY_SCHEMA.sql` first. This preserves the old tables as `legacy_audit_jobs` and `legacy_audit_results`; do not drop them. Do not run the rename statements if the tables already have the new organization schema.\n4. Apply migrations to the same D1 database bound to the API, in order: 0001, 0002, 0003, 0004. Use Wrangler D1 migrations or the D1 SQL console. Do not apply 0004 before 0001–0003.
-4. Deploy the API Worker using `cloud/wrangler.toml`, then deploy the static dashboard from the repository root.
+3. Before migrations, inspect the existing D1 schema. This project previously used legacy `audit_jobs` and `audit_results` tables. If `audit_jobs` has `total_urls/completed_urls` and `audit_results` has `website_id` instead of `organization_id`, run the two rename statements in `cloud/PREFLIGHT_LEGACY_SCHEMA.sql` first. This preserves the old tables as `legacy_audit_jobs` and `legacy_audit_results`; do not drop them. Do not run the rename statements if the tables already have the new organization schema.\n4. Apply migrations to the same D1 database bound to the API, in order: 0001, 0002, 0003, 0004, 0005. Use Wrangler D1 migrations or the D1 SQL console. Do not skip or reorder migrations.
+5. Deploy the API Worker using `cloud/wrangler.toml`, then deploy the static dashboard from the repository root.
 5. Open the dashboard. Expand First-time workspace setup, enter the API URL, the Worker secret, organization name, initial Admin email and a password of at least 12 characters. The bootstrap secret is not stored in browser local storage.
 6. Sign in with the Admin account.
 7. Select Load starter inventory. Review and approve each expected policy before using it as an enforcement baseline.
@@ -93,3 +94,7 @@ The agent result endpoint accepts the existing job item plus `status` and option
 - D1 audit events are append-only at the SQL layer using update/delete-blocking triggers.
 - A browser connectivity failure is not proof that a policy blocked a URL. Use `UNCONFIRMED` unless a gateway decision is evidenced.
 - Starter expected policies are illustrative defaults, not approved organizational policy or legal/compliance certification.
+
+## External Attack Surface
+
+Open `/external-attack-surface.html` from the dashboard. The module requires an authenticated Owner, Admin or Security Reviewer session and an explicit written-authorisation confirmation for each registered scope. It supports domains, public IPv4 targets and public HTTP(S) API URLs. The initial assessment is deliberately non-destructive: public DNS A/AAAA/CNAME lookups and a single-hop HTTP HEAD/header check. It does not perform exploit attempts, brute force, credential testing or intrusive port scanning. Findings include confidence labels and evidence; missing headers are review indicators rather than proof of exploitability. Apply migration 0005 before using the module.
