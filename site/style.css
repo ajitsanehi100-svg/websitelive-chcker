@@ -1264,3 +1264,14 @@ tbody tr:hover{background:#f0f7ff}
 .audit-toolbar.reference-toolbar #startCategory,.audit-toolbar.reference-toolbar #viewLiveOutput{display:inline-flex!important;}
 #viewLiveOutput{white-space:nowrap;}
 @media(max-width:760px){.quickstart-controls{grid-template-columns:1fr 1fr;}.quickstart-controls #overviewUrls{grid-column:1/-1;grid-row:1;}.quickstart-controls .quick-category-label{grid-column:1;grid-row:2;align-self:center;}.quickstart-controls #categoryFilter{grid-column:2;grid-row:2;}.quickstart-controls #overviewStart{grid-column:1/-1;grid-row:3;width:100%;}.audit-toolbar.reference-toolbar{flex-wrap:wrap!important;}.audit-toolbar.reference-toolbar #startCategory,.audit-toolbar.reference-toolbar #viewLiveOutput{flex:1 1 45%;}}
+
+
+/* Dedicated Network Analysis and SSL/TLS workspaces: override access-only viewport hiding */
+.page.module-view-network,.page.module-view-tls,.page.module-view-health{display:block!important;overflow-y:auto!important;overflow-x:hidden!important;height:100%!important;min-height:0!important;padding:0 8px 18px!important;}
+.page.module-view-network>.module-page-heading,.page.module-view-tls>.module-page-heading,.page.module-view-health>.module-page-heading{display:block!important;height:auto!important;min-height:0!important;margin:4px 0 12px!important;padding:8px 4px 12px!important;}
+.page.module-view-network>#networkTrafficPanel,.page.module-view-tls>#tlsInspectorPanel,.page.module-view-health>.direct-cloud-panel{display:block!important;flex:none!important;width:100%!important;max-width:none!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0 0 14px!important;padding:16px!important;}
+.page.module-view-network #networkTrafficPanel .tablewrap,.page.module-view-tls #tlsInspectorPanel .tablewrap{max-height:calc(100vh - 300px)!important;min-height:180px!important;overflow:auto!important;}
+.page.module-view-network #networkTrafficPanel table,.page.module-view-tls #tlsInspectorPanel table{min-width:900px!important;}
+.page.module-view-network #networkTrafficPanel .section-heading,.page.module-view-tls #tlsInspectorPanel .section-heading{align-items:flex-start!important;flex-wrap:wrap!important;}
+.page.module-view-network #networkCaptureStatus,.page.module-view-tls #tlsCaptureStatus{max-width:100%;font-size:11px;}
+@media(max-width:999px){.page.module-view-network,.page.module-view-tls,.page.module-view-health{overflow:visible!important;height:auto!important;}.page.module-view-network #networkTrafficPanel .tablewrap,.page.module-view-tls #tlsInspectorPanel .tablewrap{max-height:65vh!important;}}
