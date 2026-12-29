@@ -785,7 +785,7 @@ $("export").onclick=async()=>{
  link.href=objectUrl;link.download="AISecure_Live_Website_Security_Results.csv";link.click();
  setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
 };
- $("refreshLiveResults").onclick=async()=>{const button=$("refreshLiveResults");button.disabled=true;button.textContent="Refreshing…";try{await refresh({full:false});$("progress").textContent="Live results refreshed from Cloudflare. Existing saved results are preserved.";}catch(e){$("progress").textContent="Refresh failed: "+e.message;}finally{button.disabled=false;button.innerHTML='<span aria-hidden="true">↻</span> Refresh';}};
+ $("refreshLiveResults").onclick=()=>{$("resetResults").click();};
 $("exportJson").onclick=()=>{const blob=new Blob([JSON.stringify({generated_at:new Date().toISOString(),organization:userSession?.organization_id||"",summary:posture.reduce((a,x)=>{a[x.drift_status]=(a[x.drift_status]||0)+1;return a;},{}),records:reportRows()},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AISecure_Compliance_Audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 let deploymentAdminKey="",deploymentRows=[];
 async function deploymentAdminRequest(path,options={}){
