@@ -711,6 +711,29 @@ async function runQuickAudit(raw){
  }
 }
 window.startQuickAudit=runQuickAudit;
+
+async function runModuleQuickAudit(inputId,statusId,buttonId,kind){
+ const input=$(inputId),status=$(statusId),button=$(buttonId);
+ const raw=String(input?.value||"").trim();
+ if(!raw){if(status)status.textContent="Enter a website URL first.";input?.focus();return;}
+ let url;
+ try{url=normalize(raw);if(!url)throw new Error("Invalid URL");const parsed=new URL(url);if(!["http:","https:"].includes(parsed.protocol))throw new Error("Only HTTP/HTTPS URLs are supported.");if(kind==="tls"&&parsed.protocol!=="https:")throw new Error("SSL/TLS inspection requires an HTTPS URL.");}
+ catch(error){if(status)status.textContent=error.message||"Enter a valid HTTP/HTTPS URL.";return;}
+ if(button)button.disabled=true;
+ if(status)status.textContent="Submitting "+url+" to the connected Chrome agent…";
+ try{
+  await startAudit([{url,name:new URL(url).hostname,category:kind==="tls"?"SSL/TLS Quick Start":"Network Quick Start"}]);
+  if(status)status.textContent="LIVE TEST STARTED · "+url+" · Results will populate below as Chrome captures traffic"+(kind==="tls"?" and certificate metadata.":".");
+  if(kind==="network")$("networkTrafficPanel")?.scrollIntoView({behavior:"smooth",block:"start"});
+  else $("tlsInspectorPanel")?.scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(error){if(status)status.textContent="Test could not start: "+(error?.message||String(error));}
+ finally{if(button)button.disabled=!window.ZTSAExtension?.isConnected();}
+}
+$("networkQuickStart")?.addEventListener("click",()=>runModuleQuickAudit("networkQuickUrl","networkQuickStatus","networkQuickStart","network"));
+$("networkQuickUrl")?.addEventListener("keydown",event=>{if(event.key==="Enter")runModuleQuickAudit("networkQuickUrl","networkQuickStatus","networkQuickStart","network");});
+$("tlsQuickStart")?.addEventListener("click",()=>runModuleQuickAudit("tlsQuickUrl","tlsQuickStatus","tlsQuickStart","tls"));
+$("tlsQuickUrl")?.addEventListener("keydown",event=>{if(event.key==="Enter")runModuleQuickAudit("tlsQuickUrl","tlsQuickStatus","tlsQuickStart","tls");});
+
 $("overviewStart").addEventListener("click",()=>runQuickAudit($("overviewUrls").value));
 $("overviewUrls").addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){event.preventDefault();runQuickAudit($("overviewUrls").value);}});
 $("testSpecific").onclick=async()=>{
