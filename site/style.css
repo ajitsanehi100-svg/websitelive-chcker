@@ -1929,3 +1929,60 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 /* Module navigation must be able to hide overview-only workspace status cards. */
 .workspace-status-strip[data-module="overview"][hidden],
 #publicStatus[hidden]{display:none!important}
+
+
+/* Refined compact controls and recognizable Chrome / inventory iconography. */
+.setup-card{align-items:center!important;gap:12px!important}
+.setup-card .setup-icon{display:grid!important;place-items:center!important;flex:0 0 40px!important;width:40px!important;height:40px!important;border-radius:12px!important;background:linear-gradient(145deg,#e9f2ff,#dceaff)!important;color:#075fc8!important}
+.chrome-logo-mark{position:relative!important;display:block!important;width:25px!important;height:25px!important;border-radius:50%!important;background:conic-gradient(from -35deg,#e94235 0 33%,#fbbc05 33% 52%,#34a853 52% 77%,#e94235 77% 100%)!important;box-shadow:0 1px 3px #0c3c7528!important}
+.chrome-logo-mark:before{content:""!important;position:absolute!important;inset:7px!important;border-radius:50%!important;background:#4285f4!important;border:2px solid #fff!important}
+.chrome-logo-mark:after{content:""!important;position:absolute!important;inset:-2px!important;border:1px solid #d6e4f7!important;border-radius:50%!important}
+.install-icon-mark{font-size:25px!important;font-weight:800!important;color:#0a67d2!important}
+.setup-card h3{display:flex!important;align-items:center!important;gap:6px!important}
+.setup-card p{margin:2px 0!important}
+.setup-card #openAuditor{min-height:34px!important;padding:7px 11px!important;border-radius:8px!important;font-size:10px!important;font-weight:800!important}
+.quickstart-card{padding:11px 13px!important}
+.quickstart-heading{margin:0 0 5px!important;gap:10px!important}
+.quickstart-icon{display:grid!important;place-items:center!important;width:38px!important;height:38px!important;flex:0 0 38px!important;border-radius:11px!important;background:linear-gradient(145deg,#fff3d0,#ffe5a2)!important;color:#b86a00!important;font-size:22px!important;box-shadow:inset 0 0 0 1px #f5d58b!important}
+.quickstart-heading h2{font-size:17px!important;font-weight:850!important}
+.quickstart-heading p{font-size:10px!important}
+.quickstart-controls{grid-template-columns:minmax(260px,1fr) 150px 178px!important;gap:10px!important;align-items:end!important}
+.quickstart-controls textarea{height:44px!important;min-height:44px!important;max-height:44px!important;padding:10px 12px!important;border:1px solid #bfd3ef!important;border-radius:9px!important;font-size:12px!important;background:#fff!important}
+.quickstart-duration-control{width:150px!important;gap:5px!important}
+.quickstart-duration-control .duration-control{font-size:10px!important;font-weight:850!important;color:#254b7b!important;letter-spacing:.15px!important}
+.quickstart-duration-control #tabDuration{width:150px!important;min-width:150px!important;max-width:150px!important;height:44px!important;min-height:44px!important;padding:7px 10px!important;border:1px solid #b8d0ef!important;border-radius:9px!important;background:linear-gradient(180deg,#fff,#f2f7ff)!important;color:#143b70!important;font-size:12px!important;font-weight:750!important}
+.quickstart-controls #overviewStart{height:44px!important;min-height:44px!important;padding:9px 17px!important;border:1px solid #075bc7!important;border-radius:9px!important;background:linear-gradient(105deg,#0877f5,#0756c2)!important;box-shadow:0 4px 10px #075fc82b!important;color:#fff!important;font-size:12px!important;font-weight:850!important;letter-spacing:.1px!important}
+.quickstart-controls #overviewStart:hover{filter:brightness(1.06)!important;transform:translateY(-1px)!important}
+#quickStartStatus{font-size:10px!important}
+.inventory-heading-icon{display:inline-grid!important;place-items:center!important;width:29px!important;height:29px!important;margin-right:5px!important;border-radius:8px!important;background:#e7f1ff!important;color:#0966d5!important;font-size:17px!important;vertical-align:middle!important}
+.overview-panel>.section-heading h2{display:flex!important;align-items:center!important;gap:4px!important}
+.inventory-filter-column .inventory-test-filters{display:grid!important;grid-template-columns:minmax(0,1fr) 142px!important;grid-template-rows:auto auto!important;align-items:end!important;gap:7px 10px!important;padding:11px!important}
+.inventory-filter-column .category-picker-wrap{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;min-width:0!important}
+.inventory-filter-column .category-picker-label,.inventory-filter-column .inventory-duration-control label{display:flex!important;align-items:center!important;gap:5px!important;font-size:10px!important;font-weight:850!important;color:#254b7b!important;line-height:1.2!important}
+.inventory-filter-column .category-picker>summary{height:42px!important;min-height:42px!important;padding:9px 11px!important;font-size:11px!important;font-weight:750!important;border:1px solid #bfd3ef!important;border-radius:9px!important;background:linear-gradient(180deg,#fff,#f4f8ff)!important}
+.inventory-filter-column .inventory-duration-control{width:142px!important;max-width:142px!important;gap:5px!important}
+.inventory-filter-column #inventoryTabDuration{width:142px!important;min-width:142px!important;max-width:142px!important;height:42px!important;min-height:42px!important;padding:8px 10px!important;border:1px solid #bfd3ef!important;border-radius:9px!important;background:linear-gradient(180deg,#fff,#f4f8ff)!important;color:#153b70!important;font-size:11px!important;font-weight:750!important}
+.inventory-filter-column .filter-hint{grid-column:1/-1!important;font-size:9px!important;color:#627995!important}
+.inventory-action-column .audit-toolbar.reference-toolbar{gap:9px!important;padding:11px!important;background:linear-gradient(145deg,#f8fbff,#edf4ff)!important;border:1px solid #d6e4f7!important;border-radius:11px!important}
+.inventory-action-column .audit-toolbar.reference-toolbar button{height:44px!important;min-height:44px!important;border-radius:9px!important;font-size:10.5px!important;font-weight:850!important;letter-spacing:.05px!important}
+.inventory-action-column .audit-toolbar.reference-toolbar #startAll{background:linear-gradient(110deg,#0878f4,#075ac7)!important;box-shadow:0 3px 8px #075fc821!important}
+.inventory-action-column .audit-toolbar.reference-toolbar #startSelected{background:linear-gradient(110deg,#159b70,#087b5b)!important;border-color:#087b5b!important;color:#fff!important}
+.inventory-action-column .audit-toolbar.reference-toolbar #startCategory{background:linear-gradient(110deg,#7654e8,#5636bd)!important;border-color:#5636bd!important;color:#fff!important}
+.inventory-action-column .audit-toolbar.reference-toolbar #cancelQueued{background:linear-gradient(110deg,#e34a5e,#c52c46)!important;border-color:#c52c46!important}
+.inventory-action-column .audit-toolbar.reference-toolbar .secondary{background:#fff!important;border:1px solid #c9d9ee!important;color:#244a78!important}
+.inventory-action-column .action-icon{display:inline-grid!important;place-items:center!important;width:20px!important;height:20px!important;margin-right:5px!important;border-radius:6px!important;background:#ffffff25!important;font-size:13px!important;font-weight:900!important;vertical-align:middle!important}
+.inventory-action-column .action-count{background:#ffffff2c!important;border:1px solid #ffffff4d!important}
+@media(max-width:1100px){
+ .quickstart-controls{grid-template-columns:minmax(220px,1fr) 140px 160px!important}
+ .quickstart-duration-control,.quickstart-duration-control #tabDuration{width:140px!important;min-width:140px!important;max-width:140px!important}
+ .inventory-filter-column .inventory-test-filters{grid-template-columns:minmax(0,1fr) 125px!important}
+ .inventory-filter-column .inventory-duration-control,.inventory-filter-column #inventoryTabDuration{width:125px!important;min-width:125px!important;max-width:125px!important}
+}
+@media(max-width:760px){
+ .quickstart-controls{grid-template-columns:minmax(0,1fr) 120px!important}
+ .quickstart-controls textarea{grid-column:1/-1!important}
+ .quickstart-duration-control,.quickstart-duration-control #tabDuration{grid-column:1!important;width:120px!important;min-width:120px!important;max-width:120px!important}
+ .quickstart-controls #overviewStart{grid-column:2!important;grid-row:2!important;height:44px!important}
+ .inventory-filter-column .inventory-test-filters{grid-template-columns:minmax(0,1fr) 120px!important}
+ .inventory-filter-column .inventory-duration-control,.inventory-filter-column #inventoryTabDuration{width:120px!important;min-width:120px!important;max-width:120px!important}
+}
