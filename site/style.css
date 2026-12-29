@@ -2080,3 +2080,30 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .module-quick-test-controls button:disabled{opacity:.55;cursor:wait;}
 .module-quick-test>p{margin:0;font-size:11px;}
 @media(max-width:600px){.module-quick-test-controls{grid-template-columns:1fr;}.module-quick-test-controls button{width:100%;}}
+
+
+/* Explicitly restore the URL Inventory and URL Reputation workspaces.
+   These module panels must remain visible after sidebar navigation at every
+   desktop viewport height; the access-test compact layout must not hide them. */
+@media screen and (min-width:1000px){
+  .page.module-view-inventory > .panel[data-module="inventory"]:not([hidden]),
+  .page.module-view-reputation > #urlReputationPanel[data-module="reputation"]:not([hidden]){
+    display:block!important;
+    visibility:visible!important;
+    opacity:1!important;
+    position:relative!important;
+    flex:0 0 auto!important;
+    width:100%!important;
+    max-width:none!important;
+    min-height:0!important;
+    height:auto!important;
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  .page.module-view-inventory > .panel[data-module="inventory"]:not([hidden]){
+    margin:0 0 12px!important;
+  }
+  .page.module-view-reputation > #urlReputationPanel[data-module="reputation"]:not([hidden]){
+    margin:0 0 12px!important;
+  }
+}
