@@ -805,7 +805,9 @@ function scheduleRefresh(){
  if(!userSession)return;
  if(extensionReady&&!window.ZTSAExtension?.isCloudPaired())autoConnectExtension();
  const active=!!activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running");
- const delay=refreshFailures?Math.min(60000,5000*Math.pow(2,Math.min(refreshFailures-1,4))):(active?5000:60000);
+ // Avoid continuously scanning the 5,000-URL inventory while the dashboard is idle.
+ // Active tests still update promptly; exponential backoff protects D1 during outages.
+ const delay=refreshFailures?Math.min(300000,15000*Math.pow(2,Math.min(refreshFailures-1,5))):(active?10000:300000);
  refreshTimer=setTimeout(async()=>{
   if(document.visibilityState==="visible"){
    try{
