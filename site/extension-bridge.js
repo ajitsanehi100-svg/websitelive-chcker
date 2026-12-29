@@ -8,6 +8,8 @@
   function setState(ok,version){
     connected=ok;
     if(status) status.textContent=ok?"🟢 Chrome extension connected"+(version?" · v"+version:""):"⚪ Chrome extension not detected — install it in Chrome to connect.";
+    const header=document.getElementById("headerExtensionState");if(header)header.textContent=ok?"Chrome extension connected"+(version?" · v"+version:""):"Chrome extension not detected";
+    const ready=document.getElementById("browserReadyState");if(ready)ready.textContent=ok?"● Ready · Chrome agent connected":"● Install Chrome extension to enable testing";
     if(openButton){openButton.disabled=true;openButton.textContent=ok?"Background agent active":"Extension not detected";}
     const duration=document.getElementById("tabDuration"); if(duration) duration.disabled=false;
     const specific=document.getElementById("testSpecific"); if(specific) specific.disabled=!ok;
