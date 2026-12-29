@@ -1293,3 +1293,8 @@ tbody tr:hover{background:#f0f7ff}
  .page.module-view-overview>.panel[data-module="overview"],.page.module-view-reputation>.panel[data-module="reputation"],.page.module-view-inventory>.panel[data-module="inventory"],.page.module-view-reports>.panel[data-module="reports"],.page.module-view-admin>details[data-module="admin"]{display:block!important;width:100%!important;max-width:none!important;overflow:visible!important;margin:0 0 12px!important;}
  .page.module-view-admin>details[data-module="admin"]>section.panel{display:block!important;width:100%!important;}
 }
+
+/* Keep the live security results table exclusive to Website Access Test.
+   Several compact-layout rules set display:flex!important on this panel;
+   this explicit hidden override lets module navigation hide it everywhere else. */
+.live-results-panel[hidden],#liveTestResultsPanel[hidden]{display:none!important;}
