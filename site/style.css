@@ -1334,3 +1334,31 @@ tbody tr:hover{background:#f0f7ff}
  .access-visual-strip{gap:4px;}
  .access-visual-strip span{font-size:8px;padding:4px 6px;}
 }
+
+/* Compact professional access test layout and shared inventory scan controls */
+.inventory-test-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 0 7px;padding:7px 9px;border:1px solid #d8e5f3;border-radius:8px;background:linear-gradient(110deg,#f6faff,#fff);}
+.inventory-test-filters label{font-size:10px;font-weight:800;color:#345574;}
+.inventory-test-filters label span{font-size:8px;color:#0878ce;font-weight:700;}
+.inventory-test-filters select{height:29px;min-height:29px;padding:4px 8px;font-size:10px;min-width:145px;max-width:230px;}
+.inventory-test-filters #inventoryCategoryFilter{min-width:210px;max-width:320px;}
+.inventory-test-filters .filter-hint{font-size:9px;color:#70839a;margin-left:auto;}
+.setup-cards{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0 0 5px!important;}
+.setup-card{min-height:48px!important;height:48px!important;padding:5px 7px!important;gap:6px!important;border-radius:8px!important;box-shadow:none!important;}
+.setup-icon{width:27px!important;height:27px!important;flex-basis:27px!important;font-size:15px!important;border-radius:7px!important;}
+.setup-card h3{font-size:9px!important;margin:0 0 1px!important;}
+.setup-card p,.setup-card .setup-state,.setup-card details{font-size:8px!important;line-height:1.15!important;margin-top:1px!important;}
+.setup-card>button{padding:4px 6px!important;font-size:8px!important;}
+.access-hero{min-height:55px!important;height:55px!important;padding:6px 12px!important;margin:0 0 5px!important;gap:9px!important;}
+.hero-shield{width:38px!important;height:38px!important;flex-basis:38px!important;font-size:20px!important;}
+.access-hero h2{font-size:17px!important;margin:0 0 1px!important;}
+.access-hero p{font-size:9px!important;}
+.hero-globe{width:42px!important;height:38px!important;font-size:30px!important;}
+.access-tab-notice{padding:4px 8px!important;margin:0 0 5px!important;font-size:8px!important;line-height:1.2!important;}
+.quickstart-card{padding:6px 8px!important;margin:0 0 5px!important;}
+.quickstart-heading{margin-bottom:3px!important;gap:6px!important;}
+.quickstart-heading h2{font-size:12px!important;}
+.quickstart-heading p{font-size:8px!important;}
+.access-visual-strip{display:none!important;}
+#viewLiveOutput{display:none!important;}
+@media(min-width:1000px){.page:not([class*="module-view-"]){overflow-y:auto!important;overflow-x:hidden!important;}.live-results-panel{flex:0 0 auto!important;min-height:130px!important;max-height:40vh!important;}.live-results-panel .tablewrap{max-height:calc(40vh - 45px)!important;overflow:auto!important;}}
+@media(max-width:999px){.inventory-test-filters{display:grid;grid-template-columns:1fr 1fr;}.inventory-test-filters #inventoryCategoryFilter{grid-column:1/-1;max-width:none;width:100%;}.inventory-test-filters .filter-hint{margin-left:0;}.setup-cards{grid-template-columns:1fr!important;}.setup-card{height:auto!important;min-height:44px!important;}.quickstart-controls #tabDuration{margin-top:0!important;}}
