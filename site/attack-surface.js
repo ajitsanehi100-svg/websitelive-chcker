@@ -20,4 +20,41 @@ $("attackRefresh")?.addEventListener("click",()=>refresh().catch(e=>msg("attackS
 $("attackExportFindings")?.addEventListener("click",()=>{const rows=[["Asset","Finding","Severity","Confidence","Status","Evidence","Remediation"],...data.findings.map(x=>[x.asset,x.title,x.severity,x.confidence,x.status,x.evidence_json,x.remediation])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="AISecure_External_Attack_Surface_Findings.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 $("attackRunScan")?.addEventListener("click",async()=>{if(!window.confirm("Start a non-destructive DNS and HTTP header assessment of approved targets? No exploit, brute-force or intrusive port scan will run."))return;const b=$("attackRunScan");b.disabled=true;msg("attackScanStatus","Assessment running…");try{const d=await call("/api/attack-scans",{method:"POST",body:JSON.stringify({mode:"both",target_mode:"both",authorised:true})});msg("attackScanStatus",d.message||"Assessment completed.");await refresh();}catch(e){msg("attackScanStatus",e.message,true);}finally{b.disabled=false;}});
 (async()=>{try{const me=await call("/api/auth/me");setAccess(me.user);if(canManage(me.user))await refresh();}catch{setAccess(null);msg("attackScanStatus","Sign in with an organisation account to load EASM data.");}})();
+
+let lastIntelSources={openphish:"not_checked",hibp:"not_configured",shodan:"not_configured"};
+function riskModel(){
+ const fs=data.findings||[];
+ const weights={critical:25,high:15,medium:7,low:2,info:0};
+ const raw=fs.reduce((n,x)=>n+(weights[String(x.severity||"info").toLowerCase()]||0),0);
+ const score=Math.max(0,Math.min(100,100-raw));
+ const band=score>=85?"Low":score>=65?"Moderate":score>=40?"High":"Critical";
+ const brand=fs.filter(x=>/brand-impersonation|lookalike domain|OpenPhish/i.test(x.title)).length;
+ const breach=fs.filter(x=>/breach-exposed|credential/i.test(x.title)).length;
+ const services=fs.filter(x=>/publicly indexed network services/i.test(x.title)).length;
+ $("attackRiskScore").textContent=fs.length?score+"/100":"—";
+ $("attackRiskBand").textContent=fs.length?band+" residual exposure":"Run an assessment first";
+ $("attackBrandCount").textContent=brand;
+ $("attackBreachCount").textContent=breach;
+ $("attackServiceCount").textContent=services;
+ return {score,band,brand,breach,services,total:fs.length};
+}
+function renderIntelSources(){
+ const labels={openphish:"OpenPhish public phishing feed",hibp:"Have I Been Pwned · verified domain",shodan:"Shodan · indexed service intelligence"};
+ $("attackIntelSources").innerHTML=Object.entries(labels).map(([key,label])=>'<tr><td>'+esc(label)+'</td><td>'+esc(lastIntelSources[key]||"not_checked")+'</td><td>'+esc(key==="openphish"?"Public feed match; candidate domains need analyst review":key==="hibp"?"Aggregate exposed identity count only; no raw email/password storage":"Indexed public ports and service metadata; not live verified")+'</td></tr>').join("")+'<tr><td>Behavioural correlation</td><td>Enabled</td><td>DNS A-record and HTTP status changes between authorised assessments</td></tr>';
+}
+$("attackRunIntel")?.addEventListener("click",async()=>{
+ if(!$("attackAuthorised").checked){msg("attackIntelStatus","Confirm the authorised scope checkbox before running intelligence checks.",true);return;}
+ const b=$("attackRunIntel");b.disabled=true;msg("attackIntelStatus","Checking passive phishing intelligence, breach indicators and indexed services…");
+ try{const d=await call("/api/attack-intelligence",{method:"POST",body:JSON.stringify({authorised:true})});lastIntelSources=d.sources||lastIntelSources;await refresh();riskModel();renderIntelSources();msg("attackIntelStatus",(d.message||"Intelligence correlation completed.")+" Findings added: "+d.findings+".");}
+ catch(e){msg("attackIntelStatus",e.message,true);}
+ finally{b.disabled=false;}
+});
+$("attackRefreshRisk")?.addEventListener("click",()=>{const r=riskModel();renderIntelSources();msg("attackIntelStatus","Risk recalculated from "+r.total+" recorded findings. This is an explainable weighted model.");});
+$("attackPdfReport")?.addEventListener("click",()=>{
+ const reportWindow=window.open("","_blank");if(!reportWindow){msg("attackIntelStatus","Allow pop-ups for this site to generate the printable PDF report.",true);return;}
+ const r=riskModel(),now=new Date().toLocaleString(),assets=data.assets||[],scopes=data.scopes||[],findings=data.findings||[];
+ const row=(x)=>'<tr><td>'+esc(x.asset||"—")+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.severity)+'</td><td>'+esc(x.confidence)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.remediation)+'</td></tr>';
+ const html='<!doctype html><html><head><meta charset="utf-8"><title>AISecure EASM Security Assessment</title><style>body{font:12px/1.5 Arial,sans-serif;color:#172b4d;margin:32px}h1{color:#123d70;margin-bottom:4px}.muted{color:#64748b}.score{font-size:34px;font-weight:700;color:#087e78}section{margin:24px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd6e2;padding:7px;text-align:left;vertical-align:top}th{background:#edf3f8} .note{background:#f3f6fa;padding:12px;border-left:4px solid #2d8caa}@media print{body{margin:14mm}button{display:none}}</style></head><body><h1>AISecure · External Attack Surface</h1><div class="muted">Security assessment report · Generated '+esc(now)+'</div><section><h2>Executive risk summary</h2><div class="score">'+(r.total?r.score+"/100":"Not rated")+'</div><b>Risk band: '+esc(r.band)+'</b><p>Registered scopes: '+scopes.length+' · Discovered assets: '+assets.length+' · Findings: '+findings.length+'</p><p>Brand candidates: '+r.brand+' · Breach indicators: '+r.breach+' · Exposed-service indicators: '+r.services+'</p></section><section><h2>Authorised scope</h2><table><thead><tr><th>Target</th><th>Type</th><th>Status</th></tr></thead><tbody>'+scopes.map(x=>'<tr><td>'+esc(x.target)+'</td><td>'+esc(x.target_type)+'</td><td>'+esc(x.status)+'</td></tr>').join("")+'</tbody></table></section><section><h2>Findings and remediation</h2><table><thead><tr><th>Asset</th><th>Finding</th><th>Severity</th><th>Confidence</th><th>Status</th><th>Recommended action</th></tr></thead><tbody>'+findings.map(row).join("")+'</tbody></table></section><section><h2>Intelligence source status</h2><pre>'+esc(JSON.stringify(lastIntelSources,null,2))+'</pre></section><div class="note"><b>Methodology and limitations:</b> Risk score is an explainable weighted model, not a generative-AI judgement. Phishing lookalikes are candidate indicators until validated. HIBP contributes aggregate domain exposure counts only; no raw credentials are stored. Shodan observations are indexed third-party intelligence and are not live-verified. Behavioural correlations indicate observed DNS/HTTP changes, not proof of compromise. This report is not a penetration test or compliance certification.</div><p class="muted">Confidential · Prepared by AISecure</p><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>';
+ reportWindow.document.open();reportWindow.document.write(html);reportWindow.document.close();
+});
 })();
