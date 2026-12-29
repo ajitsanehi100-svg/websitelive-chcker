@@ -1695,3 +1695,25 @@ body{background:linear-gradient(135deg,#edf4ff 0%,#f7faff 52%,#eaf2ff 100%)!impo
  .audit-toolbar.reference-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .audit-toolbar.reference-toolbar button{white-space:normal!important;height:auto!important;min-height:34px!important}
 }
+
+
+/* Typography clarity pass: crisp, high-contrast text at normal browser zoom. */
+html,body,.app-shell,.page,.module-sidebar,
+.app-shell button,.app-shell input,.app-shell select,.app-shell textarea,
+.app-shell table,.app-shell th,.app-shell td,.app-shell label,
+.app-shell p,.app-shell span,.app-shell h1,.app-shell h2,.app-shell h3,
+.app-shell summary,.app-shell a{
+ -webkit-font-smoothing:antialiased!important;
+ -moz-osx-font-smoothing:grayscale!important;
+ text-rendering:optimizeLegibility!important;
+}
+body{font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif!important;letter-spacing:0!important}
+.app-shell :where(h1,h2,h3,strong,b,button,label,th){font-weight:700!important}
+.app-shell :where(p,span,small,td,option){font-weight:500}
+.app-shell :where(input,select,textarea,button){font-family:inherit!important;letter-spacing:0!important}
+.app-shell :where(.status-tile p,.setup-card p,.quickstart-heading p,.section-heading p,.muted){color:#526783!important}
+.app-shell :where(.status-tile h2,.setup-card h3,.section-heading h2,.quickstart-heading h2){color:#123665!important}
+.app-shell :where(.live-results-panel th){color:#173d70!important;font-weight:800!important}
+.app-shell :where(.live-results-panel td){color:#233f64!important;font-weight:550!important}
+.app-shell :where(.module-link,.module-link small){text-shadow:none!important}
+.app-shell :where(.panel,.status-tile,.setup-card,.quickstart-card,.access-hero){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
