@@ -365,6 +365,90 @@ async function route(req,env){
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
+
+  // External Attack Surface — organisation-scoped, non-destructive checks.
+  const attackRole=String(identity.role||"").toLowerCase();
+  if(p.startsWith("/api/attack-")&&!agentPaths&&!identity.public&&!["owner","admin","security_reviewer"].includes(attackRole))
+    return json({error:"An authenticated Owner, Admin or Security Reviewer is required for External Attack Surface."},403);
+  if(p==="/api/attack-surface"&&req.method==="GET"&&!agentPaths){
+    const scopes=await env.DB.prepare("SELECT id,target,target_type,status,created_at FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 500").bind(orgId).all();
+    const scans=await env.DB.prepare("SELECT id,mode,target_mode,status,total_targets,completed_targets,created_at,completed_at FROM attack_scans WHERE organization_id=? ORDER BY created_at DESC LIMIT 100").bind(orgId).all();
+    const findings=await env.DB.prepare("SELECT f.id,f.title,f.severity,f.confidence,f.remediation,f.status,a.asset FROM attack_findings f JOIN attack_assets a ON a.id=f.asset_id WHERE f.organization_id=? ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,f.created_at DESC LIMIT 200").bind(orgId).all();
+    return json({scopes:scopes.results,scans:scans.results,findings:findings.results});
+  }
+  if(p==="/api/attack-scopes"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req),raw=Array.isArray(b.targets)?b.targets.slice(0,50):[];
+    if(b.authorised!==true)return json({error:"Explicit authorisation confirmation is required."},400);
+    if(!raw.length)return json({error:"Provide 1–50 authorised domain, public IP or API targets."},400);
+    const isPublicIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return false;const n=h.split(".").map(Number);if(n.some(x=>x>255))return false;return !(n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168));};
+    const normalized=[];
+    for(const item of raw){
+      const target=String(item?.target||"").trim(),kind=String(item?.type||"").toLowerCase();
+      if(target.length>2048)return json({error:"A target exceeds the 2048 character limit."},400);
+      if(kind==="api"){
+        let u;try{u=new URL(target);}catch{return json({error:"Invalid API URL: "+target},400);}
+        if(!["https:","http:"].includes(u.protocol)||u.username||u.password||u.hostname==="localhost"||u.hostname.endsWith(".local")||u.hostname.endsWith(".internal")||u.hostname.endsWith(".localhost")||u.hostname.endsWith(".test")||!u.hostname.includes(".")||/^\\d/.test(u.hostname)&&!isPublicIPv4(u.hostname))return json({error:"Only public HTTP/HTTPS API URLs are allowed: "+target},400);
+        normalized.push({target:u.href,type:"api"});
+      }else if(kind==="ip"){
+        if(!isPublicIPv4(target))return json({error:"Only public IPv4 addresses are supported; private, loopback, reserved and invalid IPs are rejected."},400);
+        normalized.push({target,type:"ip"});
+      }else if(kind==="domain"){
+        const host=target.toLowerCase().replace(/\\.$/,"");
+        if(host.length>253||!host.includes(".")||!host.split(".").every(x=>/^(?!-)[a-z0-9-]{1,63}(?<!-)$/.test(x))||["localhost","local","internal","test"].includes(host))return json({error:"Invalid public domain: "+target},400);
+        normalized.push({target:host,type:"domain"});
+      }else return json({error:"Unsupported target type. Use domain, ip or api."},400);
+    }
+    const unique=[...new Map(normalized.map(x=>[x.target,x])).values()];
+    let created=0;
+    for(const x of unique){
+      const exists=await env.DB.prepare("SELECT id FROM attack_scopes WHERE organization_id=? AND target=?").bind(orgId,x.target).first();
+      if(exists)continue;
+      const scopeId=id();
+      await env.DB.prepare("INSERT INTO attack_scopes(id,organization_id,target,target_type,authorization_confirmed,created_by) VALUES(?,?,?,?,1,?)").bind(scopeId,orgId,x.target,x.type,identity.email||identity.name||"authorised-workspace-user").run();
+      created++;
+    }
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,after_json) VALUES(?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"workspace-user",identity.role||"workspace","ATTACK_SCOPE_REGISTERED","attack_scope",JSON.stringify({count:created,target_types:[...new Set(unique.map(x=>x.type))]})).run();
+    return json({ok:true,created,duplicates:unique.length-created,message:"Authorised targets registered. Existing URL Inventory and audit records were not changed."},201);
+  }
+  if(p==="/api/attack-scans"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req);
+    if(b.authorised!==true)return json({error:"Confirm that all registered targets remain in your authorised testing scope."},400);
+    if(b.mode!=="both"||b.target_mode!=="both")return json({error:"This workspace is configured for Both mode and Both target types."},400);
+    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 20").bind(orgId).all();
+    if(!scopes.results.length)return json({error:"Register authorised targets before starting an assessment."},400);
+    const scanId=id(),started=new Date().toISOString(),findings=[],assetRows=[];
+    const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return true;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
+    const dnsLookup=async(host,type)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(5000)});if(!r.ok)return [];const d=await r.json();return (d.Answer||[]).map(x=>String(x.data||"")).filter(Boolean).slice(0,10);}catch{return [];}};
+    for(const s of scopes.results){
+      let hostname=s.target,probeUrl=s.target_type==="api"?s.target:(s.target_type==="ip"?"https://"+s.target:"https://"+s.target),dns={A:[],AAAA:[],CNAME:[]},http=null;
+      if(s.target_type==="api"){try{hostname=new URL(s.target).hostname;}catch{}}
+      if(s.target_type!=="ip"){
+        const [a,aaaa,cname]=await Promise.all([dnsLookup(hostname,"A"),dnsLookup(hostname,"AAAA"),dnsLookup(hostname,"CNAME")]);dns={A:a,AAAA:aaaa,CNAME:cname};
+        if([...a,...aaaa].some(ip=>isPrivateIPv4(ip))) {http={error:"DNS resolved to a private or reserved IPv4 address; HTTP probe skipped."};}
+      }
+      if(!http){
+        try{
+          const u=new URL(probeUrl);if(!["https:","http:"].includes(u.protocol)||isPrivateIPv4(u.hostname))throw new Error("Private or unsupported destination rejected.");
+          const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+          try{const response=await fetch(u.href,{method:"HEAD",redirect:"manual",signal:controller.signal,headers:{"User-Agent":"AISecure-External-Exposure-Check/1.0"}});http={status:response.status,ok:response.status>0,headers:{server:response.headers.get("server"),strict_transport_security:response.headers.get("strict-transport-security"),content_security_policy:response.headers.get("content-security-policy"),x_content_type_options:response.headers.get("x-content-type-options"),x_frame_options:response.headers.get("x-frame-options")}};}finally{clearTimeout(timer);}
+        }catch(e){http={error:e?.name==="AbortError"?"Probe timed out":String(e?.message||"HTTP probe failed").slice(0,200)};}
+      }
+      const assetId=id(),metadata={dns,http,probe_type:"single-hop HTTP HEAD; redirects not followed",tested_at:started};
+      assetRows.push({id:assetId,scope_id:s.id,asset:s.target,asset_type:s.target_type,metadata_json:JSON.stringify(metadata)});
+      if(s.target_type==="domain"&&!dns.A.length&&!dns.AAAA.length)findings.push({asset_id:assetId,title:"No public A/AAAA DNS answer observed",severity:"low",confidence:"potential",evidence_json:JSON.stringify({hostname,dns}),remediation:"Verify authoritative DNS records and confirm whether the domain is intentionally inactive."});
+      if(http?.status&&probeUrl.startsWith("http://"))findings.push({asset_id:assetId,title:"Target responds over unencrypted HTTP",severity:"medium",confidence:"confirmed",evidence_json:JSON.stringify({probeUrl,status:http.status}),remediation:"Enforce HTTPS and configure an HTTP-to-HTTPS redirect after validating application dependencies."});
+      if(http?.status&&probeUrl.startsWith("https://")&&!http.headers.strict_transport_security)findings.push({asset_id:assetId,title:"HSTS response header not observed",severity:"low",confidence:"potential",evidence_json:JSON.stringify({probeUrl,status:http.status,headers:http.headers}),remediation:"Review HSTS applicability and deploy an appropriate Strict-Transport-Security policy after validating subdomain readiness."});
+      if(http?.error)findings.push({asset_id:assetId,title:"HTTP exposure check could not be completed",severity:"info",confidence:"not_verified",evidence_json:JSON.stringify({error:http.error,dns}),remediation:"Verify DNS, network reachability and whether the endpoint intentionally blocks HEAD requests; retest with an approved GET health endpoint if appropriate."});
+    }
+    await env.DB.prepare("INSERT INTO attack_scans(id,organization_id,mode,target_mode,status,total_targets,completed_targets,summary_json,created_by,completed_at) VALUES(?,?,?,?,'completed',?,?,?, ?,CURRENT_TIMESTAMP)").bind(scanId,orgId,"both","both",scopes.results.length,scopes.results.length,JSON.stringify({finding_count:findings.length,check_type:"non-destructive DNS and single-hop HTTP HEAD"}),identity.email||identity.name||"workspace-user").run();
+    for(const a of assetRows){
+      await env.DB.prepare("INSERT INTO attack_assets(id,organization_id,scope_id,asset,asset_type,discovery_source,last_observed_at,metadata_json) VALUES(?,?,?,?,?,'authorised-scope-safe-probe',CURRENT_TIMESTAMP,?) ON CONFLICT(organization_id,asset) DO UPDATE SET last_observed_at=CURRENT_TIMESTAMP,metadata_json=excluded.metadata_json").bind(a.id,orgId,a.scope_id,a.asset,a.asset_type,a.metadata_json).run();
+      const saved=await env.DB.prepare("SELECT id FROM attack_assets WHERE organization_id=? AND asset=?").bind(orgId,a.asset).first();
+      for(const f of findings.filter(x=>x.asset_id===a.id))await env.DB.prepare("INSERT INTO attack_findings(id,organization_id,scan_id,asset_id,title,severity,confidence,evidence_json,remediation) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,scanId,saved.id,f.title,f.severity,f.confidence,f.evidence_json,f.remediation).run();
+    }
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"workspace-user",identity.role||"workspace","ATTACK_SURFACE_SCAN_COMPLETED","attack_scan",scanId,JSON.stringify({targets:scopes.results.length,findings:findings.length,checks:"DNS and HTTP HEAD only"})).run();
+    return json({ok:true,scan_id:scanId,status:"completed",targets:scopes.results.length,findings:findings.length,message:"Safe DNS and HTTP baseline assessment completed. This is not an exploit test or a full port scan."},201);
+  }
   if(p==="/api/users"&&req.method==="GET"&&!agentPaths){
     if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view organization users"},403);
     const r=await env.DB.prepare("SELECT id,email,role,disabled,created_at FROM org_users WHERE organization_id=? ORDER BY created_at").bind(orgId).all();return json({users:r.results});
