@@ -46,7 +46,7 @@
     <div class="status-tile pairing-status-tile"><span class="status-tile-icon">✓</span><div><h2>Last Scan</h2><p id="lastScanDisplay">No scan recorded yet</p><span id="pairCodeDisplay" hidden>Chrome extension auto-connect: waiting for detection</span></div></div>
   </section>
   <section class="access-hero" data-module="access"><div class="hero-shield">♧</div><div><h2>Website Access Test</h2><p>Quickly test website accessibility using our Chrome agent.</p></div><div class="hero-globe" aria-hidden="true">◎</div><div class="hero-slogan">Monitor <i>•</i> Detect <i>•</i> Stay Secure</div></section>
-  <div class="module-page-heading"><div><span class="eyebrow">AISecure WORKSPACE</span><h2 id="modulePageTitle">Overview</h2><p id="modulePageDescription">Live status and recent audit controls.</p></div><span class="module-tip">Choose a module from the left menu</span></div>
+  <div class="module-page-heading" hidden aria-hidden="true"><h2 id="modulePageTitle">Website Access Test</h2><p id="modulePageDescription">Start browser-based URL checks using the connected Chrome agent.</p></div>
   <section class="panel direct-cloud-panel" data-module="health">
     <div class="section-heading"><div><h2>Health Check &amp; URL Troubleshooter</h2><p>Check URL reachability from AISecure Cloud, then open the detailed diagnostic to identify possible DNS, HTTP, redirect, API, CORS or extension connectivity issues and view suggested next steps.</p></div><span class="badge">Extension not required</span></div>
     <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
@@ -74,13 +74,13 @@
   <div class="notice access-tab-notice" data-module="access"><strong>Automatic tab handling:</strong> Chrome tests URLs in background tabs, records page results, then closes tabs after the selected 0–60 seconds. <span>Results detect recognizable block-page text; they are not direct gateway policy-log verdicts.</span></div>
 
   <section class="panel overview-panel" data-module="access">
-    <div class="quickstart-card"><div class="quickstart-heading"><span class="quickstart-icon">➤</span><div><h2>Quick Start</h2><p>Start a website access test in just a few clicks.</p></div></div><div class="quickstart-controls"><textarea id="overviewUrls" rows="2" placeholder="Enter URLs (e.g. https://example.com, https://microsoft.com)" aria-label="URLs to test"></textarea><label>Category<select id="categoryFilter" aria-label="Inventory category"><option value="">All Categories</option></select></label><label>Tab Open Duration<select id="tabDuration"><option value="0" selected>0 seconds – close immediately</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label><button id="overviewStart" type="button">▶ Start Testing</button></div><p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p></div>
+    <div class="quickstart-card"><div class="quickstart-heading"><span class="quickstart-icon">➤</span><div><h2>Quick Start</h2><p>Start a website access test in just a few clicks.</p></div></div><div class="quickstart-controls"><textarea id="overviewUrls" rows="2" placeholder="Enter URLs (e.g. https://example.com, https://microsoft.com)" aria-label="URLs to test"></textarea><select id="categoryFilter" aria-label="Inventory category" hidden><option value="">All Categories</option></select><select id="tabDuration" aria-label="Tab open duration" hidden><option value="0" selected>0 seconds</option></select><button id="overviewStart" type="button">▶ Start Testing</button></div><p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p></div>
     <div class="section-heading"><div><h2>Website Inventory · Live Testing</h2><p>Run browser access checks across your managed website inventory.</p></div></div>
     <div class="run-meta-row"><label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span></div>
     <div class="audit-toolbar reference-toolbar">
       <button id="startAll" disabled>▶ Live test all URLs</button>
       <button id="startSelected" disabled>▶ Live test selected</button>
-      <button id="startCategory" disabled>▶ Live test current category</button>
+      <button id="startCategory" disabled hidden>▶ Live test current category</button>
       <select id="jobToCancel" aria-label="Queued audit job" class="visually-hidden"></select>
       <button id="cancelQueued" class="danger" disabled>Stop test</button>
       <button class="secondary" id="resetResults" type="button">Reset results</button>
