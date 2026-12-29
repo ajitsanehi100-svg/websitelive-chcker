@@ -260,6 +260,8 @@ function websiteRisk(item,result){
  score=Math.min(100,score);
  return {score,level:score>=70?"HIGH":score>=35?"MEDIUM":score>=15?"LOW-MEDIUM":"LOW",signals};
 }
+const dnsIpCache=new Map();
+async function resolvePublicIp(host){if(!host)return "";if(dnsIpCache.has(host))return dnsIpCache.get(host);const task=(async()=>{try{const response=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type=A",{headers:{accept:"application/dns-json"},cache:"force-cache"});if(!response.ok)return "";const data=await response.json();return (data.Answer||[]).filter(x=>x.type===1).map(x=>x.data).join(", ");}catch{return "";}})();dnsIpCache.set(host,task);return task;}
 function render(){
  const map=latestByUrl();
  const inventoryCount=$("inventoryCount");if(inventoryCount)inventoryCount.textContent=items.length.toLocaleString()+" URLs";
@@ -279,7 +281,7 @@ function render(){
  $("liveTestRows").innerHTML=live.slice(0,250).map(r=>{
   const status=String(r.status||"UNCONFIRMED"),cls=status==="ACCESS ALLOWED"?"allowed":status==="BLOCKED"?"blocked":"unknown";
   let telemetry={};try{telemetry=typeof r.telemetry_json==="string"?JSON.parse(r.telemetry_json||"{}"):(r.telemetry_json||{});}catch{}
-  const ipAddress=r.ip_address||r.resolved_ip||r.remote_ip||r.destination_ip||telemetry.ip_address||telemetry.resolved_ip||telemetry.remote_ip||telemetry.destination_ip||telemetry.ip||"—";
+  const ipAddress=r.ip_address||r.resolved_ip||r.remote_ip||r.destination_ip||telemetry.ip_address||telemetry.resolved_ip||telemetry.remote_ip||telemetry.destination_ip||telemetry.ip||"";
   const details=[r.detail,r.error_reason,r.reviewer_notes].filter(Boolean).join(" · ");
   const gateway=[r.gateway_classification,r.http_status?"HTTP "+r.http_status:""].filter(Boolean).join(" · ");
   const risk=websiteRisk({url:r.url||""},r);
@@ -288,8 +290,9 @@ function render(){
   const us="https://urlscan.io/search/#domain:"+encodeURIComponent(host);
   const talos="https://talosintelligence.com/reputation_center/lookup?search="+encodeURIComponent(host);
   const riskColor=risk.score>=70?"#b42318":risk.score>=35?"#b54708":"#087a4b";
-  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="ip-address-cell">'+esc(ipAddress)+'</span></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td><strong class="risk-score" style="color:'+riskColor+'">'+risk.score+'/100 · '+risk.level+'</strong><small class="risk-signals">'+esc(risk.signals.join(" · ")||"No local URL indicator")+'</small></td><td><span class="badge pending">NOT QUERIED</span><div class="rep-links"><a href="'+vt+'" target="_blank" rel="noopener noreferrer">VirusTotal</a><a href="'+us+'" target="_blank" rel="noopener noreferrer">urlscan</a><a href="'+talos+'" target="_blank" rel="noopener noreferrer">Talos</a></div></td><td>'+esc(r.http_status??"—")+'</td><td class="result-detail">'+esc(details||"No additional block-page details reported.")+'</td><td class="result-detail">'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
+  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="ip-address-cell" data-dns-host="'+esc(host)+'">'+esc(ipAddress||"Resolving…")+'</span></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td><strong class="risk-score" style="color:'+riskColor+'">'+risk.score+'/100 · '+risk.level+'</strong><small class="risk-signals">'+esc(risk.signals.join(" · ")||"No local URL indicator")+'</small></td><td><span class="badge pending">NOT QUERIED</span><div class="rep-links"><a href="'+vt+'" target="_blank" rel="noopener noreferrer">VirusTotal</a><a href="'+us+'" target="_blank" rel="noopener noreferrer">urlscan</a><a href="'+talos+'" target="_blank" rel="noopener noreferrer">Talos</a></div></td><td>'+esc(r.http_status??"—")+'</td><td class="result-detail">'+esc(details||"No additional block-page details reported.")+'</td><td class="result-detail">'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
  }).join("")||'<tr><td colspan="9">No live test results yet. Enter websites in Quick Start and select Start Testing.</td></tr>';
+ $("liveTestRows").querySelectorAll(".ip-address-cell[data-dns-host]").forEach(cell=>{if(cell.dataset.ipLookupStarted)return;cell.dataset.ipLookupStarted="1";resolvePublicIp(cell.dataset.dnsHost).then(ip=>{if(cell.isConnected)cell.textContent=ip||"Not resolved";});});
  renderNetworkTraffic();
 }
 async function refresh({full=true}={}){
