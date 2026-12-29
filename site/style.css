@@ -1298,3 +1298,39 @@ tbody tr:hover{background:#f0f7ff}
    Several compact-layout rules set display:flex!important on this panel;
    this explicit hidden override lets module navigation hide it everywhere else. */
 .live-results-panel[hidden],#liveTestResultsPanel[hidden]{display:none!important;}
+
+
+/* Website Access Test: restore duration + category controls and keep live output in flow. */
+.quickstart-controls{grid-template-columns:minmax(190px,1.5fr) minmax(95px,.55fr) minmax(100px,.55fr) minmax(105px,.55fr) auto!important;}
+.quickstart-controls .quick-category-label{display:block!important;grid-column:2!important;grid-row:1!important;}
+.quickstart-controls #categoryFilter{display:block!important;grid-column:3!important;grid-row:1!important;}
+.quickstart-controls .duration-control{display:block!important;grid-column:4!important;grid-row:1!important;font-size:10px;font-weight:700;color:#52677f;}
+.quickstart-controls #tabDuration{display:block!important;grid-column:4!important;grid-row:1!important;margin-top:18px!important;width:100%!important;height:29px!important;min-height:29px!important;font-size:10px!important;}
+.quickstart-controls .duration-control{align-self:start;margin-top:0!important;}
+.quickstart-controls #overviewStart{grid-column:5!important;grid-row:1!important;}
+.access-visual-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+.access-visual-strip span{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #d8e6f5;border-radius:7px;background:linear-gradient(110deg,#f4f9ff,#fff);color:#355575;font-size:9px;font-weight:700;}
+.access-visual-strip b{color:#0878ce;font-size:11px;}
+.status-tile{min-height:48px!important;height:48px!important;padding:5px 7px!important;gap:6px!important;border-radius:8px!important;}
+.status-tile-icon{width:27px!important;height:27px!important;flex-basis:27px!important;font-size:15px!important;}
+.status-tile h2{font-size:9px!important;margin:0 0 1px!important;}
+.status-tile p{font-size:8px!important;line-height:1.12!important;max-width:190px;}
+.status-pill{font-size:7px!important;padding:3px 5px!important;}
+/* Allow the access workspace to scroll to the live output instead of clipping it below the fold. */
+@media screen and (min-width:1000px) and (min-height:500px){
+ .page:not([class*="module-view-"]){overflow-y:auto!important;overflow-x:hidden!important;scroll-behavior:smooth!important;padding-bottom:10px!important;}
+ .live-results-panel{flex:0 0 auto!important;min-height:150px!important;max-height:42vh!important;}
+ .live-results-panel .tablewrap{max-height:calc(42vh - 48px)!important;overflow:auto!important;}
+ .live-results-panel.live-output-open{outline:2px solid #2585d8;outline-offset:1px;}
+}
+@media(max-width:999px){
+ .quickstart-controls{grid-template-columns:1fr 1fr!important;}
+ .quickstart-controls #overviewUrls{grid-column:1/-1!important;grid-row:1!important;}
+ .quickstart-controls .quick-category-label{grid-column:1!important;grid-row:2!important;display:block!important;}
+ .quickstart-controls #categoryFilter{grid-column:2!important;grid-row:2!important;}
+ .quickstart-controls .duration-control{grid-column:1!important;grid-row:3!important;display:block!important;}
+ .quickstart-controls #tabDuration{grid-column:2!important;grid-row:3!important;margin-top:0!important;}
+ .quickstart-controls #overviewStart{grid-column:1/-1!important;grid-row:4!important;width:100%!important;}
+ .access-visual-strip{gap:4px;}
+ .access-visual-strip span{font-size:8px;padding:4px 6px;}
+}
