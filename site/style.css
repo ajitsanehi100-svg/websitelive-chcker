@@ -1847,3 +1847,42 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
  .category-picker-menu{width:min(340px,86vw)!important;max-height:250px!important}
  .category-picker-options{max-height:185px!important}
 }
+
+
+/* Desktop split layout: filters stay left, all scan actions stay grouped on right. */
+.inventory-control-layout{display:grid!important;grid-template-columns:minmax(260px,.82fr) minmax(500px,1.45fr)!important;gap:14px!important;align-items:start!important;margin:7px 0 4px!important}
+.inventory-filter-column{min-width:0!important;position:relative!important;z-index:20!important}
+.inventory-filter-column .inventory-test-filters{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;margin:0!important;padding:11px!important;height:100%!important;box-sizing:border-box!important}
+.inventory-filter-column .category-picker-wrap{display:grid!important;grid-template-columns:1fr!important;gap:5px!important;width:100%!important;max-width:none!important}
+.inventory-filter-column .category-picker{width:100%!important}
+.inventory-filter-column .category-picker>summary{height:38px!important;min-height:38px!important;font-size:11px!important}
+.inventory-filter-column .inventory-duration-control{width:100%!important;max-width:none!important}
+.inventory-filter-column #inventoryTabDuration{width:100%!important;min-width:0!important;max-width:none!important;height:38px!important;min-height:38px!important}
+.inventory-filter-column .filter-hint{font-size:9px!important;line-height:1.35!important;margin:0!important}
+.inventory-action-column{min-width:0!important;position:relative!important;z-index:2!important}
+.inventory-action-column .audit-toolbar.reference-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(40px,auto))!important;gap:8px!important;padding:10px!important;margin:0!important;height:100%!important;align-content:center!important;box-sizing:border-box!important}
+.inventory-action-column .audit-toolbar.reference-toolbar button{width:100%!important;min-width:0!important;height:42px!important;min-height:42px!important;padding:7px 10px!important;font-size:10px!important;white-space:normal!important;line-height:1.2!important}
+.inventory-action-column #startAll{grid-column:1!important;grid-row:1!important}
+.inventory-action-column #startSelected{grid-column:2!important;grid-row:1!important}
+.inventory-action-column #startCategory{grid-column:1!important;grid-row:2!important}
+.inventory-action-column #cancelQueued{grid-column:2!important;grid-row:2!important}
+.inventory-action-column #resetResults{grid-column:1!important;grid-row:3!important}
+.inventory-action-column #export{grid-column:2!important;grid-row:3!important}
+.inventory-control-layout .category-picker-menu{left:0!important;right:auto!important;width:min(380px,90vw)!important}
+@media(max-width:1100px){
+ .inventory-control-layout{grid-template-columns:minmax(220px,.7fr) minmax(390px,1.3fr)!important;gap:9px!important}
+ .inventory-action-column .audit-toolbar.reference-toolbar{gap:6px!important;padding:8px!important}
+ .inventory-action-column .audit-toolbar.reference-toolbar button{font-size:9px!important;padding:6px!important}
+}
+@media(max-width:760px){
+ .inventory-control-layout{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+ .inventory-filter-column .inventory-test-filters{padding:9px!important}
+ .inventory-action-column .audit-toolbar.reference-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(36px,auto))!important}
+ .inventory-action-column .audit-toolbar.reference-toolbar button{height:auto!important;min-height:36px!important}
+ .inventory-action-column #startAll{grid-column:1!important;grid-row:1!important}
+ .inventory-action-column #startSelected{grid-column:2!important;grid-row:1!important}
+ .inventory-action-column #startCategory{grid-column:1!important;grid-row:2!important}
+ .inventory-action-column #cancelQueued{grid-column:2!important;grid-row:2!important}
+ .inventory-action-column #resetResults{grid-column:1!important;grid-row:3!important}
+ .inventory-action-column #export{grid-column:2!important;grid-row:3!important}
+}
