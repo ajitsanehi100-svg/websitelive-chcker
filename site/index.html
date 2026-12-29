@@ -74,8 +74,12 @@
   <section class="panel overview-panel" data-module="access">
     <div class="quickstart-card"><div class="quickstart-heading"><span class="quickstart-icon">➤</span><div><h2>Quick Start</h2><p>Start a website access test in just a few clicks.</p></div></div><div class="quickstart-controls"><textarea id="overviewUrls" rows="2" placeholder="Enter URLs (e.g. https://example.com, https://microsoft.com)" aria-label="URLs to test"></textarea><div class="quickstart-duration-control"><label class="duration-control" for="tabDuration">Tab duration</label><select id="tabDuration" aria-label="Tab open duration"><option value="0">0 sec</option><option value="5" selected>5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="30">30 sec</option><option value="60">60 sec</option></select></div><button id="overviewStart" type="button">▶ Start Testing</button></div><p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p><div class="access-visual-strip" aria-label="Website testing capabilities" role="list"><span><b>◉</b> Browser verification</span><span><b>▦</b> Category-based scans</span><span><b>◷</b> 0–60 sec tab duration</span><span><b>✓</b> Evidence capture</span></div></div>
     <div class="section-heading"><div><h2>Website Inventory · Live Testing</h2><p>Filter one or more categories, select URLs and run browser-based access checks.</p></div></div>
+    <div class="inventory-control-layout">
+    <div class="inventory-filter-column">
     <div class="inventory-test-filters"><div class="category-picker-wrap"><span class="category-picker-label">Categories</span><details class="category-picker" id="inventoryCategoryPicker"><summary><span id="inventoryCategorySummary">All categories</span><span class="picker-chevron">▾</span></summary><div class="category-picker-menu"><div class="category-picker-actions"><button type="button" id="selectAllInventoryCategories" class="secondary">Select all</button><button type="button" id="clearInventoryCategories" class="secondary">Clear</button></div><div id="inventoryCategoryOptions" class="category-picker-options" role="group" aria-label="Website categories"></div></div></details></div><div class="inventory-duration-control"><label for="inventoryTabDuration">Tab duration</label><select id="inventoryTabDuration" aria-label="Inventory live test tab duration"><option value="0">0 sec</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="30">30 sec</option><option value="60">60 sec</option></select></div><span class="filter-hint" id="inventoryCategoryHint">All categories will be tested unless you select specific categories.</span></div>
     <div class="run-meta-row"><label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span></div><p class="selection-help">Select URL checkboxes in the inventory table, then run the selected URLs.</p>
+    </div>
+    <div class="inventory-action-column">
     <div class="audit-toolbar reference-toolbar">
       <button id="startAll" disabled>▶ Live test all URLs</button>
       <button id="startSelected" disabled><span aria-hidden="true">✓</span> Live test selected URLs <span class="action-count" id="selectedUrlActionCount">0</span></button>
@@ -86,6 +90,8 @@
       <button class="secondary" id="export" disabled>Export results CSV</button>
       <button id="openNext" class="visually-hidden" disabled>Open next untested URL</button>
       <button class="visually-hidden" id="exportJson" disabled>Export JSON</button>
+    </div>
+</div>
     </div>
     <p id="progress" class="muted status-line">Connecting to cloud inventory…</p>
   </section>
