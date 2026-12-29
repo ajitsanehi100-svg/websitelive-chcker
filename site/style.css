@@ -1441,3 +1441,68 @@ tbody tr:hover{background:#f0f7ff}
  .category-picker-menu{width:min(420px,90vw);}
  .reference-toolbar button{flex:1 1 42%!important;}
 }
+
+
+/* Final desktop fit: preserve every action while keeping the access workflow compact. */
+@media (min-width:1101px){
+ .app-shell .overview-panel{padding:8px 10px!important;margin-bottom:6px!important;}
+ .quickstart-card{padding:7px 9px!important;margin:0 0 5px!important;}
+ .quickstart-heading{margin-bottom:5px!important;gap:7px!important;}
+ .quickstart-heading h2{font-size:13px!important;}
+ .quickstart-heading p{font-size:9px!important;}
+ .quickstart-icon{width:27px!important;height:27px!important;font-size:16px!important;}
+ .quickstart-controls{grid-template-columns:minmax(280px,1.8fr) minmax(120px,.65fr) auto!important;gap:7px!important;align-items:end!important;}
+ .quickstart-controls textarea{height:34px!important;min-height:34px!important;resize:none!important;padding:7px 9px!important;font-size:10px!important;}
+ .quickstart-controls label{font-size:9px!important;}
+ .quickstart-controls select,.quickstart-controls #overviewStart{height:34px!important;min-height:34px!important;font-size:10px!important;}
+ #quickStartStatus{font-size:9px!important;margin:3px 0 0!important;padding-top:3px!important;}
+ .access-visual-strip{margin-top:3px!important;gap:4px!important;}
+ .access-visual-strip span{padding:2px 6px!important;font-size:8px!important;}
+ .overview-panel>.section-heading{margin:3px 1px 5px!important;}
+ .overview-panel>.section-heading h2{font-size:13px!important;}
+ .overview-panel>.section-heading p{font-size:9px!important;}
+ .inventory-test-filters{grid-template-columns:minmax(250px,1.3fr) minmax(125px,.55fr) minmax(180px,1fr)!important;gap:8px!important;padding:7px 9px!important;margin:5px 0!important;}
+ .category-picker>summary{min-height:31px!important;padding:5px 9px!important;font-size:10px!important;}
+ .inventory-test-filters #inventoryTabDuration{height:31px!important;min-height:31px!important;}
+ .inventory-test-filters .filter-hint{font-size:8px!important;}
+ .run-meta-row{padding:2px 3px 5px!important;font-size:9px!important;}
+ .ready-status{font-size:9px!important;}
+ /* Six existing actions remain visible in a balanced 3-column, 2-row toolbar. */
+ .audit-toolbar.reference-toolbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:32px!important;gap:6px!important;align-items:stretch!important;padding:6px 8px!important;margin:0!important;}
+ .audit-toolbar.reference-toolbar button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:30px!important;height:32px!important;padding:5px 8px!important;font-size:9px!important;line-height:1.15!important;white-space:nowrap!important;}
+ .audit-toolbar.reference-toolbar #startAll{grid-column:1!important;grid-row:1!important;}
+ .audit-toolbar.reference-toolbar #startSelected{grid-column:2!important;grid-row:1!important;}
+ .audit-toolbar.reference-toolbar #startCategory{grid-column:3!important;grid-row:1!important;}
+ .audit-toolbar.reference-toolbar #cancelQueued{grid-column:1!important;grid-row:2!important;}
+ .audit-toolbar.reference-toolbar #resetResults{grid-column:2!important;grid-row:2!important;}
+ .audit-toolbar.reference-toolbar #export{grid-column:3!important;grid-row:2!important;}
+ .audit-toolbar.reference-toolbar .visually-hidden{display:none!important;}
+ #progress{margin:4px 2px 0!important;padding:3px 1px 0!important;font-size:9px!important;line-height:1.25!important;}
+ .app-shell .live-results-panel{margin:5px 0 8px!important;}
+ .live-results-panel>.section-heading{padding:7px 10px!important;}
+ .live-results-panel>.section-heading h2{font-size:12px!important;}
+ .live-results-panel>.section-heading p,.live-results-panel>#liveResultsSummary{font-size:9px!important;}
+ .live-results-panel .tablewrap{max-height:30vh!important;overflow:auto!important;}
+ .live-results-panel table{font-size:9px!important;}
+ .live-results-panel th,.live-results-panel td{padding:6px 7px!important;}
+}
+@media (min-width:761px) and (max-width:1100px){
+ .audit-toolbar.reference-toolbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:32px!important;gap:6px!important;padding:6px 8px!important;}
+ .audit-toolbar.reference-toolbar button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:32px!important;min-height:32px!important;padding:5px 6px!important;font-size:9px!important;white-space:nowrap!important;}
+ .audit-toolbar.reference-toolbar #startAll{grid-column:1!important;grid-row:1!important;}
+ .audit-toolbar.reference-toolbar #startSelected{grid-column:2!important;grid-row:1!important;}
+ .audit-toolbar.reference-toolbar #startCategory{grid-column:3!important;grid-row:1!important;}
+ .audit-toolbar.reference-toolbar #cancelQueued{grid-column:1!important;grid-row:2!important;}
+ .audit-toolbar.reference-toolbar #resetResults{grid-column:2!important;grid-row:2!important;}
+ .audit-toolbar.reference-toolbar #export{grid-column:3!important;grid-row:2!important;}
+ .live-results-panel .tablewrap{max-height:32vh!important;}
+}
+@media(max-width:760px){
+ .audit-toolbar.reference-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;padding:7px!important;}
+ .audit-toolbar.reference-toolbar button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:32px!important;height:34px!important;font-size:9px!important;white-space:normal!important;}
+ .audit-toolbar.reference-toolbar #startAll,.audit-toolbar.reference-toolbar #startSelected,.audit-toolbar.reference-toolbar #startCategory,.audit-toolbar.reference-toolbar #cancelQueued,.audit-toolbar.reference-toolbar #resetResults,.audit-toolbar.reference-toolbar #export{grid-column:auto!important;grid-row:auto!important;}
+ .inventory-test-filters{gap:6px!important;padding:7px!important;}
+ .category-picker-menu{max-height:250px!important;}
+ .category-picker-options{max-height:185px!important;}
+ .live-results-panel .tablewrap{max-height:38vh!important;}
+}
