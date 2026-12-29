@@ -1911,3 +1911,16 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
  .quickstart-heading{margin-bottom:5px!important}
  .quickstart-controls textarea{height:40px!important;min-height:40px!important}
 }
+
+
+/* Keep all workspace health cards together at the top of Security Overview. */
+.workspace-status-strip[data-module="overview"]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;margin:0 0 12px!important}
+.workspace-status-strip[data-module="overview"] .status-tile{min-width:0!important;min-height:68px!important;padding:10px 12px!important}
+.workspace-status-strip[data-module="overview"] .status-tile h2{font-size:12px!important;line-height:1.25!important}
+.workspace-status-strip[data-module="overview"] .status-tile p{font-size:10px!important;line-height:1.3!important;overflow-wrap:anywhere!important}
+@media(max-width:760px){
+ .workspace-status-strip[data-module="overview"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:460px){
+ .workspace-status-strip[data-module="overview"]{grid-template-columns:minmax(0,1fr)!important}
+}
