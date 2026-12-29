@@ -1596,3 +1596,9 @@ tbody tr:hover{background:#f0f7ff}
  .category-picker-menu{width:min(310px,86vw)!important;max-height:210px!important;}
  .category-picker-options{max-height:155px!important;}
 }
+
+
+/* With Auto Tab Handling removed, balance the two remaining setup cards. */
+.setup-cards[data-module="access"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:6px!important;}
+.setup-cards[data-module="access"] .setup-card{min-width:0!important;}
+@media(max-width:760px){.setup-cards[data-module="access"]{grid-template-columns:1fr!important;}}
