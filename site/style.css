@@ -1886,3 +1886,28 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
  .inventory-action-column #resetResults{grid-column:1!important;grid-row:3!important}
  .inventory-action-column #export{grid-column:2!important;grid-row:3!important}
 }
+
+
+/* Refine access-test spacing and relocate cloud workspace status to overview. */
+.workspace-status-strip[data-module="access"]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+.quickstart-card{padding:10px 12px!important}
+.quickstart-heading{margin:0 0 4px!important;gap:8px!important;align-items:center!important}
+.quickstart-heading h2{margin:0 0 1px!important;line-height:1.2!important}
+.quickstart-heading p{margin:0!important;line-height:1.25!important}
+.quickstart-controls{margin:0!important;padding:0!important;row-gap:5px!important;column-gap:9px!important;align-items:end!important}
+.quickstart-controls textarea{margin:0!important;height:38px!important;min-height:38px!important;max-height:38px!important;line-height:1.3!important}
+.quickstart-duration-control{gap:3px!important}
+.quickstart-duration-control #tabDuration{height:38px!important;min-height:38px!important}
+.quickstart-controls #overviewStart{height:38px!important;min-height:38px!important}
+#quickStartStatus{margin:4px 0 0!important;line-height:1.25!important}
+.access-visual-strip{margin-top:5px!important}
+.overview-cloud-status{display:flex!important;justify-content:flex-start!important;align-items:stretch!important;margin:0 0 10px!important;padding:0!important}
+.overview-cloud-status .cloud-status-tile{width:min(440px,100%)!important;min-height:66px!important;padding:10px 13px!important;border:1px solid #d5e3f6!important;border-radius:11px!important;background:linear-gradient(145deg,#fff,#f4f8ff)!important;box-shadow:0 3px 12px #154b8b0b!important}
+.overview-cloud-status .status-tile h2{font-size:12px!important}
+.overview-cloud-status .status-tile p{font-size:10px!important;line-height:1.3!important}
+@media(max-width:760px){
+ .workspace-status-strip[data-module="access"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .quickstart-card{padding:9px!important}
+ .quickstart-heading{margin-bottom:5px!important}
+ .quickstart-controls textarea{height:40px!important;min-height:40px!important}
+}
