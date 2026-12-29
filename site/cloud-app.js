@@ -373,7 +373,6 @@ $("runReputationCheck")?.addEventListener("click",async()=>{
 });
 
 apiBase="https://api.aisecureclouds.com";
- await initAttackSurface();
  let h,health;
  try{
   h=await fetch(apiBase+"/api/health",{method:"GET",mode:"cors",cache:"no-store"});
