@@ -399,10 +399,10 @@ $("attackLogout")?.addEventListener("click",async()=>{
  attackSession=null;attackData={scopes:[],assets:[],scans:[],findings:[]};setAttackAccess(null);renderAttackSurface();
 });
 $("attackAddTargets")?.addEventListener("click",async()=>{
- const status=$("attackScopeStatus"),raw=$("attackTargets").value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const status=$("attackScopeStatus"),raw=$("attackTargets").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!raw.length){status.textContent="Enter at least one domain, public IP or API URL.";return;}
  if(!$("attackAuthorised").checked){status.textContent="Confirm that you own these targets or have written authorisation.";return;}
- const targets=raw.map(target=>({target,type:/^https?:\\/\\//i.test(target)?"api":/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(target)?"ip":"domain"}));
+ const targets=raw.map(target=>({target,type:/^https?:\/\//i.test(target)?"api":/^\d{1,3}(?:\.\d{1,3}){3}$/.test(target)?"ip":"domain"}));
  const button=$("attackAddTargets");button.disabled=true;status.textContent="Registering authorised targets…";
  try{const result=await api("/api/attack-scopes",{method:"POST",body:JSON.stringify({targets,authorised:true})});status.textContent=result.message||"Targets registered.";await refreshAttackSurface();}
  catch(e){status.textContent="Registration failed: "+e.message;}
