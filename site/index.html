@@ -43,10 +43,20 @@
   <section class="access-hero" data-module="access"><div class="hero-shield">♧</div><div><h2>Website Access Test</h2><p>Quickly test website accessibility using our Chrome agent.</p></div><div class="hero-globe" aria-hidden="true">◎</div><div class="hero-slogan">Monitor <i>•</i> Detect <i>•</i> Stay Secure</div></section>
   <div class="module-page-heading" hidden aria-hidden="true"><h2 id="modulePageTitle">Website Access Test</h2><p id="modulePageDescription">Start browser-based URL checks using the connected Chrome agent.</p></div>
   <section class="panel direct-cloud-panel" data-module="health">
-    <div class="section-heading"><div><h2>Health Check &amp; URL Troubleshooter</h2><p>Check URL reachability from AISecure Cloud, then open the detailed diagnostic to identify possible DNS, HTTP, redirect, API, CORS or extension connectivity issues and view suggested next steps.</p></div><span class="badge">Extension not required</span></div>
-    <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
-    <div class="toolbar"><button id="runCloudTest" type="button">Test URLs from Cloud</button><a class="button secondary" href="/diagnostics.html" target="_blank" rel="noopener">Open Full Health Check ↗</a><span id="cloudTestStatus" class="muted" role="status">Checks public HTTP/HTTPS reachability from Cloudflare, not your corporate ZTSA policy.</span></div>
-    <div class="tablewrap"><table><thead><tr><th>URL</th><th>Cloud result</th><th>HTTP status</th><th>Response / error</th><th>Tested at</th></tr></thead><tbody id="cloudTestRows"></tbody></table></div>
+    <div class="section-heading"><div><h2>Health Check &amp; URL Troubleshooter</h2><p>Check Cloud API and D1 connectivity, test public website reachability, and inspect DNS, HTTP, redirects, CORS and TLS from the Cloudflare edge.</p></div><span class="badge">Cloud diagnostics</span></div>
+    <div class="health-status-grid" aria-live="polite">
+      <div class="health-status-card"><span class="health-status-icon">☁</span><div><strong>Cloud API</strong><span id="healthApiState" class="health-state pending">Not checked</span><small id="healthApiDetail">Run a connection check</small></div></div>
+      <div class="health-status-card"><span class="health-status-icon">▤</span><div><strong>D1 Database</strong><span id="healthDbState" class="health-state pending">Not checked</span><small id="healthDbDetail">Connection status</small></div></div>
+      <div class="health-status-card"><span class="health-status-icon">◉</span><div><strong>Chrome Extension</strong><span id="healthExtensionState" class="health-state pending">Checking…</span><small id="healthExtensionDetail">Browser bridge status</small></div></div>
+      <div class="health-status-card"><span class="health-status-icon">◷</span><div><strong>Last check</strong><span id="healthLastChecked" class="health-state">—</span><small>Local browser time</small></div></div>
+    </div>
+    <div class="toolbar health-actions"><button id="runHealthStatus" type="button">↻ Check API &amp; Database</button><a class="button secondary" href="/diagnostics.html" target="_blank" rel="noopener">Open Full Diagnostics ↗</a><span id="healthStatusMessage" class="muted" role="status">Connection check runs only when requested, to avoid unnecessary D1 reads.</span></div>
+    <div class="health-url-check">
+      <div class="health-url-heading"><strong>Website reachability test</strong><span class="muted">Up to 20 public HTTP/HTTPS URLs</span></div>
+      <textarea id="cloudTestUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com"></textarea>
+      <div class="toolbar"><button id="runCloudTest" type="button">▶ Test URLs from Cloud</button><span id="cloudTestStatus" class="muted" role="status">Checks public reachability from Cloudflare, not corporate ZTSA allow/block policy.</span></div>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>URL</th><th>Cloud result</th><th>HTTP status</th><th>Response / error</th><th>Tested at</th></tr></thead><tbody id="cloudTestRows"><tr><td colspan="5" class="muted">No URL tests run yet.</td></tr></tbody></table></div>
   </section>
 
   <section class="workspace-status-strip" id="publicStatus" data-module="overview" aria-label="Workspace connection status">
