@@ -252,6 +252,8 @@ function websiteRisk(item,result){
 }
 function render(){
  const map=latestByUrl();
+ const inventoryCount=$("inventoryCount");if(inventoryCount)inventoryCount.textContent=items.length.toLocaleString()+" URLs";
+ const lastScan=$("lastScanDisplay");if(lastScan){const newest=[...results].sort((a,b)=>String(b.tested_at||"").localeCompare(String(a.tested_at||"")))[0];lastScan.textContent=newest?.tested_at?new Date(newest.tested_at).toLocaleString():"No scan recorded yet";}
  renderDashboard();
  $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";
  $("selectAllTop").checked=items.length>0&&selected.size===items.length;
