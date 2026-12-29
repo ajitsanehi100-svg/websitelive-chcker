@@ -30,7 +30,14 @@ function fillCategories(){
   categories.filter(c=>c.toLowerCase()!=="uncategorized").forEach(c=>source.add(new Option(c+" ("+items.filter(x=>x.category===c).length+" URLs)",c)));
   if(categories.includes(previous)&&previous.toLowerCase()!=="uncategorized")source.value=previous;
  }
+ renderInventoryCategoryOptions();
  if(typeof renderTaxonomyCatalog==="function")renderTaxonomyCatalog();
+}
+function renderInventoryCategoryOptions(){
+ const host=$("inventoryCategoryOptions");if(!host)return;
+ const previous=new Set(selectedInventoryCategories());
+ host.innerHTML=categories.map(category=>'<label class="category-option"><input type="checkbox" value="'+esc(category)+'" '+(previous.has(category)?"checked":"")+'><span class="category-option-name">'+esc(category)+'</span><small>'+items.filter(x=>x.category===category).length.toLocaleString()+' URLs</small></label>').join("")||'<p class="category-empty">No categories found. Add categories or import URLs first.</p>';
+ updateInventoryCategoryPicker();
 }
 let taxonomyUnsyncController=null;
 const taxonomyCatalog=JSON.parse(document.getElementById("aisecureTaxonomyData")?.textContent||"[]");
@@ -259,6 +266,7 @@ function render(){
  const lastScan=$("lastScanDisplay");if(lastScan){const newest=[...results].sort((a,b)=>String(b.tested_at||"").localeCompare(String(a.tested_at||"")))[0];lastScan.textContent=newest?.tested_at?new Date(newest.tested_at).toLocaleString():"No scan recorded yet";}
  renderDashboard();
  $("readyStatus").textContent="Ready · "+items.length+" URLs loaded · "+selected.size+" selected.";
+  const selectedCount=$("selectedUrlActionCount");if(selectedCount)selectedCount.textContent=selected.size.toLocaleString();
  $("selectAllTop").checked=items.length>0&&selected.size===items.length;
  $("all").checked=items.length>0&&filtered().length===selected.size;
  $("rows").innerHTML=filtered().map((x,i)=>{const r=map.get(x.url),s=r?.status||"NOT TESTED",cls=s==="ACCESS ALLOWED"?"allowed":s==="BLOCKED"?"blocked":s==="UNCONFIRMED"?"unknown":"pending";return '<tr><td><input type="checkbox" data-id="'+esc(x.id)+'" '+(selected.has(x.id)?"checked":"")+'></td><td>'+x.id+'</td><td><b>'+esc(x.name)+'</b><br><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url)+'</a></td><td>'+esc(x.category)+'</td><td><span class="badge '+cls+'">'+esc(s)+'</span></td><td>'+esc(r?.detail||"")+'<br><small>'+esc(r?.tested_at||"Not tested yet")+'</small></td><td class="actions"><button data-open="'+esc(x.id)+'">Open</button><button data-result="ACCESS ALLOWED" data-id="'+esc(x.id)+'">Allowed</button><button data-result="BLOCKED" data-id="'+esc(x.id)+'">Blocked</button><button data-result="UNCONFIRMED" data-id="'+esc(x.id)+'">Unconfirmed</button></td></tr>'}).join("");
@@ -389,7 +397,7 @@ async function waitForExtensionReady(timeoutMs=20000){
  throw new Error(status&&status!=="Extension detected. Connecting automatically to Cloudflare…"?status:"Chrome extension is detected but cloud pairing is not ready. Check extension status and retry.");
 }
 function selectedInventoryCategories(){return Array.from($("inventoryCategoryOptions")?.querySelectorAll("input[type=checkbox]:checked")||[]).map(o=>o.value);}
-function updateInventoryCategoryPicker(){const count=selectedInventoryCategories().length,summary=$("inventoryCategorySummary"),hint=$("inventoryCategoryHint"),all=$("selectAllInventoryCategories");if(summary)summary.textContent=count?count+" categor"+(count===1?"y":"ies")+" selected":"All categories";if(hint)hint.textContent=count?count+" selected categories · only matching URLs will be tested":"All categories will be tested unless you select specific categories.";if(all)all.textContent=count===categories.length&&count?"All selected":"Select all";}
+function updateInventoryCategoryPicker(){const picked=selectedInventoryCategories(),count=picked.length,summary=$("inventoryCategorySummary"),hint=$("inventoryCategoryHint"),all=$("selectAllInventoryCategories");if(summary)summary.textContent=count?count+" categor"+(count===1?"y":"ies")+" selected":"All categories";if(hint)hint.textContent=count?picked.slice(0,3).join(", ")+(count>3?" +"+(count-3)+" more":"")+" · "+items.filter(x=>picked.includes(x.category)).length.toLocaleString()+" URLs":"All categories · "+items.length.toLocaleString()+" URLs";if(all)all.textContent=count===categories.length&&count?"All selected":"Select all";}
 async function applyTabDuration(){const value=Number($("tabDuration")?.value??$("inventoryTabDuration")?.value??5);const seconds=[0,5,10,15,30,60].includes(value)?value:5;localStorage.setItem("aisecureTabDuration",String(seconds));if(window.ZTSAExtension?.isConnected())await window.ZTSAExtension.setTabDuration(seconds);return seconds;}
 async function startAudit(list=null,category=""){
  if(activeBrowserJobId||jobs.some(x=>x.status==="queued"||x.status==="running"))throw new Error("A live audit is already running. Stop it before starting another.");
