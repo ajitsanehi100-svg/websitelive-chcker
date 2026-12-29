@@ -231,6 +231,25 @@ function renderDashboard(){
  $("dashboardCategoryCount").textContent=(category?category+": ":"All categories: ")+scopedItems.length.toLocaleString()+" URL(s)";
  $("metrics").innerHTML=Object.entries(counts).map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString()+'</strong><span>'+label+'</span></div>').join("");
 }
+function websiteRisk(item,result){
+ let score=0,signals=[];
+ const add=(points,label)=>{score+=points;signals.push(label)};
+ try{
+  const u=new URL(item.url),host=u.hostname.toLowerCase(),labels=host.split("."),tld=labels[labels.length-1]||"";
+  if(u.protocol!=="https:")add(15,"HTTP only");
+  if(host.includes("xn--"))add(25,"Punycode hostname");
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host))add(20,"IP address host");
+  if(new Set(["zip","mov","top","click","country","gq","tk","work","support","rest"]).has(tld))add(10,"Higher-abuse TLD indicator");
+  if(/(login|verify|secure|account|wallet|password|payment|update|confirm)[-.]/i.test(host))add(12,"Sensitive wording in hostname");
+  if(labels.length>=5)add(8,"Many subdomain labels");
+  if(u.href.length>180)add(5,"Long URL");
+  if([...u.searchParams.keys()].some(k=>/^(redirect|return|next|continue|url|target|dest|destination)$/i.test(k)))add(8,"Redirect parameter");
+ }catch{}
+ if(result?.status==="BLOCKED")add(35,"Block-page evidence");
+ if(result?.status==="UNCONFIRMED")add(5,"Unconfirmed browser result");
+ score=Math.min(100,score);
+ return {score,level:score>=70?"HIGH":score>=35?"MEDIUM":score>=15?"LOW-MEDIUM":"LOW",signals};
+}
 function render(){
  const map=latestByUrl();
  renderDashboard();
@@ -247,8 +266,14 @@ function render(){
   const status=String(r.status||"UNCONFIRMED"),cls=status==="ACCESS ALLOWED"?"allowed":status==="BLOCKED"?"blocked":"unknown";
   const details=[r.detail,r.error_reason,r.reviewer_notes].filter(Boolean).join(" · ");
   const gateway=[r.gateway_classification,r.http_status?"HTTP "+r.http_status:""].filter(Boolean).join(" · ");
-  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td>'+esc(r.http_status??"—")+'</td><td>'+esc(details||"No additional block-page details reported.")+'</td><td>'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
- }).join("")||'<tr><td colspan="6">No live test results yet. Enter URLs in Quick Start and select Start Testing.</td></tr>';
+  const risk=websiteRisk({url:r.url||""},r);
+  let host="";try{host=new URL(r.url).hostname}catch{host=String(r.url||"")}
+  const vt="https://www.virustotal.com/gui/domain/"+encodeURIComponent(host);
+  const us="https://urlscan.io/search/#domain:"+encodeURIComponent(host);
+  const talos="https://talosintelligence.com/reputation_center/lookup?search="+encodeURIComponent(host);
+  const riskColor=risk.score>=70?"#b42318":risk.score>=35?"#b54708":"#087a4b";
+  return '<tr><td><b>'+esc(r.name||r.url||"")+'</b><br><a href="'+esc(r.url||"#")+'" target="_blank" rel="noopener">'+esc(r.url||"")+'</a></td><td><span class="badge '+cls+'">'+esc(status)+'</span></td><td><strong class="risk-score" style="color:'+riskColor+'">'+risk.score+'/100 · '+risk.level+'</strong><small class="risk-signals">'+esc(risk.signals.join(" · ")||"No local URL indicator")+'</small></td><td><span class="badge pending">NOT QUERIED</span><div class="rep-links"><a href="'+vt+'" target="_blank" rel="noopener noreferrer">VirusTotal</a><a href="'+us+'" target="_blank" rel="noopener noreferrer">urlscan</a><a href="'+talos+'" target="_blank" rel="noopener noreferrer">Talos</a></div></td><td>'+esc(r.http_status??"—")+'</td><td class="result-detail">'+esc(details||"No additional block-page details reported.")+'</td><td class="result-detail">'+esc(r.final_url||"—")+'<br><small>'+esc(gateway||"Gateway not identified")+'</small></td><td>'+esc(r.tested_at||"—")+'</td></tr>';
+ }).join("")||'<tr><td colspan="8">No live test results yet. Enter websites in Quick Start and select Start Testing.</td></tr>';
  renderNetworkTraffic();
 }
 async function refresh({full=true}={}){
