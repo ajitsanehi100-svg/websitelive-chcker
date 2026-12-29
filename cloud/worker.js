@@ -422,13 +422,17 @@ async function route(req,env){
     if(!scopes.results.length)return json({error:"Register authorised targets before starting an assessment."},400);
     const scanId=id(),started=new Date().toISOString(),findings=[],assetRows=[];
     const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return false;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
-    const dnsLookup=async(host,type)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(5000)});if(!r.ok)return [];const d=await r.json();return (d.Answer||[]).map(x=>String(x.data||"")).filter(Boolean).slice(0,10);}catch{return [];}};
+    const dnsLookup=async(host,type)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(5000)});if(!r.ok)return [];const d=await r.json();return (d.Answer||[]).map(x=>String(x.data||"")).filter(Boolean).slice(0,20);}catch{return [];}};
+    const certificateTransparency=async(host)=>{try{const r=await fetch("https://crt.sh/?q=%25."+encodeURIComponent(host)+"&output=json",{headers:{"Accept":"application/json","User-Agent":"AISecure-EASM-Passive-Discovery/1.0"},signal:AbortSignal.timeout(8000)});if(!r.ok)return [];const rows=await r.json();const names=new Set();for(const row of (Array.isArray(rows)?rows.slice(0,1500):[])){for(const raw of String(row.name_value||"").split(/\\r?\\n/)){const name=raw.trim().toLowerCase().replace(/^\\*\\./,"").replace(/\\.$/,"");if(name===host||name.endsWith("."+host))names.add(name);if(names.size>=100)break;}if(names.size>=100)break;}return [...names].sort();}catch{return [];}};
     for(const s of scopes.results){
-      let hostname=s.target,probeUrl=s.target_type==="api"?s.target:(s.target_type==="ip"?"https://"+s.target:"https://"+s.target),dns={A:[],AAAA:[],CNAME:[]},http=null;
+      let hostname=s.target,probeUrl=s.target_type==="api"?s.target:(s.target_type==="ip"?"https://"+s.target:"https://"+s.target),dns={A:[],AAAA:[],CNAME:[],MX:[],NS:[],TXT:[],CAA:[]},http=null,ctSubdomains=[];
       if(s.target_type==="api"){try{hostname=new URL(s.target).hostname;}catch{}}
       if(s.target_type!=="ip"){
-        const [a,aaaa,cname]=await Promise.all([dnsLookup(hostname,"A"),dnsLookup(hostname,"AAAA"),dnsLookup(hostname,"CNAME")]);dns={A:a,AAAA:aaaa,CNAME:cname};
-        if([...a,...aaaa].some(ip=>isPrivateIPv4(ip))) {http={error:"DNS resolved to a private or reserved IPv4 address; HTTP probe skipped."};}
+        const types=["A","AAAA","CNAME","MX","NS","TXT","CAA"];
+        const values=await Promise.all(types.map(type=>dnsLookup(hostname,type)));
+        dns=Object.fromEntries(types.map((type,index)=>[type,values[index]]));
+        if(s.target_type==="domain")ctSubdomains=await certificateTransparency(hostname);
+        if([...dns.A,...dns.AAAA].some(ip=>isPrivateIPv4(ip))) {http={error:"DNS resolved to a private or reserved IPv4 address; HTTP probe skipped."};}
       }
       if(!http){
         try{
@@ -437,8 +441,9 @@ async function route(req,env){
           try{const response=await fetch(u.href,{method:"HEAD",redirect:"manual",signal:controller.signal,headers:{"User-Agent":"AISecure-External-Exposure-Check/1.0"}});http={status:response.status,ok:response.status>0,headers:{server:response.headers.get("server"),strict_transport_security:response.headers.get("strict-transport-security"),content_security_policy:response.headers.get("content-security-policy"),x_content_type_options:response.headers.get("x-content-type-options"),x_frame_options:response.headers.get("x-frame-options")}};}finally{clearTimeout(timer);}
         }catch(e){http={error:e?.name==="AbortError"?"Probe timed out":String(e?.message||"HTTP probe failed").slice(0,200)};}
       }
-      const assetId=id(),metadata={dns,http,probe_type:"single-hop HTTP HEAD; redirects not followed",tested_at:started};
+      const assetId=id(),metadata={dns,http,certificate_transparency_subdomains:ctSubdomains,probe_type:"single-hop HTTP HEAD; redirects not followed; discovered subdomains are passive-only and not probed",tested_at:started};
       assetRows.push({id:assetId,scope_id:s.id,asset:s.target,asset_type:s.target_type,metadata_json:JSON.stringify(metadata)});
+      for(const discovered of ctSubdomains){if(discovered===hostname)continue;assetRows.push({id:id(),scope_id:s.id,asset:discovered,asset_type:"subdomain",metadata_json:JSON.stringify({discovery_source:"certificate-transparency",parent_domain:hostname,probe_status:"not_probed",tested_at:started})});}
       if(s.target_type==="domain"&&!dns.A.length&&!dns.AAAA.length)findings.push({asset_id:assetId,title:"No public A/AAAA DNS answer observed",severity:"low",confidence:"potential",evidence_json:JSON.stringify({hostname,dns}),remediation:"Verify authoritative DNS records and confirm whether the domain is intentionally inactive."});
       if(http?.status&&probeUrl.startsWith("http://"))findings.push({asset_id:assetId,title:"Target responds over unencrypted HTTP",severity:"medium",confidence:"confirmed",evidence_json:JSON.stringify({probeUrl,status:http.status}),remediation:"Enforce HTTPS and configure an HTTP-to-HTTPS redirect after validating application dependencies."});
       if(http?.status&&probeUrl.startsWith("https://")&&!http.headers.strict_transport_security)findings.push({asset_id:assetId,title:"HSTS response header not observed",severity:"low",confidence:"potential",evidence_json:JSON.stringify({probeUrl,status:http.status,headers:http.headers}),remediation:"Review HSTS applicability and deploy an appropriate Strict-Transport-Security policy after validating subdomain readiness."});
