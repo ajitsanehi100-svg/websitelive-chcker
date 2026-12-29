@@ -348,6 +348,9 @@ async function route(req,env){
   let identity;
   if(agentPaths){
     identity=await auth(req,env,"agent");
+  }else if(p.startsWith("/api/attack-")){
+    // External Attack Surface requires a real authenticated organisation user even while legacy public workspace mode is enabled.
+    identity=await auth(req,env,"org");
   }else if(env.PUBLIC_ACCESS_ENABLED==="true"){
     const publicOrg=await getPublicWorkspace(req,env);
     if(!publicOrg) return json({error:"Public workspace is not initialized. Run the one-time organization bootstrap first."},503);
@@ -361,7 +364,7 @@ async function route(req,env){
     const rawRole=String(identity.role||"viewer").toLowerCase();
     const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
     const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
-    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans"];
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
