@@ -73,7 +73,7 @@
 
   <section class="panel overview-panel" data-module="access">
     <div class="overview-launch"><div class="overview-launch-copy"><span class="eyebrow">QUICK START</span><h2>Start a website access test</h2><p>Paste one or more URLs for a quick browser audit. Use Inventory category below for category-based testing.</p></div><textarea id="overviewUrls" rows="3" placeholder="https://example.com&#10;https://microsoft.com&#10;https://google.com" aria-label="URLs to test"></textarea><div class="overview-launch-actions"><button id="overviewStart" type="button">Start Testing</button><span class="muted">Uses your connected Chrome background agent.</span></div><p id="quickStartStatus" class="muted" role="status" aria-live="polite">Ready to test. Enter one or more HTTP/HTTPS URLs.</p></div>
-    <div class="section-heading"><div><h2>Inventory live testing</h2><p>Run tests across the existing URL inventory using the controls below.</p></div></div>
+    <div class="section-heading"><div><h2>Website Inventory · Live Testing</h2><p>Run browser access checks across your managed website inventory.</p></div></div>
     <div class="run-meta-row"><label class="select-all-top"><input type="checkbox" id="selectAllTop"> Select all URLs</label><span id="readyStatus" class="ready-status">Ready · 0 URLs loaded · 0 selected.</span></div>
     <div class="audit-toolbar reference-toolbar">
       <label class="duration-control" for="tabDuration">Tab open duration: <select id="tabDuration"><option value="0" selected>0 seconds — close immediately after result capture</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
@@ -92,8 +92,8 @@
   </section>
 
   <section class="panel live-results-panel" data-module="access" id="liveTestResultsPanel">
-    <div class="section-heading"><div><h2>Live Test Results</h2><p>Quick Start and inventory tests appear here automatically. Review access status, block-page evidence, HTTP response and test time.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
-    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="6">Start a Quick Start test to see live results.</td></tr></tbody></table></div>
+    <div class="section-heading"><div><h2>Live Website Security Results</h2><p>Access outcome, preliminary URL risk indicators, reputation lookups and browser evidence in one view.</p></div><span id="liveResultsSummary" class="muted">Waiting for test results</span></div>
+    <div class="tablewrap"><table><thead><tr><th>Website / URL</th><th>Live result</th><th>Risk score</th><th>Reputation</th><th>HTTP status</th><th>Allow / block details</th><th>Final URL / gateway</th><th>Tested at</th></tr></thead><tbody id="liveTestRows"><tr><td colspan="8">Start a website test to see access, risk and reputation details.</td></tr></tbody></table></div>
     <textarea id="specificUrls" hidden aria-hidden="true" tabindex="-1"></textarea><button id="testSpecific" hidden type="button" tabindex="-1">Run test</button><button id="selectMatching" hidden type="button" tabindex="-1">Select matching URLs</button><span id="specificStatus" hidden aria-hidden="true"></span>
   </section>
 
