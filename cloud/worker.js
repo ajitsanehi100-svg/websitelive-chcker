@@ -375,9 +375,10 @@ async function route(req,env){
     return json({error:"An authenticated Owner, Admin or Security Reviewer is required for External Attack Surface."},403);
   if(p==="/api/attack-surface"&&req.method==="GET"&&!agentPaths){
     const scopes=await env.DB.prepare("SELECT id,target,target_type,status,created_at FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 500").bind(orgId).all();
-    const scans=await env.DB.prepare("SELECT id,mode,target_mode,status,total_targets,completed_targets,created_at,completed_at FROM attack_scans WHERE organization_id=? ORDER BY created_at DESC LIMIT 100").bind(orgId).all();
-    const findings=await env.DB.prepare("SELECT f.id,f.title,f.severity,f.confidence,f.evidence_json,f.remediation,f.status,a.asset FROM attack_findings f JOIN attack_assets a ON a.id=f.asset_id WHERE f.organization_id=? ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,f.created_at DESC LIMIT 200").bind(orgId).all();
-    return json({scopes:scopes.results,scans:scans.results,findings:findings.results});
+    const scans=await env.DB.prepare("SELECT s.id,s.mode,s.target_mode,s.status,s.total_targets,s.completed_targets,s.created_at,s.completed_at,(SELECT COUNT(*) FROM attack_findings f WHERE f.scan_id=s.id AND f.organization_id=s.organization_id) finding_count FROM attack_scans s WHERE s.organization_id=? ORDER BY s.created_at DESC LIMIT 100").bind(orgId).all();
+    const assets=await env.DB.prepare("SELECT a.id,a.scope_id,a.asset,a.asset_type,a.discovery_source,a.last_observed_at,a.metadata_json,s.status scope_status FROM attack_assets a JOIN attack_scopes s ON s.id=a.scope_id WHERE a.organization_id=? ORDER BY a.last_observed_at DESC LIMIT 1000").bind(orgId).all();
+    const findings=await env.DB.prepare("SELECT f.id,f.scan_id,f.title,f.severity,f.confidence,f.evidence_json,f.remediation,f.status,f.created_at,a.asset FROM attack_findings f JOIN attack_assets a ON a.id=f.asset_id WHERE f.organization_id=? ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,f.created_at DESC LIMIT 500").bind(orgId).all();
+    return json({scopes:scopes.results,assets:assets.results,scans:scans.results,findings:findings.results});
   }
   if(p==="/api/attack-scopes"&&req.method==="POST"&&!agentPaths){
     const b=await body(req),raw=Array.isArray(b.targets)?b.targets.slice(0,50):[];
