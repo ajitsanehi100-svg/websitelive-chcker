@@ -26,8 +26,8 @@ function riskModel(){
  const fs=(data.findings||[]).filter(x=>!["resolved","false_positive"].includes(String(x.status||"open").toLowerCase()));
  const weights={critical:25,high:15,medium:7,low:2,info:0};
  const raw=fs.reduce((n,x)=>n+(weights[String(x.severity||"info").toLowerCase()]||0),0);
- const score=Math.max(0,Math.min(100,100-raw));
- const band=score>=85?"Low":score>=65?"Moderate":score>=40?"High":"Critical";
+ const score=Math.max(0,Math.min(100,raw));
+ const band=score>=75?"Critical":score>=50?"High":score>=25?"Moderate":"Low";
  const brand=fs.filter(x=>/brand-impersonation|lookalike domain|OpenPhish/i.test(x.title)).length;
  const breach=fs.filter(x=>/breach-exposed|credential/i.test(x.title)).length;
  const services=fs.filter(x=>/publicly indexed network services/i.test(x.title)).length;
