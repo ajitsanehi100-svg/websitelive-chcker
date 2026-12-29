@@ -1253,3 +1253,14 @@ tbody tr:hover{background:#f0f7ff}
  .app-shell{height:auto!important;overflow:visible!important}
  .page{overflow:visible!important}
 }
+
+
+/* Restore category-based live testing and make output easy to reach */
+.quickstart-controls{display:grid;grid-template-columns:minmax(220px,1fr) minmax(150px,.42fr) minmax(160px,.5fr) auto;align-items:center;gap:8px;}
+.quickstart-controls #overviewUrls{grid-column:1;grid-row:1;min-width:0;}
+.quickstart-controls .quick-category-label{grid-column:2;grid-row:1;font-size:10px;font-weight:700;color:#52677f;}
+.quickstart-controls #categoryFilter{grid-column:3;grid-row:1;display:block!important;min-width:0;width:100%;}
+.quickstart-controls #overviewStart{grid-column:4;grid-row:1;white-space:nowrap;}
+.audit-toolbar.reference-toolbar #startCategory,.audit-toolbar.reference-toolbar #viewLiveOutput{display:inline-flex!important;}
+#viewLiveOutput{white-space:nowrap;}
+@media(max-width:760px){.quickstart-controls{grid-template-columns:1fr 1fr;}.quickstart-controls #overviewUrls{grid-column:1/-1;grid-row:1;}.quickstart-controls .quick-category-label{grid-column:1;grid-row:2;align-self:center;}.quickstart-controls #categoryFilter{grid-column:2;grid-row:2;}.quickstart-controls #overviewStart{grid-column:1/-1;grid-row:3;width:100%;}.audit-toolbar.reference-toolbar{flex-wrap:wrap!important;}.audit-toolbar.reference-toolbar #startCategory,.audit-toolbar.reference-toolbar #viewLiveOutput{flex:1 1 45%;}}
