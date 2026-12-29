@@ -422,6 +422,7 @@ async function route(req,env){
     if(!scopes.results.length)return json({error:"Register authorised targets before starting an assessment."},400);
     const scanId=id(),started=new Date().toISOString(),findings=[],assetRows=[];
     const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return false;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
+    const isPrivateIPv6=h=>{const v=String(h||"").toLowerCase();return v==="::"||v==="::1"||v.startsWith("fc")||v.startsWith("fd")||v.startsWith("fe80:")||v.startsWith("ff")||v.startsWith("2001:db8:");};
     const dnsLookup=async(host,type)=>{try{const r=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{Accept:"application/dns-json"},signal:AbortSignal.timeout(5000)});if(!r.ok)return [];const d=await r.json();return (d.Answer||[]).map(x=>String(x.data||"")).filter(Boolean).slice(0,20);}catch{return [];}};
     const certificateTransparency=async(host)=>{try{const r=await fetch("https://crt.sh/?q=%25."+encodeURIComponent(host)+"&output=json",{headers:{"Accept":"application/json","User-Agent":"AISecure-EASM-Passive-Discovery/1.0"},signal:AbortSignal.timeout(8000)});if(!r.ok)return [];const rows=await r.json();const names=new Set();for(const row of (Array.isArray(rows)?rows.slice(0,1500):[])){for(const raw of String(row.name_value||"").split(/\r?\n/)){const name=raw.trim().toLowerCase().replace(/^\*\./,"").replace(/\.$/,"");if(name===host||name.endsWith("."+host))names.add(name);if(names.size>=100)break;}if(names.size>=100)break;}return [...names].sort();}catch{return [];}};
     for(const s of scopes.results){
@@ -432,7 +433,7 @@ async function route(req,env){
         const values=await Promise.all(types.map(type=>dnsLookup(hostname,type)));
         dns=Object.fromEntries(types.map((type,index)=>[type,values[index]]));
         if(s.target_type==="domain")ctSubdomains=await certificateTransparency(hostname);
-        if(dns.A.some(isPrivateIPv4)||dns.AAAA.some(isPrivateIPv6)) {http={error:"DNS resolved to a private or reserved IPv4 address; HTTP probe skipped."};}
+        if(dns.A.some(isPrivateIPv4)||dns.AAAA.some(isPrivateIPv6)) {http={error:"DNS resolved to a private or reserved IP address; HTTP probe skipped."};}
       }
       if(!http){
         try{
