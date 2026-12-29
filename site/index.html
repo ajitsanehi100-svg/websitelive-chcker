@@ -73,6 +73,18 @@
       <div class="attack-panel-heading"><div><h3>Security findings</h3><p>Findings must include evidence and a confidence status. Potential issues are not labelled confirmed.</p></div><button id="attackExportFindings" type="button" class="secondary">Export findings CSV</button></div>
       <div class="tablewrap"><table><thead><tr><th>Asset</th><th>Finding</th><th>Severity</th><th>Confidence</th><th>Evidence</th><th>Remediation</th></tr></thead><tbody id="attackFindingRows"><tr><td colspan="6">No findings available.</td></tr></tbody></table></div>
     </section>
+    <section class="attack-panel attack-intelligence-panel" id="attackIntelligencePanel">
+      <div class="attack-panel-heading"><div><span class="attack-step">PHASE 2 · THREAT INTELLIGENCE</span><h3>Brand, breach &amp; exposed-service intelligence</h3><p>Correlate passive threat feeds, verified-domain breach intelligence and indexed public services.</p></div><button id="attackRunIntel" type="button" class="primary">Run intelligence correlation</button></div>
+      <div class="attack-intel-grid">
+        <article><small>Explainable risk score</small><strong id="attackRiskScore">—</strong><span id="attackRiskBand">Awaiting findings</span></article>
+        <article><small>Brand candidates</small><strong id="attackBrandCount">0</strong><span>DNS-resolving lookalikes · review required</span></article>
+        <article><small>Breach indicators</small><strong id="attackBreachCount">0</strong><span>Aggregated counts only · no credentials stored</span></article>
+        <article><small>Exposed services</small><strong id="attackServiceCount">0</strong><span>Third-party indexed observations</span></article>
+      </div>
+      <div class="attack-intel-actions"><button id="attackRefreshRisk" type="button" class="secondary">Recalculate risk</button><button id="attackPdfReport" type="button" class="secondary">Generate PDF assessment report</button><span id="attackIntelStatus" class="attack-status" role="status">Intelligence checks run only when requested.</span></div>
+      <div class="tablewrap"><table><thead><tr><th>Intelligence source</th><th>Status</th><th>Coverage / note</th></tr></thead><tbody id="attackIntelSources"><tr><td>OpenPhish</td><td>Not checked</td><td>Passive public phishing feed</td></tr><tr><td>Have I Been Pwned</td><td>API key required</td><td>Verified domain required; aggregate counts only</td></tr><tr><td>Shodan</td><td>API key required</td><td>Indexed public services; not a live port scan</td></tr><tr><td>Behaviour correlation</td><td>Enabled</td><td>DNS and HTTP response changes between assessments</td></tr></tbody></table></div>
+      <p class="attack-disclaimer">Risk score is an explainable weighted model, not a claim of autonomous generative-AI analysis. Phishing lookalikes are candidates until validated. Breach checks never retrieve or store passwords or raw email addresses. Shodan data is indexed intelligence, not a live scan.</p>
+    </section>
     <p class="attack-disclaimer">Safe mode does not exploit vulnerabilities, brute-force credentials, access customer data, change configurations or submit real transactions. Deep exploit validation requires an isolated, explicitly authorised lab.</p>
   </section>
   <section class="panel direct-cloud-panel" data-module="health">
