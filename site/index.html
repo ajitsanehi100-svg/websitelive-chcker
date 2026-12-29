@@ -40,7 +40,7 @@
   <div class="sidebar-foot"><span class="sidebar-dot"></span><span>Cloud workspace connected</span></div>
 </aside><main class="page">
   <section class="workspace-status-strip" id="publicStatus" data-module="access" aria-label="Workspace connection status">
-    <div class="status-tile cloud-status-tile"><span class="status-tile-icon">☁</span><div><h2>Cloud Workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare D1…</p><p id="signedInAs" class="muted">Public workspace</p></div><span class="status-pill">● Online</span></div>
+    
     <div class="status-tile agent-status-tile"><span class="status-tile-icon chrome-status-icon">◉</span><div><h2>Chrome Extension</h2><p id="extensionStatus" role="status" aria-live="polite">Checking extension connection…</p></div><span class="status-live">●</span></div>
     <div class="status-tile inventory-status-tile"><span class="status-tile-icon">▤</span><div><h2>URL Inventory</h2><p id="inventoryCount">Cloud-managed website repository</p></div></div>
     <div class="status-tile pairing-status-tile"><span class="status-tile-icon">✓</span><div><h2>Last Scan</h2><p id="lastScanDisplay">No scan recorded yet</p><span id="pairCodeDisplay" hidden>Chrome extension auto-connect: waiting for detection</span></div></div>
@@ -55,6 +55,7 @@
   </section>
 
   <section class="panel" data-module="overview">
+    <div class="overview-cloud-status"><div class="status-tile cloud-status-tile"><span class="status-tile-icon">☁</span><div><h2>Cloud Workspace</h2><p id="cloudStatus" role="status">Connecting to Cloudflare D1…</p><p id="signedInAs" class="muted">Public workspace</p></div><span class="status-pill">● Online</span></div></div>
     <div class="section-heading"><div><h2>Security posture dashboard</h2><p>Audit result summary by URL category. Select a category to view its live audit counts.</p></div></div>
     <div class="toolbar dashboard-category-toolbar">
       <label for="dashboardCategory">URL category</label>
