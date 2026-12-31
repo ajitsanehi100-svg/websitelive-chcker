@@ -2200,3 +2200,13 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .attack-sim-warning{border-left:4px solid #d29b35;border-radius:8px;background:#fff8e9;padding:12px 14px;color:#75551b;font-size:11px;line-height:1.55}
 @media(min-width:1000px){.attack-sim-group .attack-sim-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.attack-sim-toolbar{position:static;align-items:flex-start;flex-direction:column}.attack-sim-footer-nav{align-items:flex-start;flex-direction:column}.attack-sim-group .attack-sim-grid{grid-template-columns:1fr}.attack-sim-group .attack-sim-grid label{min-height:0}}
+
+
+/* Floating page scroll-to-top control */
+.page-scroll-top{position:fixed;right:24px;bottom:26px;z-index:1000;width:48px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:1px solid rgba(255,255,255,.35);border-radius:14px;background:linear-gradient(145deg,#087b91,#0756a0);color:#fff;box-shadow:0 8px 24px rgba(8,45,83,.24);font-size:24px;font-weight:800;line-height:1;cursor:pointer;opacity:0;visibility:hidden;transform:translateY(10px);pointer-events:none;transition:opacity .2s ease,transform .2s ease,visibility .2s}
+.page-scroll-top span{font-size:8px;letter-spacing:1px;line-height:1.2}
+.page-scroll-top.visible{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+.page-scroll-top:hover{background:linear-gradient(145deg,#0a91a4,#0866ba);transform:translateY(-3px)}
+.page-scroll-top:focus-visible{outline:3px solid #e0a83e;outline-offset:3px}
+@media(max-width:700px){.page-scroll-top{right:14px;bottom:16px;width:44px;height:44px;border-radius:12px}}
+@media(prefers-reduced-motion:reduce){.page-scroll-top{transition:none}}
