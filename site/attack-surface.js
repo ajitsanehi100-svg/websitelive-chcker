@@ -86,15 +86,23 @@ document.querySelectorAll(".sim-scenario").forEach(x=>x.addEventListener("change
 }));
 
 const scrollTopButton=$("pageScrollTop");
+const pageScrollContainer=document.querySelector(".page");
 if(scrollTopButton){
+ const currentScroll=()=>Math.max(pageScrollContainer?.scrollTop||0,window.scrollY||document.documentElement.scrollTop||0);
  const updateScrollTopVisibility=()=>{
-  const y=window.scrollY||document.documentElement.scrollTop||0;
-  scrollTopButton.classList.toggle("visible",y>320);
+  const y=currentScroll();
+  const canScroll=!!pageScrollContainer&&pageScrollContainer.scrollHeight>pageScrollContainer.clientHeight+8;
+  scrollTopButton.classList.toggle("visible",y>120||canScroll&&y>40);
  };
+ pageScrollContainer?.addEventListener("scroll",updateScrollTopVisibility,{passive:true});
  window.addEventListener("scroll",updateScrollTopVisibility,{passive:true});
+ window.addEventListener("resize",updateScrollTopVisibility,{passive:true});
  updateScrollTopVisibility();
  scrollTopButton.addEventListener("click",()=>{
-  window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  const behavior=window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
+  if(pageScrollContainer)pageScrollContainer.scrollTo({top:0,behavior});
+  window.scrollTo({top:0,behavior});
  });
 }
+
 })();
