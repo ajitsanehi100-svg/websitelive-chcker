@@ -116,3 +116,15 @@ npx wrangler secret put SHODAN_API_KEY --config cloud/wrangler.toml
 ```
 
 The score is a deterministic, explainable weighted model, not a generative-AI verdict. The intelligence run is user-triggered, not continuous 24/7 monitoring. Phishing candidates and indexed-service results require analyst validation. HIBP domain search requires domain verification and API access. No credentials are tested, retrieved or stored.
+
+
+## External Attack Surface — Phase 3 Control Simulation
+
+The EASM control simulation is a non-traffic readiness exercise for authorised scopes. Operators mark controls only after checking their actual vendor configuration:
+- Firewall ingress default-deny and source allowlisting
+- Phishing URL reputation and malicious-link blocking
+- WAF managed rules and application-layer protection
+- Application rate limiting
+- DDoS provider protection, origin shielding and response readiness
+
+The run stores a simulation record and potential findings for controls not confirmed. A checked control means the operator marked it as verified; AISecure does not independently authenticate firewall, WAF or CDN configuration in this simulation. No DDoS traffic, exploit payloads, phishing messages, port scans or stress tests are generated. Use vendor-native dashboards or an isolated authorised lab for technical validation.
