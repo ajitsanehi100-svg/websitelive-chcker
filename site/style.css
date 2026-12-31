@@ -2251,3 +2251,11 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .live-evidence-panel .attack-panel-heading{align-items:center}
 @media(max-width:950px){.live-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.live-check-grid{grid-template-columns:1fr}.live-evidence-panel .attack-panel-heading{align-items:flex-start;flex-direction:column}}
+
+/* ARTEX isolated adapter */
+.artex-adapter-controls{display:grid;grid-template-columns:1.1fr 1fr 1.4fr auto auto;gap:9px;align-items:end;margin:12px 0}
+.artex-adapter-controls label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#344054}
+.artex-adapter-controls input,.artex-adapter-controls select{width:100%;min-width:0}
+.artex-adapter-panel .attack-sim-warning{margin:12px 0}
+@media(max-width:1000px){.artex-adapter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.artex-adapter-controls{grid-template-columns:1fr}.artex-adapter-controls button{width:100%}}
