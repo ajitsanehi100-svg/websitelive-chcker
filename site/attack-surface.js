@@ -84,4 +84,17 @@ document.querySelectorAll(".sim-scenario").forEach(x=>x.addEventListener("change
  $("simSelectAll").checked=all.length>0&&all.every(y=>y.checked);
  $("attackSimulationCount").textContent=all.filter(y=>y.checked).length+" / "+all.length+" controls marked verified";
 }));
+
+const scrollTopButton=$("pageScrollTop");
+if(scrollTopButton){
+ const updateScrollTopVisibility=()=>{
+  const y=window.scrollY||document.documentElement.scrollTop||0;
+  scrollTopButton.classList.toggle("visible",y>320);
+ };
+ window.addEventListener("scroll",updateScrollTopVisibility,{passive:true});
+ updateScrollTopVisibility();
+ scrollTopButton.addEventListener("click",()=>{
+  window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+ });
+}
 })();
