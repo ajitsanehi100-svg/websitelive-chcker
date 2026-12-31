@@ -77,8 +77,19 @@
       <div class="attack-panel-heading"><div><h3>Approved asset inventory</h3><p>Targets remain isolated from the existing URL Inventory.</p></div><button id="attackRefresh" type="button" class="secondary">↻ Refresh</button></div>
       <div class="tablewrap"><table><thead><tr><th>Target</th><th>Type</th><th>Scope status</th><th>Added</th></tr></thead><tbody id="attackAssetRows"><tr><td colspan="4">No targets registered yet.</td></tr></tbody></table></div>
     </section>
+    <section class="attack-panel live-evidence-panel" id="attackLiveEvidence">
+      <div class="attack-panel-heading"><div><span class="attack-step">LIVE RECON · PASSIVE + NON-INTRUSIVE</span><h3>Live technical evidence</h3><p>Evidence collected from the approved targets during the latest assessment. No exploit or intrusive scan is performed.</p></div><button type="button" class="secondary" onclick="document.getElementById('attackRunScan').click()">↻ Refresh evidence</button></div>
+      <div class="live-check-grid">
+        <article><b>DNS posture</b><span>A / AAAA · MX · NS · TXT · CAA · DMARC</span></article>
+        <article><b>HTTP exposure</b><span>Single-hop HEAD response · status · server metadata</span></article>
+        <article><b>Web security headers</b><span>HSTS · CSP · nosniff · clickjacking controls</span></article>
+        <article><b>Passive subdomain discovery</b><span>Certificate Transparency candidates · not probed</span></article>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Approved asset</th><th>DNS evidence</th><th>HTTP status</th><th>Security headers</th><th>Passive discoveries</th><th>Last checked</th></tr></thead><tbody id="attackTechnicalRows"><tr><td colspan="6">Run a live safe assessment to collect technical evidence.</td></tr></tbody></table></div>
+      <p class="live-evidence-note">A missing header or DNS record is a review indicator, not automatically a vulnerability. Private/reserved DNS destinations are not probed. Certificate-transparency names are listed as candidates and are not automatically scanned.</p>
+    </section>
     <section class="attack-panel">
-      <div class="attack-panel-heading"><div><h3>Assessment history</h3><p>Non-destructive DNS, HTTP, TLS and API configuration checks.</p></div><button id="attackRunScan" type="button" class="primary">▶ Start safe assessment</button></div>
+      <div class="attack-panel-heading"><div><h3>Assessment history</h3><p>Non-destructive DNS, HTTP, TLS and API configuration checks.</p></div><button id="attackRunScan" type="button" class="primary">▶ Run live recon &amp; exposure checks</button></div>
       <div id="attackScanStatus" class="attack-status" aria-live="polite">Register at least one authorised target to begin.</div>
       <div class="tablewrap"><table><thead><tr><th>Scan ID</th><th>Mode</th><th>Targets</th><th>Status</th><th>Created</th></tr></thead><tbody id="attackScanRows"><tr><td colspan="5">No assessments recorded yet.</td></tr></tbody></table></div>
     </section>
