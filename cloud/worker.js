@@ -344,6 +344,29 @@ async function route(req,env){
     }
     return json({error:"Method not allowed"},405);
   }
+  // Isolated ARTEX runner control channel. Never expose the runner token to browsers.
+  if(p==="/api/artex/runner/next"&&req.method==="GET"){
+    const supplied=req.headers.get("X-ARTEX-RUNNER-TOKEN")||"";
+    if(!env.ARTEX_RUNNER_TOKEN||!safeEqual(supplied,env.ARTEX_RUNNER_TOKEN))return json({error:"Runner authentication failed"},401);
+    const job=await env.DB.prepare("SELECT id,organization_id,scope_id,target,profile,authorization_ref,ruleset_version,budget_json FROM artex_jobs WHERE status='queued' ORDER BY created_at LIMIT 1").first();
+    if(!job)return json({item:null});
+    const changed=await env.DB.prepare("UPDATE artex_jobs SET status='claimed',started_at=CURRENT_TIMESTAMP WHERE id=? AND status='queued'").bind(job.id).run();
+    if(!changed.meta.changes)return json({item:null});
+    return json({item:job});
+  }
+  if(p==="/api/artex/runner/result"&&req.method==="POST"){
+    const supplied=req.headers.get("X-ARTEX-RUNNER-TOKEN")||"";
+    if(!env.ARTEX_RUNNER_TOKEN||!safeEqual(supplied,env.ARTEX_RUNNER_TOKEN))return json({error:"Runner authentication failed"},401);
+    const b=await body(req),jobId=String(b.job_id||"").slice(0,80),status=String(b.status||"");
+    if(!jobId||!["completed","failed"].includes(status))return json({error:"A job_id and completed/failed status are required"},400);
+    const result=b.result&&typeof b.result==="object"?b.result:{};
+    const encoded=JSON.stringify(result);
+    if(encoded.length>12000)return json({error:"Runner evidence exceeds the 12 KB limit"},413);
+    const job=await env.DB.prepare("SELECT id,status FROM artex_jobs WHERE id=?").bind(jobId).first();
+    if(!job||!["claimed","running"].includes(job.status))return json({error:"Job is not available for result submission"},409);
+    await env.DB.prepare("UPDATE artex_jobs SET status=?,result_json=?,completed_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,encoded,jobId).run();
+    return json({ok:true});
+  }
   const agentPaths=p.startsWith("/api/agent/");
   let identity;
   if(agentPaths){
@@ -364,11 +387,29 @@ async function route(req,env){
     const rawRole=String(identity.role||"viewer").toLowerCase();
     const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
     const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
-    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans","/api/attack-intelligence","/api/attack-simulation"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans","/api/attack-intelligence","/api/attack-simulation","/api/attack-artex/jobs"];
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
 
+  // AISecure ARTEX adapter: queue fixed safe profiles for an isolated runner.
+  if(p==="/api/attack-artex/jobs"&&req.method==="POST"){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Owner, Admin or Security Reviewer required"},403);
+    const b=await body(req),scopeId=String(b.scope_id||"").slice(0,80),profile=String(b.profile||""),authorizationRef=String(b.authorization_ref||"").trim().slice(0,240);
+    if(!["passive_recon","web_posture","detection_validation","banking_tabletop"].includes(profile))return json({error:"Select an approved safe test profile"},400);
+    if(authorizationRef.length<8)return json({error:"Written authorisation reference is required"},400);
+    const scope=await env.DB.prepare("SELECT id,target,status,authorization_confirmed FROM attack_scopes WHERE id=? AND organization_id=?").bind(scopeId,orgId).first();
+    if(!scope||scope.status!=="approved"||scope.authorization_confirmed!==1)return json({error:"Target is not an approved, explicitly authorised EASM scope"},403);
+    const jobId=id();
+    await env.DB.prepare("INSERT INTO artex_jobs(id,organization_id,scope_id,target,profile,authorization_ref,created_by) VALUES(?,?,?,?,?,?,?)").bind(jobId,orgId,scope.id,scope.target,profile,authorizationRef,identity.email||identity.id||"reviewer").run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor,role,event_type,resource_type,resource_id,details_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"reviewer",identity.role||"reviewer","ARTEX_JOB_QUEUED","artex_job",jobId,JSON.stringify({scope_id:scope.id,target:scope.target,profile})).run();
+    return json({ok:true,job_id:jobId,status:"queued",profile,target:scope.target,runner_configured:!!env.ARTEX_RUNNER_TOKEN},201);
+  }
+  if(p==="/api/attack-artex/jobs"&&req.method==="GET"){
+    if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Owner, Admin or Security Reviewer required"},403);
+    const rows=await env.DB.prepare("SELECT id,scope_id,target,profile,status,authorization_ref,ruleset_version,result_json,created_at,started_at,completed_at FROM artex_jobs WHERE organization_id=? ORDER BY created_at DESC LIMIT 50").bind(orgId).all();
+    return json({jobs:rows.results,runner_configured:!!env.ARTEX_RUNNER_TOKEN});
+  }
   // External Attack Surface — organisation-scoped, non-destructive checks.
   const attackRole=String(identity.role||"").toLowerCase();
   if(p.startsWith("/api/attack-")&&!agentPaths&&!identity.public&&!["owner","admin","security_reviewer"].includes(attackRole))
