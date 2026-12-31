@@ -2210,3 +2210,11 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .page-scroll-top:focus-visible{outline:3px solid #e0a83e;outline-offset:3px}
 @media(max-width:700px){.page-scroll-top{right:14px;bottom:16px;width:44px;height:44px;border-radius:12px}}
 @media(prefers-reduced-motion:reduce){.page-scroll-top{transition:none}}
+
+
+/* Fix: External Attack Surface must be a real scrollable page panel */
+.page.module-view-attack-surface{display:block!important;overflow-y:auto!important;overflow-x:hidden!important;height:100%!important;min-height:0!important;max-height:none!important;padding:0 8px 22px!important;overscroll-behavior-y:contain!important;scroll-behavior:smooth!important;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#9ab0c8 #edf2f7}
+.page.module-view-attack-surface>.attack-surface-module[data-module="attack-surface"]{display:grid!important;visibility:visible!important;opacity:1!important;position:relative!important;flex:none!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0 0 16px!important;padding:0 0 18px!important;gap:14px!important}
+.page.module-view-attack-surface #attackSimulationPanel{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;flex:none!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;scroll-margin-top:14px}
+.page.module-view-attack-surface #attackSimulationPanel .attack-sim-groups{overflow:visible!important}
+.page.module-view-attack-surface #attackSimulationPanel .attack-sim-results{overflow:visible!important}
