@@ -12,23 +12,17 @@ async function dispatch(env){
   const claimed=await api(env,"/api/sentinel/runner/claim",{});
   if(!claimed.item)return {idle:true};
   const job=claimed.item,claimToken=claimed.claim_token;
-  let heartbeatTimer=null,heartbeatFailed=false;
-  const heartbeat=async()=>{
-    try{await api(env,"/api/sentinel/runner/heartbeat",{job_id:job.id,claim_token:claimToken});}
-    catch{heartbeatFailed=true;}
-  };
-  heartbeatTimer=setInterval(heartbeat,20000);
   try{
-    const response=await fetch(env.EXECUTOR_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+env.EXECUTOR_SHARED_SECRET},body:JSON.stringify({job:{id:job.id,organization_id:job.organization_id,scope_id:job.scope_id,target:job.target,profile:job.profile,authorization_ref:job.authorization_ref,ruleset_version:job.ruleset_version,budget_json:job.budget_json},runner_id:env.RUNNER_ID})});
+    await api(env,"/api/sentinel/runner/heartbeat",{job_id:job.id,claim_token:claimToken});
+    const response=await fetch(env.EXECUTOR_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+env.EXECUTOR_SHARED_SECRET},body:JSON.stringify({job:{id:job.id,organization_id:job.organization_id,scope_id:job.scope_id,target:job.target,profile:job.profile,authorization_ref:job.authorization_ref,ruleset_version:job.ruleset_version,budget_json:job.budget_json},runner_id:env.RUNNER_ID}),signal:AbortSignal.timeout(45000)});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error("Isolated executor returned "+response.status);
-    if(heartbeatFailed)throw new Error("Runner lease heartbeat failed; result discarded");
     await api(env,"/api/sentinel/runner/result",{job_id:job.id,claim_token:claimToken,status:"completed",result:payload});
     return {completed:true,job_id:job.id};
   }catch(error){
     try{await api(env,"/api/sentinel/runner/result",{job_id:job.id,claim_token:claimToken,status:"failed",result:{error:String(error.message||"Executor failure").slice(0,500)}});}catch{}
     return {failed:true,job_id:job.id};
-  }finally{if(heartbeatTimer!==null)clearInterval(heartbeatTimer);}
+  }finally{}
 }
 export default {
   async scheduled(_event,env,ctx){ctx.waitUntil(dispatch(env));},
