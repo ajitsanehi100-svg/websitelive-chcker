@@ -2179,3 +2179,24 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
  .module-sidebar .module-link .nav-icon{width:24px!important;height:24px!important;flex-basis:24px!important}
  .module-sidebar .sidebar-caption{margin-top:9px!important;margin-bottom:4px!important}
 }
+
+
+/* EASM simulation library: polished responsive cards and page navigation */
+#attackSurfaceModule,#attackSimulationPanel{scroll-margin-top:18px}
+.attack-sim-toolbar{position:sticky;top:8px;z-index:5;box-shadow:0 5px 18px rgba(20,48,78,.08);backdrop-filter:blur(8px)}
+.attack-sim-nav,.attack-sim-footer-nav a{color:#087b83;text-decoration:none;font-weight:750;font-size:11px;white-space:nowrap}
+.attack-sim-nav:hover,.attack-sim-footer-nav a:hover{text-decoration:underline}
+.attack-sim-groups{gap:12px}
+.attack-sim-group{background:linear-gradient(180deg,#fff 0%,#f8fbfe 100%);border:1px solid #dbe5ef;border-radius:13px;box-shadow:0 3px 12px rgba(19,48,78,.035)}
+.attack-sim-group h4{display:flex;align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid #e6edf4}
+.attack-sim-group .attack-sim-grid label{display:flex;align-items:flex-start;gap:10px;min-height:76px;padding:12px;border:1px solid #e1e9f1;border-radius:10px;background:#fff;transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.attack-sim-group .attack-sim-grid label:hover{border-color:#8bc8d0;box-shadow:0 5px 14px rgba(16,91,112,.08);transform:translateY(-1px)}
+.attack-sim-group .attack-sim-grid label:focus-within{outline:2px solid #168a9a;outline-offset:2px}
+.attack-sim-group .attack-sim-grid label input{flex:0 0 auto;margin:3px 0 0;accent-color:#087e83}
+.attack-sim-group .attack-sim-grid label span{display:flex;flex-direction:column;gap:5px;min-width:0}
+.attack-sim-group .attack-sim-grid label b{font-size:12px;line-height:1.35;color:#173a58}
+.attack-sim-group .attack-sim-grid label small{font-size:10px;line-height:1.45;color:#63778c}
+.attack-sim-footer-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 2px 2px;color:#64778b;font-size:10px}
+.attack-sim-warning{border-left:4px solid #d29b35;border-radius:8px;background:#fff8e9;padding:12px 14px;color:#75551b;font-size:11px;line-height:1.55}
+@media(min-width:1000px){.attack-sim-group .attack-sim-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.attack-sim-toolbar{position:static;align-items:flex-start;flex-direction:column}.attack-sim-footer-nav{align-items:flex-start;flex-direction:column}.attack-sim-group .attack-sim-grid{grid-template-columns:1fr}.attack-sim-group .attack-sim-grid label{min-height:0}}
