@@ -2234,3 +2234,20 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .redteam-guardrails span{padding:5px 8px;border:1px solid #eadfbe;border-radius:6px;background:#fff;color:#66552d;font-size:10px}
 @media(max-width:850px){.redteam-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.redteam-steps{grid-template-columns:1fr}.redteam-status-pill{font-size:8px}.redteam-guardrails span{width:100%}}
+
+
+/* AISecure Red Team Operations — live technical evidence workspace */
+.redteam-engagement{border:1px solid #cbdceb;box-shadow:0 6px 22px rgba(20,48,78,.055)}
+.redteam-step:focus-visible,.live-evidence-panel button:focus-visible{outline:3px solid #168a9a;outline-offset:2px}
+.live-evidence-panel{background:linear-gradient(180deg,#fff 0%,#fbfdff 100%)}
+.live-check-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.live-check-grid article{display:flex;flex-direction:column;gap:6px;min-width:0;padding:13px;border:1px solid #dce6f1;border-radius:11px;background:#f7fafc}
+.live-check-grid article b{font-size:12px;color:#17466b}
+.live-check-grid article span{font-size:10px;line-height:1.45;color:#63788d}
+#attackTechnicalRows td{min-width:110px;max-width:260px;overflow-wrap:anywhere}
+#attackTechnicalRows td:first-child{min-width:145px}
+#attackTechnicalRows small{color:#718399;font-size:10px;line-height:1.4}
+.live-evidence-note{margin:12px 0 0;padding:10px 12px;border-left:3px solid #d5a13b;border-radius:6px;background:#fff9ed;color:#74571f;font-size:10px;line-height:1.5}
+.live-evidence-panel .attack-panel-heading{align-items:center}
+@media(max-width:950px){.live-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.live-check-grid{grid-template-columns:1fr}.live-evidence-panel .attack-panel-heading{align-items:flex-start;flex-direction:column}}
