@@ -61,22 +61,25 @@ $("attackPdfReport")?.addEventListener("click",()=>{
 $("attackRunSimulation")?.addEventListener("click",async()=>{
  if(!session||!canManage(session)){msg("attackSimulationStatus","Sign in with an Owner, Admin or Security Reviewer account.",true);return;}
  if(!$("attackAuthorised").checked){msg("attackSimulationStatus","Confirm the authorised target scope before running the simulation.",true);return;}
- const controls={
-  firewall_default_deny:$("simFirewallDefaultDeny").checked,
-  firewall_source_allowlist:$("simFirewallAllowlist").checked,
-  phishing_url_protection:$("simPhishingProtection").checked,
-  waf_managed_rules:$("simWafEnabled").checked,
-  rate_limiting:$("simRateLimit").checked,
-  ddos_resilience:$("simDdosProtection").checked
- };
+ const controls={};document.querySelectorAll(".sim-scenario").forEach(e=>{controls[e.dataset.key]=e.checked;});
  const b=$("attackRunSimulation");b.disabled=true;
- msg("attackSimulationStatus","Running safe control-readiness simulation. No traffic is sent to targets.");
+ msg("attackSimulationStatus","Evaluating all 19 defensive attack scenarios. No traffic is sent to targets.");
  try{
   const d=await call("/api/attack-simulation",{method:"POST",body:JSON.stringify({authorised:true,controls})});
   $("attackSimulationResults").innerHTML=(d.results||[]).map(x=>'<article class="attack-sim-result '+(x.status==="control_confirmed"?"passed":"review")+'"><div><b>'+esc(x.title)+'</b><span class="attack-sim-pill">'+(x.status==="control_confirmed"?"Marked verified":"Needs validation")+'</span></div><p>'+esc(x.detail)+'</p><small>Severity: '+esc(x.severity)+' · Confidence: '+esc(x.confidence)+'</small>'+(x.status==="not_confirmed"?'<p><b>Recommended action:</b> '+esc(x.remediation)+'</p>':'')+'</article>').join("");
   await refresh();riskModel();
-  msg("attackSimulationStatus","Simulation complete: "+d.controls_confirmed+" controls marked verified; "+d.controls_not_confirmed+" need validation. No network attack traffic was generated.");
+  msg("attackSimulationStatus","All "+d.scenario_count+" scenarios evaluated: "+d.controls_confirmed+" controls marked verified; "+d.controls_not_confirmed+" need validation. No attack traffic was generated.");
  }catch(e){msg("attackSimulationStatus",e.message,true);}
  finally{b.disabled=false;}
 });
+
+$("simSelectAll")?.addEventListener("change",e=>{
+ document.querySelectorAll(".sim-scenario").forEach(x=>{x.checked=e.target.checked;});
+ $("attackSimulationCount").textContent=e.target.checked?"19 / 19 controls marked verified":"0 / 19 controls marked verified";
+});
+document.querySelectorAll(".sim-scenario").forEach(x=>x.addEventListener("change",()=>{
+ const all=[...document.querySelectorAll(".sim-scenario")];
+ $("simSelectAll").checked=all.length>0&&all.every(y=>y.checked);
+ $("attackSimulationCount").textContent=all.filter(y=>y.checked).length+" / "+all.length+" controls marked verified";
+}));
 })();
