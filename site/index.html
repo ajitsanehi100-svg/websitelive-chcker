@@ -47,6 +47,19 @@
   <section class="attack-surface-module" data-module="attack-surface" id="attackSurfaceModule">
     <div class="attack-hero"><div><span class="attack-eyebrow">AISecure · EXPOSURE MANAGEMENT</span><h2>External Attack Surface</h2><p>Discover approved public assets, assess exposure and review evidence-backed findings.</p></div><div class="attack-hero-actions"><a class="attack-jump-button" href="#attackSimulationPanel">↓ Attack Simulations <span>33 scenarios</span></a><div class="attack-hero-icon" aria-hidden="true">⌖</div></div></div>
     <div class="attack-mode-strip"><span><b>Mode</b> Both · Discovery + Safe Assessment</span><span><b>Targets</b> Both · Domains + Public IPs / APIs</span><span class="attack-safe-label">Non-destructive checks only</span></div>
+
+    <section class="attack-panel redteam-engagement" id="redTeamEngagement">
+      <div class="attack-panel-heading"><div><span class="attack-step">RED TEAM WORKFLOW · CONTROLLED ENGAGEMENT</span><h3>Red Team Assessment Operations</h3><p>Run an evidence-led engagement against explicitly approved assets, with clear scope, checkpoints and reporting.</p></div><span class="redteam-status-pill">AUTHORISED SCOPE ONLY</span></div>
+      <div class="redteam-steps">
+        <a class="redteam-step" href="#attackTargets"><span>01</span><b>Scope & Rules</b><small>Targets, exclusions, test window and approval</small></a>
+        <a class="redteam-step" href="#attackRunScan"><span>02</span><b>Recon & Discovery</b><small>DNS, HTTP, TLS and asset inventory</small></a>
+        <a class="redteam-step" href="#attackIntelligencePanel"><span>03</span><b>Threat Correlation</b><small>Brand, breach indicators and indexed exposure</small></a>
+        <a class="redteam-step" href="#attackSimulationPanel"><span>04</span><b>Scenario Validation</b><small>Control gaps and safe attack-path tabletop</small></a>
+        <a class="redteam-step" href="#attackFindingRows"><span>05</span><b>Findings & Evidence</b><small>Severity, confidence and remediation</small></a>
+        <a class="redteam-step" href="#attackPdfReport"><span>06</span><b>Final Report</b><small>Risk summary and remediation roadmap</small></a>
+      </div>
+      <div class="redteam-guardrails"><b>Rules of Engagement</b><span>Only approved domains, IPs and APIs</span><span>No denial-of-service or load tests</span><span>No credential guessing or phishing delivery</span><span>No exploit payloads, persistence or malware</span><span>Stop assessment if scope or ownership is unclear</span></div>
+    </section>
     <section class="attack-panel attack-auth-panel" id="attackAuthPanel">
       <div class="attack-panel-heading"><div><h3>Secure EASM sign-in</h3><p>External Attack Surface is restricted to organisation Owners, Admins and Security Reviewers.</p></div><span class="attack-step">ACCESS CONTROL</span></div>
       <div class="toolbar"><input id="attackLoginEmail" type="email" autocomplete="username" placeholder="Organisation work email"><input id="attackLoginPassword" type="password" autocomplete="current-password" placeholder="Password"><button id="attackLogin" type="button" class="primary">Sign in to EASM</button><button id="attackLogout" type="button" class="secondary" hidden>Sign out</button></div>
