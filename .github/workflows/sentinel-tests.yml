@@ -1,21 +1,36 @@
-name: AISecure Sentinel tests
+name: AISecure Sentinel validation
 on:
   push:
     paths:
       - "aisecure-sentinel/**"
+      - "cloud/worker.js"
+      - "cloud/sentinel-runner/**"
+      - ".github/workflows/sentinel-tests.yml"
   pull_request:
     paths:
       - "aisecure-sentinel/**"
+      - "cloud/worker.js"
+      - "cloud/sentinel-runner/**"
+      - ".github/workflows/sentinel-tests.yml"
 jobs:
-  unit-tests:
+  validation:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: aisecure-sentinel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run unit tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Sentinel policy unit tests
+        working-directory: aisecure-sentinel
         run: python -m unittest discover -s tests -v
+      - name: Check Cloudflare Worker JavaScript syntax
+        run: |
+          node --check cloud/worker.js
+          node --check cloud/sentinel-runner/worker.js
+      - name: Verify runner remains disabled by default
+        run: |
+          grep -q 'RUNNER_ENABLED = "false"' cloud/sentinel-runner/wrangler.toml
+          ! grep -q 'ARTEX_RUNNER_TOKEN' cloud/worker.js
