@@ -416,13 +416,13 @@ async function route(req,env){
     const scope=await env.DB.prepare("SELECT id,target,status,authorization_confirmed FROM attack_scopes WHERE id=? AND organization_id=?").bind(scopeId,orgId).first();
     if(!scope||scope.status!=="approved"||scope.authorization_confirmed!==1)return json({error:"Target is not an approved, explicitly authorised EASM scope"},403);
     const jobId=id();
-    await env.DB.prepare("INSERT INTO artex_jobs(id,organization_id,scope_id,target,profile,authorization_ref,created_by) VALUES(?,?,?,?,?,?,?)").bind(jobId,orgId,scope.id,scope.target,profile,authorizationRef,identity.email||identity.id||"reviewer").run();
-    return json({ok:true,job_id:jobId,status:"queued",profile,target:scope.target,runner_configured:!!env.ARTEX_RUNNER_TOKEN},201);
+    await env.DB.prepare("INSERT INTO artex_jobs(id,organization_id,scope_id,target,profile,authorization_ref,budget_json,created_by) VALUES(?,?,?,?,?,?,?,?)").bind(jobId,orgId,scope.id,scope.target,profile,authorizationRef,JSON.stringify({max_duration_seconds:120,max_requests:10,max_concurrency:1}),identity.email||identity.id||"reviewer").run();
+    return json({ok:true,job_id:jobId,status:"queued",profile,target:scope.target,runner_configured:!!env.SENTINEL_RUNNER_SHARED_SECRET},201);
   }
   if(p==="/api/attack-artex/jobs"&&req.method==="GET"){
     if(!["owner","admin","security_reviewer"].includes(String(identity.role||"").toLowerCase()))return json({error:"Owner, Admin or Security Reviewer required"},403);
     const rows=await env.DB.prepare("SELECT id,scope_id,target,profile,status,authorization_ref,ruleset_version,result_json,created_at,started_at,completed_at FROM artex_jobs WHERE organization_id=? ORDER BY created_at DESC LIMIT 50").bind(orgId).all();
-    return json({jobs:rows.results,runner_configured:!!env.ARTEX_RUNNER_TOKEN});
+    return json({jobs:rows.results,runner_configured:!!env.SENTINEL_RUNNER_SHARED_SECRET});
   }
   // External Attack Surface — organisation-scoped, non-destructive checks.
   const attackRole=String(identity.role||"").toLowerCase();
