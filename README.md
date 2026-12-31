@@ -132,10 +132,10 @@ The run stores a simulation record and potential findings for controls not confi
 
 ## External Attack Surface — Comprehensive Attack Scenario Library
 
-The EASM Phase 3 library evaluates 19 defensive control areas:
+The EASM Phase 3 library evaluates 20 defensive control areas:
 - Network/perimeter: firewall policy, exposed services/source restrictions, DDoS resilience, DNS hijack/spoofing, TLS downgrade.
 - Web/API: SQL injection and XSS defensive controls, CSRF/SSRF mitigations, API authorisation, bot abuse and rate limiting.
-- Identity/email: phishing and malicious URL protection, password-spray/credential-stuffing prevention, MFA fatigue protection, business email compromise controls.
+- Identity/email: phishing and malicious URL protection, password-spraying prevention and credential-stuffing prevention, MFA fatigue protection, business email compromise controls.
 - Endpoint/cloud/data: malware/ransomware resilience, cloud IAM and misconfiguration governance, data-exfiltration monitoring, lateral movement controls, supply-chain security and secrets/key protection.
 
 This is a defensive readiness/tabletop simulation. A checked scenario means an authorised operator marked the relevant defensive controls as verified in the actual vendor console. Unchecked controls create potential findings with remediation guidance. It does not execute attacks, send phishing messages, attempt credentials, run malware, exploit web applications, scan ports, or generate DDoS/load traffic. Technical validation requires approved vendor-native integrations or an isolated lab with explicit written authorisation.
