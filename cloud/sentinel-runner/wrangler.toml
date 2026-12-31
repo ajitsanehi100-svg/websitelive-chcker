@@ -1,0 +1,16 @@
+name = "aisecure-sentinel-runner"
+main = "worker.js"
+compatibility_date = "2026-12-09"
+
+[triggers]
+crons = ["*/1 * * * *"]
+
+[vars]
+RUNNER_ENABLED = "false"
+RUNNER_ID = "sentinel-runner-prod-01"
+CONTROL_PLANE_URL = "https://api.aisecureclouds.com"
+# Add these as Worker secrets; never commit values:
+# SENTINEL_RUNNER_SHARED_SECRET
+# EXECUTOR_SHARED_SECRET
+# RUNNER_CONTROL_SECRET
+# Set EXECUTOR_URL only after the isolated executor has passed security validation.
