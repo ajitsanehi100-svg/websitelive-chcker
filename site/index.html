@@ -88,7 +88,7 @@
     <section class="attack-panel attack-simulation-panel" id="attackSimulationPanel">
       <div class="attack-panel-heading"><div><span class="attack-step">PHASE 3 · ATTACK SCENARIO LIBRARY</span><h3>Security attack simulation &amp; control validation</h3><p>Select scenarios to assess defensive readiness across network, identity, email, web, cloud, endpoint and data security.</p></div><button id="attackRunSimulation" type="button" class="primary">▶ Run all attack simulations</button></div>
       <div class="attack-sim-warning">Safe simulation only: AISecure checks documented controls and response readiness. It does not send exploit payloads, phishing messages, malware, credential attempts, attack packets or DDoS/load traffic. A checked control means your operator has verified it in the relevant vendor console.</div>
-      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified</label><span id="attackSimulationCount">19 scenarios available</span></div>
+      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified</label><span id="attackSimulationCount">20 scenarios available</span></div>
       <div class="attack-sim-groups">
         <div class="attack-sim-group"><h4>Network &amp; perimeter</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="firewall_default_deny"><span><b>Firewall policy bypass</b><small>Default-deny, ingress rules and approved ports</small></span></label>
@@ -105,7 +105,8 @@
         </div></div>
         <div class="attack-sim-group"><h4>Identity, email &amp; social engineering</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="phishing_url_protection"><span><b>Phishing / malicious URL</b><small>Email security, URL reputation and click-time protection</small></span></label>
-          <label><input type="checkbox" class="sim-scenario" data-key="credential_attack"><span><b>Password spraying / credential stuffing</b><small>MFA, lockout, breached-password checks and sign-in analytics</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="password_spraying"><span><b>Password spraying</b><small>Smart lockout, sign-in risk detection, MFA and spray-pattern alerts</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="credential_stuffing"><span><b>Credential stuffing</b><small>Breached-password screening, bot detection, session risk and throttling</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="mfa_fatigue"><span><b>MFA fatigue / push bombing</b><small>Number matching, phishing-resistant MFA and user reporting</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="bec_protection"><span><b>Business email compromise</b><small>DMARC, SPF, DKIM, mailbox rules and payment verification</small></span></label>
         </div></div>
