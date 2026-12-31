@@ -2164,3 +2164,18 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .attack-jump-button:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
 .attack-jump-button span{padding:3px 7px;border-radius:20px;background:rgba(255,255,255,.2);font-size:10px}
 @media(max-width:650px){.attack-hero-actions{gap:6px;flex-direction:column-reverse;align-items:flex-end}.attack-jump-button{font-size:10px;padding:8px}}
+
+
+/* AISecure sidebar cleanup: concise module labels, no redundant descriptions */
+.module-sidebar .module-link{display:flex!important;align-items:center!important;gap:10px!important;min-height:39px!important;padding:7px 10px!important;margin:2px 0!important}
+.module-sidebar .module-link .nav-copy{display:block!important;min-width:0!important;font-size:12px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:.05px!important;white-space:normal!important}
+.module-sidebar .module-link .nav-copy small{display:none!important}
+.module-sidebar .module-link .nav-icon{flex:0 0 27px!important;width:27px!important;height:27px!important}
+.module-sidebar .sidebar-caption{margin:12px 8px 5px!important;font-size:9px!important;line-height:1.2!important;letter-spacing:1.2px!important}
+.module-sidebar .sidebar-brand{padding:5px 7px 10px!important;margin-bottom:3px!important}
+.module-sidebar .sidebar-brand small{font-size:8px!important;letter-spacing:1px!important}
+@media(min-width:701px) and (max-height:760px){
+ .module-sidebar .module-link{min-height:35px!important;padding:5px 9px!important}
+ .module-sidebar .module-link .nav-icon{width:24px!important;height:24px!important;flex-basis:24px!important}
+ .module-sidebar .sidebar-caption{margin-top:9px!important;margin-bottom:4px!important}
+}
