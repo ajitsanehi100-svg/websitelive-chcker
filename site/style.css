@@ -2156,3 +2156,11 @@ body{font-family:"Segoe UI",Inter,Arial,sans-serif!important}
 .attack-sim-group .attack-sim-grid label{min-height:70px}
 @media(min-width:1000px){.attack-sim-group .attack-sim-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.attack-sim-toolbar{align-items:flex-start;flex-direction:column}.attack-sim-group .attack-sim-grid{grid-template-columns:1fr}}
+
+
+/* EASM hero shortcut keeps the full scenario library discoverable */
+.attack-hero-actions{display:flex;align-items:center;gap:12px;flex:none}
+.attack-jump-button{display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid rgba(255,255,255,.45);border-radius:10px;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;font-size:12px;font-weight:750;white-space:nowrap;transition:background .18s ease,transform .18s ease}
+.attack-jump-button:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}
+.attack-jump-button span{padding:3px 7px;border-radius:20px;background:rgba(255,255,255,.2);font-size:10px}
+@media(max-width:650px){.attack-hero-actions{gap:6px;flex-direction:column-reverse;align-items:flex-end}.attack-jump-button{font-size:10px;padding:8px}}
