@@ -58,12 +58,14 @@ $("attackPdfReport")?.addEventListener("click",()=>{
  reportWindow.document.open();reportWindow.document.write(html);reportWindow.document.close();
 });
 
+const totalScenarios=document.querySelectorAll(".sim-scenario").length;
+if($("attackSimulationCount"))$("attackSimulationCount").textContent=totalScenarios+" scenarios available";
 $("attackRunSimulation")?.addEventListener("click",async()=>{
  if(!session||!canManage(session)){msg("attackSimulationStatus","Sign in with an Owner, Admin or Security Reviewer account.",true);return;}
  if(!$("attackAuthorised").checked){msg("attackSimulationStatus","Confirm the authorised target scope before running the simulation.",true);return;}
  const controls={};document.querySelectorAll(".sim-scenario").forEach(e=>{controls[e.dataset.key]=e.checked;});
  const b=$("attackRunSimulation");b.disabled=true;
- msg("attackSimulationStatus","Evaluating all 20 defensive attack scenarios. No traffic is sent to targets.");
+ msg("attackSimulationStatus","Evaluating all "+totalScenarios+" defensive attack scenarios. No traffic is sent to targets.");
  try{
   const d=await call("/api/attack-simulation",{method:"POST",body:JSON.stringify({authorised:true,controls})});
   $("attackSimulationResults").innerHTML=(d.results||[]).map(x=>'<article class="attack-sim-result '+(x.status==="control_confirmed"?"passed":"review")+'"><div><b>'+esc(x.title)+'</b><span class="attack-sim-pill">'+(x.status==="control_confirmed"?"Marked verified":"Needs validation")+'</span></div><p>'+esc(x.detail)+'</p><small>Severity: '+esc(x.severity)+' · Confidence: '+esc(x.confidence)+'</small>'+(x.status==="not_confirmed"?'<p><b>Recommended action:</b> '+esc(x.remediation)+'</p>':'')+'</article>').join("");
@@ -75,7 +77,7 @@ $("attackRunSimulation")?.addEventListener("click",async()=>{
 
 $("simSelectAll")?.addEventListener("change",e=>{
  document.querySelectorAll(".sim-scenario").forEach(x=>{x.checked=e.target.checked;});
- $("attackSimulationCount").textContent=e.target.checked?"20 / 20 controls marked verified":"0 / 20 controls marked verified";
+ $("attackSimulationCount").textContent=e.target.checked?totalScenarios+" / "+totalScenarios+" controls marked verified":"0 / "+totalScenarios+" controls marked verified";
 });
 document.querySelectorAll(".sim-scenario").forEach(x=>x.addEventListener("change",()=>{
  const all=[...document.querySelectorAll(".sim-scenario")];
