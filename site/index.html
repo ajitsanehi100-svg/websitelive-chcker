@@ -88,7 +88,7 @@
     <section class="attack-panel attack-simulation-panel" id="attackSimulationPanel">
       <div class="attack-panel-heading"><div><span class="attack-step">PHASE 3 · ATTACK SCENARIO LIBRARY</span><h3>Security attack simulation &amp; control validation</h3><p>Select scenarios to assess defensive readiness across network, identity, email, web, cloud, endpoint and data security.</p></div><button id="attackRunSimulation" type="button" class="primary">▶ Run all attack simulations</button></div>
       <div class="attack-sim-warning">Safe simulation only: AISecure checks documented controls and response readiness. It does not send exploit payloads, phishing messages, malware, credential attempts, attack packets or DDoS/load traffic. A checked control means your operator has verified it in the relevant vendor console.</div>
-      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified</label><span id="attackSimulationCount">20 scenarios available</span></div>
+      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified</label><span id="attackSimulationCount">33 scenarios available</span></div>
       <div class="attack-sim-groups">
         <div class="attack-sim-group"><h4>Network &amp; perimeter</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="firewall_default_deny"><span><b>Firewall policy bypass</b><small>Default-deny, ingress rules and approved ports</small></span></label>
@@ -96,12 +96,18 @@
           <label><input type="checkbox" class="sim-scenario" data-key="ddos_resilience"><span><b>DDoS / volumetric disruption</b><small>Upstream mitigation, CDN, origin shielding and runbooks</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="dns_security"><span><b>DNS hijack / spoofing</b><small>Registrar lock, DNSSEC, change alerts and resolver protection</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="tls_security"><span><b>TLS downgrade / weak encryption</b><small>TLS versions, certificate lifecycle and HSTS</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="network_segmentation"><span><b>Network segmentation failure</b><small>Zone isolation, east-west policy and critical asset boundaries</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="vpn_ztna_access"><span><b>VPN / Zero Trust access control</b><small>Device posture, conditional access and privileged route restrictions</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="network_detection"><span><b>Network threat detection coverage</b><small>IDS/IPS telemetry, alert routing and incident escalation</small></span></label>
         </div></div>
         <div class="attack-sim-group"><h4>Web application &amp; API</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="waf_managed_rules"><span><b>SQL injection / XSS protection</b><small>WAF managed rules, input validation and virtual patching</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="csrf_ssrf_protection"><span><b>CSRF / SSRF protection</b><small>Anti-CSRF tokens, egress controls and metadata protection</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="api_security"><span><b>API abuse / broken access control</b><small>API authentication, authorisation, schema and rate limits</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="rate_limiting"><span><b>Bot / automated abuse</b><small>Rate limits, bot management and abuse monitoring</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="auth_session"><span><b>Authentication &amp; session security</b><small>Secure cookies, session expiry, MFA enforcement and logout invalidation</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="file_upload_security"><span><b>Unsafe file upload controls</b><small>File type validation, malware scanning, storage isolation and size limits</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="security_headers_cors"><span><b>Security headers &amp; CORS policy</b><small>CSP, HSTS, framing protection and strict origin allowlists</small></span></label>
         </div></div>
         <div class="attack-sim-group"><h4>Identity, email &amp; social engineering</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="phishing_url_protection"><span><b>Phishing / malicious URL</b><small>Email security, URL reputation and click-time protection</small></span></label>
@@ -109,6 +115,9 @@
           <label><input type="checkbox" class="sim-scenario" data-key="credential_stuffing"><span><b>Credential stuffing</b><small>Breached-password screening, bot detection, session risk and throttling</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="mfa_fatigue"><span><b>MFA fatigue / push bombing</b><small>Number matching, phishing-resistant MFA and user reporting</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="bec_protection"><span><b>Business email compromise</b><small>DMARC, SPF, DKIM, mailbox rules and payment verification</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="oauth_consent"><span><b>OAuth consent &amp; malicious application risk</b><small>Admin consent workflow, publisher verification and app permission review</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="privileged_access"><span><b>Privileged account misuse</b><small>PAM, just-in-time elevation, approval and privileged session audit</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="service_account_governance"><span><b>Service account governance</b><small>Non-interactive sign-in, secret rotation and ownership review</small></span></label>
         </div></div>
         <div class="attack-sim-group"><h4>Endpoint, cloud &amp; data</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="malware_ransomware"><span><b>Malware / ransomware</b><small>EDR, application control, immutable backups and recovery</small></span></label>
@@ -117,6 +126,10 @@
           <label><input type="checkbox" class="sim-scenario" data-key="lateral_movement"><span><b>Lateral movement</b><small>Network segmentation, privileged access and EDR telemetry</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="supply_chain"><span><b>Supply-chain compromise</b><small>Dependency scanning, signed builds and vendor access review</small></span></label>
           <label><input type="checkbox" class="sim-scenario" data-key="secrets_exposure"><span><b>Secrets / key exposure</b><small>Secret scanning, key rotation and vault access monitoring</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="edr_coverage"><span><b>Endpoint detection &amp; response coverage</b><small>Agent health, tamper protection, alert forwarding and isolation readiness</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="backup_recovery"><span><b>Backup &amp; disaster recovery readiness</b><small>Immutable copies, recovery objectives and restore-test evidence</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="cloud_storage_exposure"><span><b>Cloud storage exposure</b><small>Public access blocks, encryption, lifecycle and access logging</small></span></label>
+          <label><input type="checkbox" class="sim-scenario" data-key="logging_incident_response"><span><b>Security logging &amp; incident response</b><small>Central log coverage, time synchronisation, playbooks and escalation</small></span></label>
         </div></div>
       </div>
       <div class="attack-intel-actions"><span id="attackSimulationStatus" class="attack-status" role="status">Mark a control verified only after checking the actual firewall, WAF, identity, endpoint or cloud configuration. All scenarios are evaluated when you run the simulation.</span></div>
