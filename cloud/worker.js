@@ -352,6 +352,8 @@ async function route(req,env){
     const supplied=req.headers.get("X-SENTINEL-RUNNER-SECRET")||"",runnerId=req.headers.get("X-SENTINEL-RUNNER-ID")||"";
     if(!env.SENTINEL_RUNNER_SHARED_SECRET||!safeEqual(supplied,env.SENTINEL_RUNNER_SHARED_SECRET)||!/^[a-zA-Z0-9._-]{3,80}$/.test(runnerId))return json({error:"Runner authentication failed"},401);
     if(p==="/api/sentinel/runner/claim"){
+      const now=Math.floor(Date.now()/1000);
+      await env.DB.prepare("UPDATE artex_jobs SET status=CASE WHEN attempt_count>=3 THEN 'failed' ELSE 'queued' END,runner_id=NULL,claim_token_hash=NULL,lease_expires_at=NULL,completed_at=CASE WHEN attempt_count>=3 THEN CURRENT_TIMESTAMP ELSE completed_at END WHERE status IN ('claimed','running') AND lease_expires_at IS NOT NULL AND lease_expires_at<=?").bind(now).run();
       const candidate=await env.DB.prepare("SELECT id,organization_id,scope_id,target,profile,authorization_ref,ruleset_version,budget_json,attempt_count FROM artex_jobs WHERE status='queued' AND attempt_count<3 ORDER BY created_at LIMIT 1").first();
       if(!candidate)return json({item:null});
       const claimToken=token(32),claimHash=await hash(claimToken),now=Math.floor(Date.now()/1000),expires=now+60;
