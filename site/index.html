@@ -86,9 +86,9 @@
       <p class="attack-disclaimer">Risk score is an explainable weighted model, not a claim of autonomous generative-AI analysis. Phishing lookalikes are candidates until validated. Breach checks never retrieve or store passwords or raw email addresses. Shodan data is indexed intelligence, not a live scan.</p>
     </section>
     <section class="attack-panel attack-simulation-panel" id="attackSimulationPanel">
-      <div class="attack-panel-heading"><div><span class="attack-step">PHASE 3 · ATTACK SCENARIO LIBRARY</span><h3>Security attack simulation &amp; control validation</h3><p>Select scenarios to assess defensive readiness across network, identity, email, web, cloud, endpoint and data security.</p></div><button id="attackRunSimulation" type="button" class="primary">▶ Run selected simulations</button></div>
+      <div class="attack-panel-heading"><div><span class="attack-step">PHASE 3 · ATTACK SCENARIO LIBRARY</span><h3>Security attack simulation &amp; control validation</h3><p>Select scenarios to assess defensive readiness across network, identity, email, web, cloud, endpoint and data security.</p></div><button id="attackRunSimulation" type="button" class="primary">▶ Run all attack simulations</button></div>
       <div class="attack-sim-warning">Safe simulation only: AISecure checks documented controls and response readiness. It does not send exploit payloads, phishing messages, malware, credential attempts, attack packets or DDoS/load traffic. A checked control means your operator has verified it in the relevant vendor console.</div>
-      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Select all scenarios</label><span id="attackSimulationCount">18 scenarios available</span></div>
+      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified</label><span id="attackSimulationCount">18 scenarios available</span></div>
       <div class="attack-sim-groups">
         <div class="attack-sim-group"><h4>Network &amp; perimeter</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="firewall_default_deny"><span><b>Firewall policy bypass</b><small>Default-deny, ingress rules and approved ports</small></span></label>
@@ -118,7 +118,7 @@
           <label><input type="checkbox" class="sim-scenario" data-key="secrets_exposure"><span><b>Secrets / key exposure</b><small>Secret scanning, key rotation and vault access monitoring</small></span></label>
         </div></div>
       </div>
-      <div class="attack-intel-actions"><span id="attackSimulationStatus" class="attack-status" role="status">Select scenarios and mark controls as verified only after checking the actual security configuration.</span></div>
+      <div class="attack-intel-actions"><span id="attackSimulationStatus" class="attack-status" role="status">Mark a control verified only after checking the actual firewall, WAF, identity, endpoint or cloud configuration. All scenarios are evaluated when you run the simulation.</span></div>
       <div class="attack-sim-results" id="attackSimulationResults"><div class="attack-sim-empty">No simulation has been run yet.</div></div>
     </section>
     <p class="attack-disclaimer">Safe mode does not exploit vulnerabilities, brute-force credentials, access customer data, change configurations or submit real transactions. Deep exploit validation requires an isolated, explicitly authorised lab.</p>
