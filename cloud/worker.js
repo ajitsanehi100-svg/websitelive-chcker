@@ -418,7 +418,7 @@ async function route(req,env){
     const b=await body(req);
     if(b.authorised!==true)return json({error:"Confirm that all registered targets remain in your authorised testing scope."},400);
     if(b.mode!=="both"||b.target_mode!=="both")return json({error:"This workspace is configured for Both mode and Both target types."},400);
-    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 20").bind(orgId).all();
+    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND authorization_confirmed=1 ORDER BY created_at DESC LIMIT 20").bind(orgId).all();
     if(!scopes.results.length)return json({error:"Register authorised targets before starting an assessment."},400);
     const scanId=id(),started=new Date().toISOString(),findings=[],assetRows=[];
     const isPrivateIPv4=h=>{if(!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(h))return false;const n=h.split(".").map(Number);return n.some(x=>x>255)||n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168);};
@@ -477,7 +477,7 @@ async function route(req,env){
   if(p==="/api/attack-intelligence"&&req.method==="POST"&&!agentPaths){
     const b=await body(req);
     if(b.authorised!==true)return json({error:"Confirm that intelligence checks are within your authorised scope."},400);
-    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 50").bind(orgId).all();
+    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND authorization_confirmed=1 ORDER BY created_at DESC LIMIT 50").bind(orgId).all();
     const assets=await env.DB.prepare("SELECT id,scope_id,asset,asset_type,metadata_json FROM attack_assets WHERE organization_id=? ORDER BY last_observed_at DESC LIMIT 500").bind(orgId).all();
     if(!scopes.results.length)return json({error:"Register authorised domains or public IPs first."},400);
     const scanId=id(),findings=[],sources={openphish:"not_checked",hibp:env.HIBP_API_KEY?"configured":"not_configured",shodan:env.SHODAN_API_KEY?"configured":"not_configured"};
