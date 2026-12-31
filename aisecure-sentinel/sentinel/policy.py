@@ -45,7 +45,7 @@ def validate_public_target(target: str) -> str:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        if len(host) > 253 or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}", host):
+        if len(host) > 253 or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
             raise PolicyError("Target must be a valid public DNS hostname.")
     else:
         if not address.is_global:
