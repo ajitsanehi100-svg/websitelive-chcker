@@ -128,3 +128,14 @@ The EASM control simulation is a non-traffic readiness exercise for authorised s
 - DDoS provider protection, origin shielding and response readiness
 
 The run stores a simulation record and potential findings for controls not confirmed. A checked control means the operator marked it as verified; AISecure does not independently authenticate firewall, WAF or CDN configuration in this simulation. No DDoS traffic, exploit payloads, phishing messages, port scans or stress tests are generated. Use vendor-native dashboards or an isolated authorised lab for technical validation.
+
+
+## External Attack Surface — Comprehensive Attack Scenario Library
+
+The EASM Phase 3 library evaluates 19 defensive control areas:
+- Network/perimeter: firewall policy, exposed services/source restrictions, DDoS resilience, DNS hijack/spoofing, TLS downgrade.
+- Web/API: SQL injection and XSS defensive controls, CSRF/SSRF mitigations, API authorisation, bot abuse and rate limiting.
+- Identity/email: phishing and malicious URL protection, password-spray/credential-stuffing prevention, MFA fatigue protection, business email compromise controls.
+- Endpoint/cloud/data: malware/ransomware resilience, cloud IAM and misconfiguration governance, data-exfiltration monitoring, lateral movement controls, supply-chain security and secrets/key protection.
+
+This is a defensive readiness/tabletop simulation. A checked scenario means an authorised operator marked the relevant defensive controls as verified in the actual vendor console. Unchecked controls create potential findings with remediation guidance. It does not execute attacks, send phishing messages, attempt credentials, run malware, exploit web applications, scan ports, or generate DDoS/load traffic. Technical validation requires approved vendor-native integrations or an isolated lab with explicit written authorisation.
