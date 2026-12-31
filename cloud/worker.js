@@ -344,27 +344,42 @@ async function route(req,env){
     }
     return json({error:"Method not allowed"},405);
   }
-  // Isolated ARTEX runner control channel. Never expose the runner token to browsers.
-  if(p==="/api/artex/runner/next"&&req.method==="GET"){
-    const supplied=req.headers.get("X-ARTEX-RUNNER-TOKEN")||"";
-    if(!env.ARTEX_RUNNER_TOKEN||!safeEqual(supplied,env.ARTEX_RUNNER_TOKEN))return json({error:"Runner authentication failed"},401);
-    const job=await env.DB.prepare("SELECT id,organization_id,scope_id,target,profile,authorization_ref,ruleset_version,budget_json FROM artex_jobs WHERE status='queued' ORDER BY created_at LIMIT 1").first();
-    if(!job)return json({item:null});
-    const changed=await env.DB.prepare("UPDATE artex_jobs SET status='claimed',started_at=CURRENT_TIMESTAMP WHERE id=? AND status='queued'").bind(job.id).run();
-    if(!changed.meta.changes)return json({item:null});
-    return json({item:job});
-  }
-  if(p==="/api/artex/runner/result"&&req.method==="POST"){
-    const supplied=req.headers.get("X-ARTEX-RUNNER-TOKEN")||"";
-    if(!env.ARTEX_RUNNER_TOKEN||!safeEqual(supplied,env.ARTEX_RUNNER_TOKEN))return json({error:"Runner authentication failed"},401);
-    const b=await body(req),jobId=String(b.job_id||"").slice(0,80),status=String(b.status||"");
-    if(!jobId||!["completed","failed"].includes(status))return json({error:"A job_id and completed/failed status are required"},400);
-    const result=b.result&&typeof b.result==="object"?b.result:{};
+  // Sentinel runner control channel. Legacy ARTEX token routes are intentionally disabled.
+  if(p==="/api/artex/runner/next"||p==="/api/artex/runner/result")return json({error:"Legacy runner protocol disabled. Use the Sentinel lease protocol."},410);
+  const sentinelRunnerPath=p==="/api/sentinel/runner/claim"||p==="/api/sentinel/runner/heartbeat"||p==="/api/sentinel/runner/result";
+  if(sentinelRunnerPath){
+    if(req.method!=="POST")return json({error:"Method not allowed"},405);
+    const supplied=req.headers.get("X-SENTINEL-RUNNER-SECRET")||"",runnerId=req.headers.get("X-SENTINEL-RUNNER-ID")||"";
+    if(!env.SENTINEL_RUNNER_SHARED_SECRET||!safeEqual(supplied,env.SENTINEL_RUNNER_SHARED_SECRET)||!/^[a-zA-Z0-9._-]{3,80}$/.test(runnerId))return json({error:"Runner authentication failed"},401);
+    if(p==="/api/sentinel/runner/claim"){
+      const candidate=await env.DB.prepare("SELECT id,organization_id,scope_id,target,profile,authorization_ref,ruleset_version,budget_json,attempt_count FROM artex_jobs WHERE status='queued' AND attempt_count<3 ORDER BY created_at LIMIT 1").first();
+      if(!candidate)return json({item:null});
+      const claimToken=token(32),claimHash=await hash(claimToken),now=Math.floor(Date.now()/1000),expires=now+60;
+      const changed=await env.DB.prepare("UPDATE artex_jobs SET status='claimed',runner_id=?,claim_token_hash=?,lease_expires_at=?,attempt_count=attempt_count+1,started_at=COALESCE(started_at,CURRENT_TIMESTAMP) WHERE id=? AND status='queued' AND attempt_count<3").bind(runnerId,claimHash,expires,candidate.id).run();
+      if(!changed.meta.changes)return json({item:null});
+      const current=await env.DB.prepare("SELECT id,organization_id,scope_id,target,profile,authorization_ref,ruleset_version,budget_json,attempt_count FROM artex_jobs WHERE id=? AND runner_id=? AND claim_token_hash=? AND lease_expires_at=? AND status='claimed'").bind(candidate.id,runnerId,claimHash,expires).first();
+      if(!current)return json({error:"Claim could not be verified"},409);
+      const scope=await env.DB.prepare("SELECT id,target,status,authorization_confirmed FROM attack_scopes WHERE id=? AND organization_id=?").bind(current.scope_id,current.organization_id).first();
+      if(!scope||scope.status!=="approved"||scope.authorization_confirmed!==1||scope.target!==current.target){
+        await env.DB.prepare("UPDATE artex_jobs SET status='failed',result_json=?,completed_at=CURRENT_TIMESTAMP,claim_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND runner_id=? AND claim_token_hash=?").bind(JSON.stringify({error:"Scope authorisation revalidation failed"}),current.id,runnerId,claimHash).run();
+        return json({error:"Job scope authorisation is no longer valid"},403);
+      }
+      return json({item:current,claim_token:claimToken,lease_expires_at:expires});
+    }
+    const b=await body(req),jobId=String(b.job_id||"").slice(0,80),claimToken=String(b.claim_token||"");
+    if(!jobId||!/^[a-f0-9]{64}$/i.test(claimToken))return json({error:"job_id and claim_token are required"},400);
+    const claimHash=await hash(claimToken),now=Math.floor(Date.now()/1000);
+    if(p==="/api/sentinel/runner/heartbeat"){
+      const changed=await env.DB.prepare("UPDATE artex_jobs SET lease_expires_at=? WHERE id=? AND runner_id=? AND claim_token_hash=? AND status IN ('claimed','running') AND lease_expires_at>?").bind(now+60,jobId,runnerId,claimHash,now).run();
+      if(!changed.meta.changes)return json({error:"Lease expired, invalid or no longer owned by this runner"},409);
+      return json({ok:true,lease_expires_at:now+60});
+    }
+    const status=String(b.status||""),result=b.result;
+    if(!["completed","failed"].includes(status)||!result||typeof result!=="object"||Array.isArray(result))return json({error:"A valid completed/failed result object is required"},400);
     const encoded=JSON.stringify(result);
     if(encoded.length>12000)return json({error:"Runner evidence exceeds the 12 KB limit"},413);
-    const job=await env.DB.prepare("SELECT id,status FROM artex_jobs WHERE id=?").bind(jobId).first();
-    if(!job||!["claimed","running"].includes(job.status))return json({error:"Job is not available for result submission"},409);
-    await env.DB.prepare("UPDATE artex_jobs SET status=?,result_json=?,completed_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,encoded,jobId).run();
+    const changed=await env.DB.prepare("UPDATE artex_jobs SET status=?,result_json=?,completed_at=CURRENT_TIMESTAMP,claim_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND runner_id=? AND claim_token_hash=? AND status IN ('claimed','running') AND lease_expires_at>?").bind(status,encoded,jobId,runnerId,claimHash,now).run();
+    if(!changed.meta.changes)return json({error:"Lease expired, invalid, replayed or no longer owned by this runner"},409);
     return json({ok:true});
   }
   const agentPaths=p.startsWith("/api/agent/");
