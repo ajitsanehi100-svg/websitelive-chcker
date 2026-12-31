@@ -61,6 +61,32 @@ $("attackPdfReport")?.addEventListener("click",()=>{
  reportWindow.document.open();reportWindow.document.write(html);reportWindow.document.close();
 });
 
+async function refreshArtexJobs(){
+ try{
+  const [surface,jobs]=await Promise.all([call("/api/attack-surface"),call("/api/attack-artex/jobs")]);
+  data.scopes=surface.scopes||data.scopes||[];
+  const select=$("artexScope"),current=select.value;
+  select.innerHTML='<option value="">Select approved target…</option>'+data.scopes.filter(s=>s.status==="approved").map(s=>'<option value="'+esc(s.id)+'">'+esc(s.target)+'</option>').join("");
+  if(data.scopes.some(s=>s.id===current&&s.status==="approved"))select.value=current;
+  $("artexJobRows").innerHTML=(jobs.jobs||[]).length?(jobs.jobs||[]).map(j=>{let result={};try{result=JSON.parse(j.result_json||"{}");}catch{}return '<tr><td>'+esc(j.id.slice(0,8))+'</td><td>'+esc(j.target)+'</td><td>'+esc(j.profile)+'</td><td>'+esc(j.status)+'</td><td>'+esc(j.created_at)+'</td><td>'+(result.summary?esc(result.summary):"—")+'</td></tr>';}).join(""):'<tr><td colspan="6">No ARTEX adapter jobs yet.</td></tr>';
+  msg("artexAdapterStatus",jobs.runner_configured?"Isolated runner secret detected. Queue is available; verify the runner host is isolated before enabling execution.":"Queue/API foundation is present, but ARTEX runner is not configured. Jobs will remain queued until an isolated runner is provisioned.");
+ }catch(e){msg("artexAdapterStatus",e.message,true);}
+}
+$("artexRefreshJobs")?.addEventListener("click",refreshArtexJobs);
+$("artexQueueJob")?.addEventListener("click",async()=>{
+ if(!session||!canManage(session)){msg("artexAdapterStatus","Sign in as Owner, Admin or Security Reviewer.",true);return;}
+ if(!$("attackAuthorised")?.checked){msg("artexAdapterStatus","Confirm the authorised EASM scope first.",true);return;}
+ const scopeId=$("artexScope").value,authorizationRef=$("artexAuthRef").value.trim(),profile=$("artexProfile").value;
+ if(!scopeId){msg("artexAdapterStatus","Select an approved target.",true);return;}
+ if(authorizationRef.length<8){msg("artexAdapterStatus","Enter the written authorisation or change reference.",true);return;}
+ const button=$("artexQueueJob");button.disabled=true;msg("artexAdapterStatus","Submitting fixed safe profile to the isolated job queue…");
+ try{
+  const result=await call("/api/attack-artex/jobs",{method:"POST",body:JSON.stringify({scope_id:scopeId,profile,authorization_ref:authorizationRef})});
+  msg("artexAdapterStatus","Job "+result.job_id+" queued for "+result.target+". Runner configured: "+(result.runner_configured?"yes":"no")+". No ARTEX code runs in the Cloudflare Worker.");
+  await refreshArtexJobs();
+ }catch(e){msg("artexAdapterStatus",e.message,true);}
+ finally{button.disabled=false;}
+});
 const totalScenarios=document.querySelectorAll(".sim-scenario").length;
 if($("attackSimulationCount"))$("attackSimulationCount").textContent=totalScenarios+" scenarios available";
 $("attackRunSimulation")?.addEventListener("click",async()=>{
