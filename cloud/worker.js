@@ -402,7 +402,6 @@ async function route(req,env){
     if(!scope||scope.status!=="approved"||scope.authorization_confirmed!==1)return json({error:"Target is not an approved, explicitly authorised EASM scope"},403);
     const jobId=id();
     await env.DB.prepare("INSERT INTO artex_jobs(id,organization_id,scope_id,target,profile,authorization_ref,created_by) VALUES(?,?,?,?,?,?,?)").bind(jobId,orgId,scope.id,scope.target,profile,authorizationRef,identity.email||identity.id||"reviewer").run();
-    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor,role,event_type,resource_type,resource_id,details_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||"reviewer",identity.role||"reviewer","ARTEX_JOB_QUEUED","artex_job",jobId,JSON.stringify({scope_id:scope.id,target:scope.target,profile})).run();
     return json({ok:true,job_id:jobId,status:"queued",profile,target:scope.target,runner_configured:!!env.ARTEX_RUNNER_TOKEN},201);
   }
   if(p==="/api/attack-artex/jobs"&&req.method==="GET"){
