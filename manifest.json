@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "ZTSA Live Website Access Auditor",
-  "version": "2.1.0",
-  "description": "ZTSA website access auditor with browser connection, background testing, CSV/TXT import and result notifications.",
+  "version": "2.7.5",
+  "description": "Cloud-controlled AISecure browser execution agent. URL inventory, audit controls and reporting are managed by the AISecure website.",
   "permissions": [
     "tabs",
     "storage",
     "scripting",
-    "notifications",
-    "alarms"
+    "alarms",
+    "debugger",
+    "webRequest"
   ],
   "host_permissions": [
     "http://*/*",
@@ -16,7 +17,7 @@
     "https://websitelive.aisecureclouds.com/*"
   ],
   "action": {
-    "default_title": "Open ZTSA Live Access Auditor",
+    "default_title": "AISecure background auditor — controlled from cloud website",
     "default_icon": {
       "128": "icon.png"
     }

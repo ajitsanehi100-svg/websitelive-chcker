@@ -64,6 +64,17 @@ a{color:#175cd3;text-decoration:none}.notice{background:#fffaeb;border-left:4px 
 </div>
 </section>
 <section class="panel">
+<h3 style="margin:0 0 10px">Cloud connection</h3>
+<p class="muted">Pair this Chrome agent with your organization. Once paired, it automatically receives website audit jobs and uploads browser results to Cloudflare.</p>
+<div class="controls">
+<input id="cloudApiBase" type="url" placeholder="https://your-api.workers.dev" style="min-width:280px">
+<input id="cloudPairCode" type="text" inputmode="numeric" placeholder="6-digit pairing code" maxlength="6">
+<button id="cloudConnect">Connect to cloud</button>
+<button class="secondary" id="cloudDisconnect">Disconnect</button>
+</div>
+<p class="statusline" id="cloudStatus">Cloud agent not paired.</p>
+</section>
+<section class="panel">
 <h3 style="margin:0 0 10px">Import URLs / add website</h3>
 <div class="controls">
 <label>Import CSV/TXT <input type="file" id="fileImport" accept=".csv,.txt,.tsv"></label>
