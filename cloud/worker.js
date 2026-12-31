@@ -364,7 +364,7 @@ async function route(req,env){
     const rawRole=String(identity.role||"viewer").toLowerCase();
     const role=({owner:"admin",admin:"admin",security_reviewer:"security_reviewer",analyst:"auditor",auditor:"auditor",viewer:"viewer"})[rawRole]||"viewer";
     const auditorWrites=["/api/jobs","/api/jobs/stop","/api/results/manual"];
-    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans","/api/attack-intelligence"];
+    const reviewerWrites=[...auditorWrites,"/api/inventory/import","/api/inventory/move","/api/policies","/api/exceptions","/api/categories","/api/attack-scopes","/api/attack-scans","/api/attack-intelligence","/api/attack-simulation"];
     if(role==="viewer"||(role==="auditor"&&!auditorWrites.includes(p))||(role==="security_reviewer"&&!reviewerWrites.includes(p))) return json({error:"Your organization role does not permit this action"},403);
   }
   const orgId=identity.organization_id||identity.id;
@@ -521,6 +521,32 @@ async function route(req,env){
     for(const f of findings)await env.DB.prepare("INSERT INTO attack_findings(id,organization_id,scan_id,asset_id,title,severity,confidence,evidence_json,remediation) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,scanId,f.asset_id,f.title,f.severity,f.confidence,f.evidence_json,f.remediation).run();
     await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"workspace-user",identity.role||"workspace","ATTACK_INTELLIGENCE_RUN","attack_scan",scanId,JSON.stringify({sources,findings:findings.length})).run();
     return json({ok:true,scan_id:scanId,findings:findings.length,sources,brand_candidates_checked:candidates.length,message:"Passive threat-intelligence correlation completed. Candidate domains require analyst validation."},201);
+  }
+  if(p==="/api/attack-simulation"&&req.method==="POST"&&!agentPaths){
+    const b=await body(req);
+    if(b.authorised!==true)return json({error:"Confirm that this simulation applies only to your authorised assets."},400);
+    const scopes=await env.DB.prepare("SELECT id,target,target_type FROM attack_scopes WHERE organization_id=? AND status='approved' ORDER BY created_at DESC LIMIT 50").bind(orgId).all();
+    const assets=await env.DB.prepare("SELECT id,scope_id,asset FROM attack_assets WHERE organization_id=? ORDER BY last_observed_at DESC LIMIT 500").bind(orgId).all();
+    if(!scopes.results.length)return json({error:"Register at least one authorised target before running a control simulation."},400);
+    const controls=b.controls||{};
+    const checks=[
+      {key:"firewall_default_deny",title:"Firewall ingress default-deny policy",severity:"high",detail:"Default-deny inbound policy and explicit service-port approvals were not confirmed.",fix:"Review inbound firewall rules, remove broad any/any exposure, and allow only business-required ports from approved sources."},
+      {key:"firewall_source_allowlist",title:"Firewall source allowlisting",severity:"medium",detail:"Trusted source restrictions for administrative and sensitive services were not confirmed.",fix:"Restrict administrative and sensitive services to approved source IP ranges, VPN or zero-trust access paths."},
+      {key:"phishing_url_protection",title:"Phishing URL protection",severity:"high",detail:"URL reputation and malicious-link blocking controls were not confirmed.",fix:"Enable URL reputation checks, phishing-category blocking, time-of-click protection and reporting for the secure web gateway/email stack."},
+      {key:"waf_managed_rules",title:"WAF managed rules and application protection",severity:"high",detail:"WAF managed rules and application-layer protections were not confirmed.",fix:"Enable maintained WAF managed rules, tune OWASP protections in staging, and monitor false positives before enforcement."},
+      {key:"rate_limiting",title:"Application rate limiting",severity:"medium",detail:"Rate limits for sensitive paths and abusive request patterns were not confirmed.",fix:"Apply per-IP and per-endpoint rate limits, adaptive challenges and alerting; tune thresholds against normal traffic baselines."},
+      {key:"ddos_resilience",title:"DDoS protection and origin shielding",severity:"high",detail:"Upstream DDoS mitigation, CDN/origin shielding and response readiness were not confirmed.",fix:"Verify provider-side L3/L4 and L7 DDoS protection, origin IP shielding, autoscaling/capacity plans and an incident escalation runbook."}
+    ];
+    const scanId=id(),results=[],asset=assets.results[0];
+    for(const check of checks){
+      const passed=controls[check.key]===true;
+      results.push({control:check.key,title:check.title,status:passed?"control_confirmed":"not_confirmed",severity:passed?"info":check.severity,confidence:"potential",detail:passed?"Operator marked this control as verified; AISecure did not independently inspect the vendor configuration.":check.detail,remediation:check.fix});
+    }
+    const missing=results.filter(x=>x.status==="not_confirmed");
+    await env.DB.prepare("INSERT INTO attack_scans(id,organization_id,mode,target_mode,status,total_targets,completed_targets,summary_json,created_by,completed_at) VALUES(?,?, 'simulation','both','completed',?,?,?, ?,CURRENT_TIMESTAMP)").bind(scanId,orgId,scopes.results.length,scopes.results.length,JSON.stringify({phase:"control_simulation",checks:results.length,controls_confirmed:results.length-missing.length,controls_not_confirmed:missing.length,traffic_generated:false}),identity.email||identity.name||"workspace-user").run();
+    if(asset)for(const finding of missing)await env.DB.prepare("INSERT INTO attack_findings(id,organization_id,scan_id,asset_id,title,severity,confidence,evidence_json,remediation) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,scanId,asset.id,finding.title,finding.severity,"potential",JSON.stringify({simulation:"control_readiness_only",control:finding.control,detail:finding.detail,traffic_generated:false,configuration_independently_verified:false}),finding.remediation).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,organization_id,actor_id,actor_email,actor_role,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),orgId,identity.id||null,identity.email||identity.name||"workspace-user",identity.role||"workspace","ATTACK_CONTROL_SIMULATION_COMPLETED","attack_scan",scanId,JSON.stringify({checks:results.length,confirmed:results.length-missing.length,not_confirmed:missing.length,traffic_generated:false})).run();
+    return json({ok:true,scan_id:scanId,results,controls_confirmed:results.length-missing.length,controls_not_confirmed:missing.length,traffic_generated:false,message:"Control-readiness simulation completed. No packets, exploit payloads, phishing messages or DDoS traffic were generated."},201);
   }
   if(p==="/api/users"&&req.method==="GET"&&!agentPaths){
     if(!["owner","admin"].includes(String(identity.role||"").toLowerCase()))return json({error:"Only an Admin can view organization users"},403);
