@@ -45,7 +45,7 @@
   <div class="module-page-heading" hidden aria-hidden="true"><h2 id="modulePageTitle">Website Access Test</h2><p id="modulePageDescription">Start browser-based URL checks using the connected Chrome agent.</p></div>
 
   <section class="attack-surface-module" data-module="attack-surface" id="attackSurfaceModule">
-    <div class="attack-hero"><div><span class="attack-eyebrow">AISecure · EXPOSURE MANAGEMENT</span><h2>External Attack Surface</h2><p>Discover approved public assets, assess exposure and review evidence-backed findings.</p></div><div class="attack-hero-actions"><a class="attack-jump-button" href="#attackSimulationPanel">↓ Attack Simulations <span>19 scenarios</span></a><div class="attack-hero-icon" aria-hidden="true">⌖</div></div></div>
+    <div class="attack-hero"><div><span class="attack-eyebrow">AISecure · EXPOSURE MANAGEMENT</span><h2>External Attack Surface</h2><p>Discover approved public assets, assess exposure and review evidence-backed findings.</p></div><div class="attack-hero-actions"><a class="attack-jump-button" href="#attackSimulationPanel">↓ Attack Simulations <span>33 scenarios</span></a><div class="attack-hero-icon" aria-hidden="true">⌖</div></div></div>
     <div class="attack-mode-strip"><span><b>Mode</b> Both · Discovery + Safe Assessment</span><span><b>Targets</b> Both · Domains + Public IPs / APIs</span><span class="attack-safe-label">Non-destructive checks only</span></div>
     <section class="attack-panel attack-auth-panel" id="attackAuthPanel">
       <div class="attack-panel-heading"><div><h3>Secure EASM sign-in</h3><p>External Attack Surface is restricted to organisation Owners, Admins and Security Reviewers.</p></div><span class="attack-step">ACCESS CONTROL</span></div>
@@ -88,7 +88,7 @@
     <section class="attack-panel attack-simulation-panel" id="attackSimulationPanel">
       <div class="attack-panel-heading"><div><span class="attack-step">PHASE 3 · ATTACK SCENARIO LIBRARY</span><h3>Security attack simulation &amp; control validation</h3><p>Select scenarios to assess defensive readiness across network, identity, email, web, cloud, endpoint and data security.</p></div><button id="attackRunSimulation" type="button" class="primary">▶ Run all attack simulations</button></div>
       <div class="attack-sim-warning">Safe simulation only: AISecure checks documented controls and response readiness. It does not send exploit payloads, phishing messages, malware, credential attempts, attack packets or DDoS/load traffic. A checked control means your operator has verified it in the relevant vendor console.</div>
-      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified</label><span id="attackSimulationCount">33 scenarios available</span></div>
+      <div class="attack-sim-toolbar"><label><input type="checkbox" id="simSelectAll"> Mark all controls verified after review</label><span id="attackSimulationCount">33 scenarios available</span><a class="attack-sim-nav" href="#attackSurfaceModule">↑ Back to module top</a></div>
       <div class="attack-sim-groups">
         <div class="attack-sim-group"><h4>Network &amp; perimeter</h4><div class="attack-sim-grid">
           <label><input type="checkbox" class="sim-scenario" data-key="firewall_default_deny"><span><b>Firewall policy bypass</b><small>Default-deny, ingress rules and approved ports</small></span></label>
@@ -134,6 +134,7 @@
       </div>
       <div class="attack-intel-actions"><span id="attackSimulationStatus" class="attack-status" role="status">Mark a control verified only after checking the actual firewall, WAF, identity, endpoint or cloud configuration. All scenarios are evaluated when you run the simulation.</span></div>
       <div class="attack-sim-results" id="attackSimulationResults"><div class="attack-sim-empty">No simulation has been run yet.</div></div>
+      <div class="attack-sim-footer-nav"><span>33 defensive readiness scenarios · No live attack traffic</span><a href="#attackSurfaceModule">↑ Back to External Attack Surface</a></div>
     </section>
     <p class="attack-disclaimer">Safe mode does not exploit vulnerabilities, brute-force credentials, access customer data, change configurations or submit real transactions. Deep exploit validation requires an isolated, explicitly authorised lab.</p>
   </section>
