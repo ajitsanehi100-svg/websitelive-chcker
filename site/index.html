@@ -78,7 +78,7 @@
       <div class="tablewrap"><table><thead><tr><th>Target</th><th>Type</th><th>Scope status</th><th>Added</th></tr></thead><tbody id="attackAssetRows"><tr><td colspan="4">No targets registered yet.</td></tr></tbody></table></div>
     </section>
     <section class="attack-panel live-evidence-panel" id="attackLiveEvidence">
-      <div class="attack-panel-heading"><div><span class="attack-step">LIVE RECON · PASSIVE + NON-INTRUSIVE</span><h3>Live technical evidence</h3><p>Evidence collected from the approved targets during the latest assessment. No exploit or intrusive scan is performed.</p></div><button type="button" class="secondary" onclick="document.getElementById('attackRunScan').click()">↻ Refresh evidence</button></div>
+      <div class="attack-panel-heading"><div><span class="attack-step">LIVE RECON · PASSIVE + NON-INTRUSIVE</span><h3>Live technical evidence</h3><p>Evidence collected from the approved targets during the latest assessment. No exploit or intrusive scan is performed.</p></div><button id="attackRefreshEvidence" type="button" class="secondary">↻ Refresh evidence</button></div>
       <div class="live-check-grid">
         <article><b>DNS posture</b><span>A / AAAA · MX · NS · TXT · CAA · DMARC</span></article>
         <article><b>HTTP exposure</b><span>Single-hop HEAD response · status · server metadata</span></article>
